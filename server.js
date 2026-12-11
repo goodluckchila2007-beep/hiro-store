@@ -4769,7 +4769,6 @@ function expireOldPendingOrders() {
    START SERVER
 ========================================================= */
 setTimeout(
-    setTimeout(
     expireOldPendingOrders,
     10 * 1000
 );
