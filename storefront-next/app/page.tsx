@@ -13,7 +13,6 @@ type Product = {
   retailPriceNgn: number; available: number; supplierPriceUsd?: number; supplierNote?: string; regionRestriction?: string;
 };
 type CartLine = { key: string; category: GameCategory; product: Product; qty: number };
-declare global { interface Window { PaystackPop?: new () => { resumeTransaction: (accessCode: string, callbacks: { onSuccess: (result: any) => void; onCancel: () => void }) => void } } }
 
 const API = API_BASE;
 const money = (amount: number) => new Intl.NumberFormat('en-NG', { style: 'currency', currency: 'NGN', maximumFractionDigits: 0 }).format(amount);
@@ -33,7 +32,6 @@ export default function HomePage() {
   const [notice, setNotice] = useState('');
   const [globalNotice, setGlobalNotice] = useState('');
   const [busy, setBusy] = useState(false);
-  const [paystackReady, setPaystackReady] = useState(false);
   const [authenticated, setAuthenticated] = useState(false);
   const [supportOpen, setSupportOpen] = useState(false);
   const [supportIssue, setSupportIssue] = useState('');
@@ -89,7 +87,7 @@ export default function HomePage() {
   useEffect(() => {
     fetch(`${API}/api/catalogue/categories`, { credentials: 'include' })
       .then(r => r.ok ? r.json() : null)
-      .then(data => { if (Array.isArray(data?.categories) && data.categories.length) setCategories(data.categories); })
+      .then(data => { if (Array.isArray(data?.categories)) { const mlbb = data.categories.filter((category: GameCategory) => ['mobile_legends_global', 'mobile_legends_philippines'].includes(category.id)); if (mlbb.length) setCategories(mlbb); } })
       .catch(() => undefined);
     fetch(`${API}/me`, { credentials: 'include' })
       .then(r => r.ok ? r.json() : null)
@@ -133,7 +131,7 @@ export default function HomePage() {
   const visibleCategories = useMemo(() => categories.filter(category =>
     `${category.game} ${category.name} ${category.region}`.toLowerCase().includes(query.toLowerCase())
   ), [categories, query]);
-  const active = categories.find(category => category.id === activeCategory) || launchCategories[4];
+  const active = categories.find(category => category.id === activeCategory) || launchCategories[0];
 
   function openCheckout(product: Product) {
     const key = `${active.id}:${product.offerId}`;
@@ -205,44 +203,8 @@ export default function HomePage() {
 
   async function checkout(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!cart.length || busy) return;
-    const unverifiedMlbb = cart.find(line => line.category.id.startsWith('mobile_legends_') && (() => { const fields = cartFields[line.key] || {}; const verified = playerValidation[line.key]; return !verified || verified.state !== 'verified' || verified.playerId !== String(fields.player_id || '').trim() || verified.serverId !== String(fields.server_id || '').trim(); })());
-    if (unverifiedMlbb) { setNotice(`Verify the Player ID and Server ID for ${unverifiedMlbb.category.name} before checkout.`); return; }
-    if (!authenticated) { sessionStorage.setItem('hiro-store-cart-v2', JSON.stringify(cart)); window.location.href = '/account?next=checkout'; return; }
-    if (!paystackReady || !window.PaystackPop) { setNotice('Secure payment is still loading. Please wait a moment and try again.'); return; }
-    setNotice('');
-    setBusy(true);
-    let paymentOpened = false;
-    try {
-      const response = await apiFetch('/api/checkout/create', {
-        method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-        body: JSON.stringify({ email, phone, couponCode, coinsToRedeem, items: cart.map(line => ({ offerId: line.product.offerId, categoryId: line.category.id, qty: line.qty, fields: cartFields[line.key] || {} })) })
-      });
-      const data = await response.json();
-      if (!response.ok || !data.success || !data.order?.reference || !data.accessCode) throw new Error(data.message || 'Unable to prepare checkout.');
-      setNotice(`Order total confirmed: ${money(Number(data.order.orderTotal || 0))}. Opening secure payment…`);
-      if (!window.PaystackPop) throw new Error('Payment window is still loading. Please try again.');
-      const paystack = new window.PaystackPop();
-      paystack.resumeTransaction(data.accessCode, {
-        onSuccess: async () => {
-          try {
-            setNotice('Payment received. Verifying your order…');
-            const verify = await apiFetch('/verify-payment', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ reference: data.order.reference }) });
-            const result = await verify.json().catch(() => ({}));
-            setGlobalNotice(!verify.ok || !result.success ? 'Payment received. Your order is processing. Check your account order history; do not pay again.' : 'Payment verified. Your order is now being processed.');
-            setCart([]); setCartFields({}); setCartOpen(false); setCouponCode(''); setCoinsToRedeem(0);
-          } catch {
-            setGlobalNotice('Payment received. Check your account order history; do not pay again while verification completes.');
-          } finally { setBusy(false); }
-        },
-        onCancel: () => { setNotice('Payment was cancelled. Your pending order remains available in your order history.'); setBusy(false); }
-      });
-      paymentOpened = true;
-    } catch (error) {
-      setNotice(error instanceof Error ? error.message : 'Checkout could not be started.');
-    } finally { if (!paymentOpened) setBusy(false); }
+    setNotice('Checkout is temporarily unavailable while Monnify and Nexus are being prepared. Your cart is saved; please check back later.');
   }
-
 
   const supportOrderIssues = ['Order not received', 'Payment problem', 'Wrong Player ID / Server', 'Refund or failed order'];
 
@@ -288,7 +250,6 @@ export default function HomePage() {
   }
 
   return <>
-    <Script src="https://js.paystack.co/v2/inline.js" strategy="afterInteractive" onReady={() => setPaystackReady(true)} />
     <Script src="https://widget.trustpilot.com/bootstrap/v5/tp.widget.bootstrap.min.js" strategy="afterInteractive" />
     <div className="site-shell">
       <header className="topbar">
@@ -306,7 +267,7 @@ export default function HomePage() {
             <h1>Your game.<br /><em>Your world.</em><br />Your store.</h1>
             <p>Power up in a few clicks. Discover game credits, passes and digital essentials with a smoother way to shop.</p>
             <div className="hero-ctas"><a className="primary-btn" href="#games">Explore games <span>↗</span></a><Link className="quiet-btn" href="/account">Your Hiro account <span>→</span></Link></div>
-            <div className="hero-proof"><span><b>✦</b> Secure Paystack checkout</span><span><b>◷</b> Order tracking</span><span><b>◎</b> Digital delivery</span></div>
+            <div className="hero-proof"><span><b>✦</b> Payments being prepared</span><span><b>◷</b> Order tracking</span><span><b>◎</b> Digital delivery</span></div>
           </div>
           <div className="hero-art" aria-label="Abstract animated glass artwork">
             <GlassFold className="hero-glass-fold" color1="#142448" color2="#6e66b9" color3="#91e1e5" speed={0.42} scale={1.15} noise={0.055} />
@@ -346,7 +307,7 @@ export default function HomePage() {
 
         <section className="region-feature" id="regions"><div className="region-feature-copy"><div className="section-kicker">NO GUESSWORK / 03</div><h2>Right region.<br /><em>Right top-up.</em></h2><p>Some games have separate regional products. Hiro makes the region clear before you pay, so you can choose the version that matches your game account.</p><a href="#games" className="text-link">Browse all regional options <span>↗</span></a></div><div className="region-art"><Image src="/img/mlbb-banner.jpeg" alt="Mobile Legends game artwork" fill sizes="(max-width: 800px) 100vw, 50vw" /></div></section>
 
-        <section className="section why-section" id="why-hiro"><div className="section-kicker">THE HIRO DIFFERENCE / 04</div><h2>Made for the<br /><em>way you play.</em></h2><div className="benefit-grid"><article><span>01 /</span><b>Clear game regions</b><p>Regional restrictions are visible before checkout. No hidden surprises.</p></article><article><span>02 /</span><b>Secure payments</b><p>Checkout is handled through Paystack, with your order linked to its payment reference.</p></article><article><span>03 /</span><b>Track every order</b><p>Follow payment and delivery progress from your customer account.</p></article><article><span>04 /</span><b>Rewards are coming</b><p>Hiro Coins, member perks and coupons are part of the new account experience.</p></article></div></section>
+        <section className="section why-section" id="why-hiro"><div className="section-kicker">THE HIRO DIFFERENCE / 04</div><h2>Made for the<br /><em>way you play.</em></h2><div className="benefit-grid"><article><span>01 /</span><b>Clear game regions</b><p>Regional restrictions are visible before checkout. No hidden surprises.</p></article><article><span>02 /</span><b>Secure payments</b><p>Checkout will return after Monnify is integrated and tested.</p></article><article><span>03 /</span><b>Track every order</b><p>Follow payment and delivery progress from your customer account.</p></article><article><span>04 /</span><b>Rewards are coming</b><p>Hiro Coins, member perks and coupons are part of the new account experience.</p></article></div></section>
       </main>
 
       <section className="hiro-trustpilot-section" aria-label="Hiro Store customer reviews">
@@ -413,7 +374,7 @@ export default function HomePage() {
       <label className="form-field">Coupon code (optional)<input value={couponCode} onChange={event => setCouponCode(event.target.value.toUpperCase())} placeholder="Enter coupon code" /></label>
       {coinsEnabled && coinBalance > 0 && <label className="form-field">Hiro Coins to redeem (available: {coinBalance.toLocaleString('en-NG')})<input type="number" min="0" max={coinBalance} value={coinsToRedeem || ''} onChange={event => setCoinsToRedeem(Math.max(0, Math.min(coinBalance, Number(event.target.value) || 0)))} placeholder="0" /></label>}
       <div className="checkout-total"><span>Estimated total before discounts</span><b>{money(cart.reduce((sum, line) => sum + Number(line.product.retailPriceNgn) * line.qty, 0))}</b></div>
-      {notice && <p className="form-notice" role="status">{notice}</p>}<button className="primary-btn checkout-submit" disabled={busy || !paystackReady}>{busy ? 'Preparing payment…' : paystackReady ? 'Continue to Paystack' : 'Loading secure checkout…'} <span>↗</span></button><small className="checkout-disclaimer">Hiro confirms product prices, coupon eligibility and coin balance on the server. Each purchased unit becomes its own fulfilment item.</small>
+      {notice && <p className="form-notice" role="status">{notice}</p>}<button className="primary-btn checkout-submit" type="submit">Checkout coming soon</button><small className="checkout-disclaimer">Hiro confirms product prices, coupon eligibility and coin balance on the server. Each purchased unit becomes its own fulfilment item.</small>
     </form>}</section></div>}
   </>;
 }
