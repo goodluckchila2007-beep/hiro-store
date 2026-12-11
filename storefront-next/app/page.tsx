@@ -31,7 +31,6 @@ export default function HomePage() {
   const [phone, setPhone] = useState('');
   const [notice, setNotice] = useState('');
   const [globalNotice, setGlobalNotice] = useState('');
-  const [busy, setBusy] = useState(false);
   const [authenticated, setAuthenticated] = useState(false);
   const [supportOpen, setSupportOpen] = useState(false);
   const [supportIssue, setSupportIssue] = useState('');
