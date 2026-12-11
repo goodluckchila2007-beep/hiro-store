@@ -27,6 +27,9 @@ process.on("unhandledRejection", (reason) => {
 const app = express();
 const PORT = Number(process.env.PORT || 3000);
 
+// Provider integrations are intentionally retired until their replacements are ready.
+const PAYMENTS_ENABLED = false;
+const FZR_ENABLED = false;
 const FZR_EXCHANGE_RATE = Number(process.env.FZR_EXCHANGE_RATE || 1400);
 
 const FRONTEND_ORIGIN = process.env.FRONTEND_ORIGIN || "https://hirostore.site";
@@ -115,6 +118,9 @@ app.post(
     "/paystack-webhook",
     express.raw({ type: "application/json" }),
     async (req, res) => {
+        if (!PAYMENTS_ENABLED) {
+            return res.status(410).json({ success: false, message: "Paystack has been retired. Monnify is pending." });
+        }
 
         try {
             const signature = req.headers["x-paystack-signature"];
@@ -1860,6 +1866,7 @@ function fzrFailureDetails(error) {
 }
 
 async function createFzrTopup({ offerId, categoryId, playerId, serverId, fields }) {
+    if (!FZR_ENABLED) throw new FzrSubmissionError("FZR has been retired. Nexus is pending.");
     if (!process.env.FZR_API_KEY) throw new FzrSubmissionError("FZR_API_KEY is missing.");
     if (!offerId) throw new FzrSubmissionError("FZR offer ID is missing.");
     const resolvedCategoryId = String(categoryId || "").trim();
@@ -1925,6 +1932,7 @@ async function createFzrTopup({ offerId, categoryId, playerId, serverId, fields 
 
 
 async function getFzrOrderStatus(fzrOrderId) {
+    if (!FZR_ENABLED) throw new Error("FZR has been retired. Nexus is pending.");
     const controller =
         new AbortController();
 
@@ -3756,6 +3764,9 @@ app.post(
     paymentLimiter,
     requireLogin,
     async (req, res) => {
+        if (!PAYMENTS_ENABLED) {
+            return res.status(503).json({ success: false, message: "Checkout is temporarily unavailable while Monnify is being prepared." });
+        }
 
         if (getSetting("maintenance_mode", "0") === "1") {
             return res.status(503).json({
@@ -4459,6 +4470,9 @@ app.get("/api/products", (req, res) => {
 ========================================================= */
 
 app.post("/verify-payment", paymentLimiter, async (req, res) => {
+    if (!PAYMENTS_ENABLED) {
+        return res.status(503).json({ success: false, message: "Payment verification is unavailable while Monnify is being prepared." });
+    }
     if (getSetting("maintenance_mode", "0") === "1") {
         return res.status(503).json({
             success: false,
