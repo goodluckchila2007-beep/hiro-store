@@ -49,7 +49,6 @@ export default function HomePage() {
   const [coinsToRedeem, setCoinsToRedeem] = useState(0);
   const [wishlistItems, setWishlistItems] = useState<{ id: number; categoryId: string; offerId: string }[]>([]);
   const [savedGameAccounts, setSavedGameAccounts] = useState<{ id: number; categoryId: string; label: string; fields: Record<string, string> }[]>([]);
-  const [playerValidation, setPlayerValidation] = useState<Record<string, { state: 'checking' | 'verified' | 'invalid' | 'error'; playerId: string; serverId: string; message: string }>>({});
 
   useEffect(() => {
     try {
@@ -84,10 +83,6 @@ export default function HomePage() {
   }, [cart, cartFields, cartLoaded]);
 
   useEffect(() => {
-    fetch(`${API}/api/catalogue/categories`, { credentials: 'include' })
-      .then(r => r.ok ? r.json() : null)
-      .then(data => { if (Array.isArray(data?.categories)) { const mlbb = data.categories.filter((category: GameCategory) => ['mobile_legends_global', 'mobile_legends_philippines'].includes(category.id)); if (mlbb.length) setCategories(mlbb); } })
-      .catch(() => undefined);
     fetch(`${API}/me`, { credentials: 'include' })
       .then(r => r.ok ? r.json() : null)
       .then(data => { setAuthenticated(Boolean(data?.authenticated)); if (data?.user?.email) setEmail(data.user.email); if (data?.user?.phone) setPhone(data.user.phone); if (data?.authenticated) { if (new URLSearchParams(window.location.search).get('support') === '1') openSupport(); fetch(`${API}/api/account/rewards`, { credentials: 'include' }).then(r => r.ok ? r.json() : null).then(wallet => { setCoinBalance(Number(wallet?.coins?.balance || 0)); setCoinsEnabled(Boolean(wallet?.coins?.enabled)); }).catch(() => undefined); apiFetch('/api/account/wishlist', { credentials: 'include' }).then(r => r.ok ? r.json() : null).then(saved => { if (Array.isArray(saved?.items)) setWishlistItems(saved.items); }).catch(() => undefined); fetch(`${API}/api/account/game-accounts`, { credentials: 'include' }).then(r => r.ok ? r.json() : null).then(saved => { if (Array.isArray(saved?.accounts)) setSavedGameAccounts(saved.accounts); }).catch(() => undefined); } })
@@ -163,32 +158,10 @@ export default function HomePage() {
   function applySavedGameAccount(lineKey: string, accountId: string) {
     const account = savedGameAccounts.find(item => String(item.id) === accountId);
     setCartFields(values => ({ ...values, [lineKey]: account ? { ...account.fields } : {} }));
-    setPlayerValidation(values => { const next = { ...values }; delete next[lineKey]; return next; });
   }
 
   function updateCartField(lineKey: string, fieldKey: string, value: string) {
     setCartFields(values => ({ ...values, [lineKey]: { ...(values[lineKey] || {}), [fieldKey]: value } }));
-    setPlayerValidation(values => { const next = { ...values }; delete next[lineKey]; return next; });
-  }
-
-  async function verifyPlayer(line: CartLine) {
-    const fields = cartFields[line.key] || {};
-    const playerId = String(fields.player_id || '').trim();
-    const serverId = String(fields.server_id || '').trim();
-    if (!playerId || !serverId) { setNotice('Enter the MLBB Player ID and Zone / Server ID before verification.'); return; }
-    setPlayerValidation(values => ({ ...values, [line.key]: { state: 'checking', playerId, serverId, message: 'Checking your game account…' } }));
-    try {
-      const response = await apiFetch('/api/validate-player', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ player_id: playerId, zone_id: serverId }) });
-      const data = await response.json().catch(() => ({}));
-      if (!response.ok || !data.ok) throw new Error(data.error || 'Unable to verify player right now.');
-      if (!data.valid) {
-        setPlayerValidation(values => ({ ...values, [line.key]: { state: 'invalid', playerId, serverId, message: 'Account not found. Check the Player ID and Zone / Server ID.' } }));
-        return;
-      }
-      setPlayerValidation(values => ({ ...values, [line.key]: { state: 'verified', playerId, serverId, message: `Verified: ${data.player_name || 'Account verified'}${data.region ? ` · ${data.region}` : ''}` } }));
-    } catch (error) {
-      setPlayerValidation(values => ({ ...values, [line.key]: { state: 'error', playerId, serverId, message: error instanceof Error ? error.message : 'Validation service unavailable.' } }));
-    }
   }
 
   function changeCartQuantity(key: string, qty: number) {
@@ -366,7 +339,7 @@ export default function HomePage() {
       {cart.map(line => <div className="cart-line" key={line.key}><div className="cart-line-heading"><div><b>{line.product.title}</b><small>{line.category.name} · {line.category.restriction}</small><small className="cart-restriction">{line.product.regionRestriction || line.product.supplierNote || line.category.restriction}</small></div><button type="button" onClick={() => removeCartLine(line.key)}>Remove</button></div>
         {savedGameAccounts.some(account => account.categoryId === line.category.id) && <label className="form-field saved-account-select">Use a saved game account<select defaultValue="" onChange={event => applySavedGameAccount(line.key, event.target.value)}><option value="">Enter details manually</option>{savedGameAccounts.filter(account => account.categoryId === line.category.id).map(account => <option key={account.id} value={account.id}>{account.label}</option>)}</select></label>}
         {line.category.fields.map(field => <label className="form-field" key={`${line.key}-${field.key}`}>{field.label}{field.required && <i>*</i>}{field.type === 'select' ? <select required={field.required} value={cartFields[line.key]?.[field.key] || ''} onChange={event => updateCartField(line.key, field.key, event.target.value)}><option value="">Choose {field.label}</option>{field.options?.map(option => <option key={option} value={option}>{option}</option>)}</select> : <input required={field.required} value={cartFields[line.key]?.[field.key] || ''} onChange={event => updateCartField(line.key, field.key, event.target.value)} placeholder={`Enter ${field.label}`} />}</label>)}
-        {line.category.id.startsWith('mobile_legends_') && <div className="player-validation"><button type="button" className="verify-player-btn" disabled={playerValidation[line.key]?.state === 'checking'} onClick={() => verifyPlayer(line)}>{playerValidation[line.key]?.state === 'checking' ? 'Verifying account…' : playerValidation[line.key]?.state === 'verified' ? 'Verify again' : 'Verify MLBB account'}</button>{playerValidation[line.key] && <p className={`validation-message ${playerValidation[line.key].state}`}>{playerValidation[line.key].message}</p>}</div>}
+        {line.category.id.startsWith('mobile_legends_') && <div className="player-validation"><p className="validation-message">Account verification will be available after Nexus is integrated.</p></div>}
         <div className="cart-line-bottom"><label className="form-field">Quantity<input type="number" min="1" max="20" value={line.qty} onChange={event => changeCartQuantity(line.key, Number(event.target.value))} /></label><b>{money(Number(line.product.retailPriceNgn) * line.qty)}</b></div>
       </div>)}
       <label className="form-field">Email<input required type="email" value={email} onChange={event => setEmail(event.target.value)} placeholder="you@example.com" /></label><label className="form-field">Phone number<input value={phone} onChange={event => setPhone(event.target.value)} placeholder="Optional" /></label>
