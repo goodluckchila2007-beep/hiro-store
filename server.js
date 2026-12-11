@@ -647,9 +647,6 @@ if (getSetting("maintenance_mode", null) === null) {
 if (getSetting("usd_ngn_rate", null) === null) {
     setSetting("usd_ngn_rate", "1400");
 }
-if (getSetting("payments_enabled", null) === null) {
-    setSetting("payments_enabled", "1");
-}
 
 if (getSetting("auto_fulfillment_enabled", null) === null) {
     setSetting("auto_fulfillment_enabled", "1");
@@ -2419,11 +2416,6 @@ app.get("/api/store/public-settings", (req, res) => {
                     ""
                 ),
 
-            paymentsEnabled:
-                getSetting(
-                    "payments_enabled",
-                    "1"
-                ) === "1"
         });
 
     } catch (error) {
@@ -2435,7 +2427,6 @@ app.get("/api/store/public-settings", (req, res) => {
         return res.status(500).json({
             success: false,
             announcement: "",
-            paymentsEnabled: true
         });
     }
 });
@@ -3179,18 +3170,6 @@ app.patch("/api/admin/settings", requireAdmin, (req, res) => {
                 return res.status(400).json({ success: false, message: "Enter a valid exchange rate." });
             }
             setSetting("usd_ngn_rate", String(rate));
-        }
-
-        if (
-            typeof req.body?.paymentsEnabled ===
-            "boolean"
-        ) {
-            setSetting(
-                "payments_enabled",
-                req.body.paymentsEnabled
-                    ? "1"
-                    : "0"
-            );
         }
 
         if (
@@ -4729,53 +4708,6 @@ app.get("/api/admin/session", requireAdmin, (req, res) => {
             createdAt: user.created_at
         }
     });
-});
-
-/* =========================================================
-   ADMIN — UPDATE PRODUCT
-========================================================= */
-
-app.patch("/api/admin/products/:id", requireAdmin, (req, res) => {
-    try {
-        const productId = Number(req.params.id);
-        const { retailPriceNgn, available } = req.body;
-
-        if (!Number.isInteger(productId)) return res.status(400).json({ success: false, message: "Invalid product ID." });
-        if (retailPriceNgn !== undefined && (!Number.isSafeInteger(Number(retailPriceNgn)) || Number(retailPriceNgn) < 0 || Number(retailPriceNgn) > 1000000000)) {
-            return res.status(400).json({ success: false, message: "Enter a whole-number selling price between ₦0 and ₦1,000,000,000." });
-        }
-
-        const existing = db.prepare(`SELECT * FROM products WHERE id = ?`).get(productId);
-        if (!existing) return res.status(404).json({ success: false, message: "Product not found." });
-
-        const nextPrice = retailPriceNgn === undefined ? Number(existing.retail_price_ngn || 0) : Number(retailPriceNgn);
-        const nextAvailable = available === undefined ? Boolean(existing.available) : Boolean(Number(available));
-        if (nextAvailable && nextPrice <= 0) {
-            return res.status(400).json({ success: false, message: "Set a selling price above ₦0 before making this offer available to customers." });
-        }
-
-        db.prepare(`
-            UPDATE products
-            SET retail_price_ngn = COALESCE(?, retail_price_ngn), available = COALESCE(?, available), updated_at = ?
-            WHERE id = ?
-        `).run(
-            retailPriceNgn === undefined ? null : Number(retailPriceNgn),
-            available === undefined ? null : Number(available) ? 1 : 0,
-            new Date().toISOString(),
-            productId
-        );
-
-        const product = db.prepare(`
-            SELECT id, category_id AS categoryId, offer_id AS offerId, title, supplier_price_usd AS supplierPriceUsd,
-                   retail_price_usd AS retailPriceUsd, retail_price_ngn AS retailPriceNgn, available, updated_at AS updatedAt
-            FROM products WHERE id = ?
-        `).get(productId);
-
-        return res.json({ success: true, message: "Product updated successfully.", product });
-    } catch (error) {
-        console.error("Product update error:", error);
-        return res.status(500).json({ success: false, message: "Unable to update product." });
-    }
 });
 
 function expireOldPendingOrders() {
