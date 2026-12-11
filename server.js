@@ -1731,6 +1731,7 @@ syncFzrProducts();
 console.log(`FZR Mobile Legends products loaded: ${FZR_MLBB_PRODUCTS.length} Global, ${FZR_PH_PRODUCTS.length} Philippines`);
 
 app.post("/api/validate-player", apiLimiter, async (req, res) => {
+    if (!FZR_ENABLED) return res.status(503).json({ ok: false, error: "Player verification is temporarily unavailable while Nexus is being prepared." });
     try {
         const { player_id, zone_id } = req.body;
 
@@ -1793,6 +1794,7 @@ const finance = require("./hiro-finance").createFinance({
 });
 
 app.post("/api/admin/catalogue/sync", requireAdmin, async (req, res) => {
+    if (!FZR_ENABLED) return res.status(410).json({ success: false, message: "FZR catalogue sync has been retired." });
     try {
         const result = await finance.refreshPrices({ force: true });
         return res.json({ success: result.failed === 0, ...result, productCount: finance.currentProducts().length, message: result.failed === 0 ? "FZR catalogue refresh completed." : "Some FZR categories could not refresh; saved catalogue data was retained." });
@@ -1813,6 +1815,7 @@ app.get("/api/admin/profit", requireAdmin, async (req, res) => {
 });
 
 app.post("/api/admin/paystack-fees/recover", requireAdmin, async (req, res) => {
+    if (!PAYMENTS_ENABLED) return res.status(410).json({ success: false, message: "Paystack fee recovery has been retired." });
     try {
         const result = await finance.recoverFees();
         if (result.busy) return res.status(409).json({ success: false, message: "Fee recovery is already running." });
@@ -2026,6 +2029,7 @@ const FZR_POLL_MAX_FAILURES =
     6;
 
 async function checkPendingFzrOrders() {
+    if (!FZR_ENABLED) return;
 
     /*
      * Prevent overlapping checker runs.
@@ -6109,6 +6113,7 @@ app.post(
     "/api/admin/orders/:orderId/items/:itemId/fulfill",
     requireAdmin,
     async (req, res) => {
+        if (!FZR_ENABLED) return res.status(410).json({ success: false, message: "FZR manual fulfilment has been retired." });
         try {
             const orderId = String(req.params.orderId || "").trim();
             const itemId = Number(req.params.itemId);
@@ -6270,6 +6275,7 @@ app.post(
     "/api/admin/orders/:orderId/items/:itemId/check-status",
     requireAdmin,
     async (req, res) => {
+        if (!FZR_ENABLED) return res.status(410).json({ success: false, message: "FZR status checks have been retired." });
         try {
             const orderId = String(req.params.orderId || "").trim();
             const itemId = Number(req.params.itemId);
@@ -6345,6 +6351,7 @@ app.post(
    ADMIN — CONFIRM NO FZR ORDER AFTER AMBIGUOUS FAILURE
 ========================================================= */
 app.post("/api/admin/orders/:orderId/items/:itemId/confirm-no-fzr-order", requireAdmin, (req, res) => {
+    if (!FZR_ENABLED) return res.status(410).json({ success: false, message: "FZR order confirmation has been retired." });
     const orderId = String(req.params.orderId || "").trim();
     const itemId = Number(req.params.itemId);
 
@@ -6380,6 +6387,7 @@ app.post(
     "/api/admin/orders/:orderId/items/:itemId/retry",
     requireAdmin,
     async (req, res) => {
+        if (!FZR_ENABLED) return res.status(410).json({ success: false, message: "FZR retry has been retired." });
         try {
             const orderId =
                 String(req.params.orderId || "").trim();
@@ -8174,6 +8182,7 @@ app.post(
     "/api/admin/unmatched-payments/:id/recover",
     requireAdmin,
     async (req, res) => {
+        if (!PAYMENTS_ENABLED) return res.status(410).json({ success: false, message: "Paystack payment recovery has been retired." });
         try {
             const paymentId =
                 Number(req.params.id);
