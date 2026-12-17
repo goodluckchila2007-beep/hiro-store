@@ -1802,15 +1802,22 @@ app.post("/api/game-account-listings", (req, res) => {
         const price = Number(req.body?.askingPriceNgn);
         const phone = String(req.body?.sellerPhone || "").trim().slice(0, 40);
         const evidence = String(req.body?.ownershipEvidence || "").trim().slice(0, 2000);
-        if (!game || !title || !description || !phone || !evidence || req.body?.sellerDeclaration !== true)
-            return res.status(400).json({ success: false, message: "Complete all fields and accept the seller declaration." });
+        const sellerBankName = String(req.body?.sellerBankName || "").trim().slice(0, 100);
+        const sellerBankAccountName = String(req.body?.sellerBankAccountName || "").trim().slice(0, 120);
+        const sellerBankAccountNumber = String(req.body?.sellerBankAccountNumber || "").replace(/\s+/g, "").slice(0, 30);
+        const sellerFeeAccepted = req.body?.sellerFeeAccepted === true && Number(req.body?.sellerFeeBps) === 1000;
+        const sellerIdentity = db.prepare("SELECT name FROM users WHERE id = ?").get(userId);
+        if (!game || !title || !description || !phone || !evidence || !sellerBankName || !sellerBankAccountName || !/^\d{10,30}$/.test(sellerBankAccountNumber) || !sellerFeeAccepted || req.body?.sellerDeclaration !== true)
+            return res.status(400).json({ success: false, message: "Complete all listing and private payout details, accept the 10% seller fee and confirm the seller declaration." });
+        if (sellerBankAccountName.toLowerCase() !== String(sellerIdentity?.name || "").trim().toLowerCase())
+            return res.status(400).json({ success: false, message: "The payout account name must match your customer profile name. Admin will still verify the name during manual KYC review." });
         if (!Number.isSafeInteger(price) || price < 1000 || price > 1000000000)
             return res.status(400).json({ success: false, message: "Enter an asking price between ₦1,000 and ₦1,000,000,000." });
         if (phone.length < 7) return res.status(400).json({ success: false, message: "Enter a valid contact phone number." });
         const now = new Date().toISOString();
         const result = db.prepare(`INSERT INTO game_account_listings
-          (seller_user_id, game, title, description, asking_price_ngn, seller_phone, ownership_evidence, seller_declaration, status, created_at, updated_at)
-          VALUES (?, ?, ?, ?, ?, ?, ?, 1, 'pending', ?, ?)`).run(userId, game, title, description, price, phone, evidence, now, now);
+          (seller_user_id, game, title, description, asking_price_ngn, seller_phone, ownership_evidence, seller_declaration, seller_bank_name, seller_bank_account_name, seller_bank_account_number, seller_fee_bps, seller_fee_accepted, seller_fee_accepted_at, status, created_at, updated_at)
+          VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, 1000, 1, ?, 'pending', ?, ?)`).run(userId, game, title, description, price, phone, evidence, sellerBankName, sellerBankAccountName, sellerBankAccountNumber, now, now, now);
         const id = Number(result.lastInsertRowid), publicRef = "HIRO-ACC-" + String(id).padStart(6, "0");
         db.prepare("UPDATE game_account_listings SET public_ref = ? WHERE id = ?").run(publicRef, id);
         db.prepare(`INSERT INTO game_account_listing_events (listing_id, actor_user_id, actor_role, action, reason, created_at)
