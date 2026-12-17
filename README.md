@@ -251,3 +251,16 @@ Keep credentials in the untracked root `.env`. Never commit `.env`, Nexus Shop t
 - [ ] User explicitly approves production ordering, checkout, merge and deployment as separate decisions.
 
 **Safety status:** Production catalogue inspection was read-only. No production order has been placed, no production settings changed, no production credentials are stored in the repository, no merge to the main branch has been made, and no deployment has occurred.
+
+
+### 8. MLBB storefront region and product-family expansion (2026-12-17)
+
+- Expanded the storefront from Global and Philippines to 11 distinct regional destinations: Global, Philippines, Indonesia, Malaysia, SGMY, Singapore, Brazil, Russia, Turkey, United States and Vietnam.
+- Region cards now show a prominent warning, a product-family summary and a catalogue state. Packs, Pass, Pass & Membership and Other products are included in the relevant region group where those supplier categories exist.
+- SGMY, Singapore and Malaysia remain separate destinations. The SGMY warning asks customers to verify account eligibility and does not claim that SGMY is interchangeable with either Singapore or Malaysia.
+- Added a separate locked Code Products destination for Russian code products and generic code products. These products do not receive the standard Player ID / Server ID form because their supplier records have no deliveryData and need a distinct fulfilment workflow.
+- Added a separate locked Region Unconfirmed destination for the unqualified `mlbb:diamonds` and `mlbb:pass` supplier categories. Their region is not inferred from their IDs.
+- Preserved exact supplier category IDs in `storefront-next/lib/catalogue.ts`. Global and Philippines remain the only currently enabled storefront categories; all newly added destinations remain non-purchasable until their eligibility, fulfilment, retail price and admin activation are verified.
+- Expanded the public `/api/products` allowlist to recognize the new storefront destination IDs. The endpoint still returns only database products marked available. This change does not import the 340 supplier records or make unknown products available.
+- **Not done:** supplier-to-store database import/mapping, per-product policy verification, admin category activation, NGN retail pricing, server-side account-region eligibility checks and the code fulfilment workflow.
+- No production Nexus order, payment, production setting, deployment or live customer record was changed. No merge was performed.
