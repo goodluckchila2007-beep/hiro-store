@@ -316,3 +316,19 @@ Keep credentials in the untracked root `.env`. Never commit `.env`, Nexus Shop t
 - Customers must sign in to create and view their private support conversation. Messages use the existing `/api/support/conversation` endpoints and are handled in the protected admin inbox at `/admin/support`.
 - The storefront floating chat widget remains removed; support is a dedicated page rather than a floating overlay. Existing support records are preserved.
 - The customer support page and navigation have been added to the `feature/nexus-v3-sandbox` branch. CI is running for these changes; no production deployment was made.
+
+
+### Authentication, admin and game-account marketplace completion pass
+
+- Added Next.js customer email-verification and password-reset routes at `/verify-email` and `/reset-password`; verification and reset emails now point to these app routes instead of the legacy static HTML pages.
+- Customer registration and sign-in now expose a resend-verification path when the initial email cannot be delivered or the customer tries to sign in before verification. Signup responses explicitly report whether the verification email was sent.
+- Centralised cryptographically random token creation, SHA-256 token hashing and atomic single-use token consumption. Verification and password-reset tokens expire, cannot be replayed, and account updates roll back if token consumption fails.
+- Password reset links remain short-lived (30 minutes); email verification links remain short-lived (60 minutes). Unknown-account password reset and verification resend responses do not disclose account existence.
+- Added persistent buyer enquiry records. Only signed-in customers with verified email may enquire, only about approved listings, and sellers cannot enquire about their own listings. Admins can view enquiries and track them as new/contacted/closed. Existing WhatsApp enquiry links remain available.
+- Extracted additive game-account marketplace schema and public-listing projection into `lib/game-account-store.js`. Public listings are selected from approved rows only and the public projection deliberately excludes seller phone, ownership evidence and KYC references.
+- Added three distinct approval evidence references: external/in-person identity or KYC case, account ownership review, and official game transfer-policy source. Admin approval is blocked unless all three checks are marked complete and each has a non-empty evidence reference. Review references and actions are recorded in listing audit history.
+- Admin now has a Buyer Enquiries workspace, and seller moderation shows private evidence summaries, review references and audit history. Support remains available to customers at `/support` and to staff at `/admin/support`.
+- Added unit tests for single-use auth tokens, rollback on failed account updates, seller listing privacy, additive schema migration, approved-listing enquiry rules and approval evidence requirements.
+- **KYC limitation:** this is an auditable manual KYC gate, not an integrated identity-verification provider. No government ID images or sensitive identity documents are collected or stored. Before production marketplace launch, choose and integrate a KYC provider or approve a secure documented in-person verification process, with data-retention and privacy rules.
+- **Still required:** live SMTP delivery testing, staging browser walkthroughs with separate customer/seller/admin accounts, and real KYC provider selection/integration. CI verifies code and builds, not deliverability or identity checks.
+- No production database, customer account, payment, supplier order, setting, deployment or merge was changed.
