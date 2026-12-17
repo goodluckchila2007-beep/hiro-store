@@ -1985,11 +1985,13 @@ app.patch("/api/admin/game-account-listings/:id", requireAdmin, (req, res) => {
         if (["rejected", "suspended", "removed"].includes(status) && !reason)
             return res.status(400).json({ success: false, message: "A reason is required for this action." });
         const checks = req.body?.checks || {};
-        const identity = checks.identityVerified === true || Number(listing.identity_verified) === 1;
-        const ownership = checks.ownershipVerified === true || Number(listing.ownership_verified) === 1;
-        const transfer = checks.transferPolicyConfirmed === true || Number(listing.transfer_policy_confirmed) === 1;
+        const identity = typeof checks.identityVerified === "boolean" ? checks.identityVerified : Number(listing.identity_verified) === 1;
+        const ownership = typeof checks.ownershipVerified === "boolean" ? checks.ownershipVerified : Number(listing.ownership_verified) === 1;
+        const transfer = typeof checks.transferPolicyConfirmed === "boolean" ? checks.transferPolicyConfirmed : Number(listing.transfer_policy_confirmed) === 1;
         if (status === "approved" && !(identity && ownership && transfer))
             return res.status(409).json({ success: false, message: "Approval requires identity verification, ownership evidence review and confirmation that the game's transfer rules permit sale." });
+        if (status === "sold" && listing.status !== "approved") return res.status(409).json({ success: false, message: "Only approved listings can be marked sold." });
+        if (listing.status === "sold" && status !== "removed") return res.status(409).json({ success: false, message: "Sold listings cannot be reactivated." });
         const now = new Date().toISOString();
         db.prepare(`UPDATE game_account_listings SET status = ?, review_reason = ?,
           identity_verified = ?, ownership_verified = ?, transfer_policy_confirmed = ?,
