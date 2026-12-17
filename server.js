@@ -1,6 +1,7 @@
 const path = require("path");
 const { createRewardsLedger } = require("./lib/rewards-ledger");
-const { NexusClient } = require("./lib/nexus-client");
+const { NexusClient, verifyNexusWebhook } = require("./lib/nexus-client");
+const { ensureNexusOrderSchema, recordNexusWebhook, applyNexusOrderSnapshot } = require("./lib/nexus-order-store");
 
 require("dotenv").config({
     path: path.join(__dirname, ".env")
@@ -152,6 +153,7 @@ app.use(session({
 ========================================================= */
 
 const CSRF_EXEMPT = [
+    "/api/webhooks/nexus/",
     "/csrf-token",
     "/verify-email",
     "/resend-verification"
@@ -379,6 +381,9 @@ const db = new Database("hiro-store.db");
 
 db.pragma("journal_mode = WAL");
 db.pragma("foreign_keys = ON");
+
+// Additive Nexus tables; existing customer and payment records remain untouched.
+ensureNexusOrderSchema(db);
 
 /* =========================================================
    CREATE ORDERS TABLE
@@ -1837,6 +1842,33 @@ function requireAdmin(req, res, next) {
     next();
 }
 
+function createNexusSandboxClient() {
+    const nexus = new NexusClient();
+    if (new URL(nexus.baseUrl).hostname !== "nexus-sandbox.amadeustech.dev") {
+        throw new Error("HIRO STORE is sandbox-locked; production Nexus endpoints are disabled.");
+    }
+    return nexus;
+}
+
+app.post("/api/webhooks/nexus/:pathSecret", (req, res) => {
+    const configured = String(process.env.NEXUS_WEBHOOK_PATH_SECRET || "");
+    if (!configured || req.params.pathSecret !== configured) return res.status(404).json({ success: false });
+    if (!req.is("application/json") || !Buffer.isBuffer(req.rawBody)) {
+        return res.status(415).json({ success: false, message: "A raw JSON webhook body is required." });
+    }
+    if (!verifyNexusWebhook(req.rawBody, req.get("Sign"), process.env.NEXUS_SHOP_TOKEN || "")) {
+        return res.status(401).json({ success: false, message: "Invalid webhook signature." });
+    }
+    try {
+        const payloadHash = crypto.createHash("sha256").update(req.rawBody).digest("hex");
+        const result = recordNexusWebhook(db, { event: req.body, payloadHash });
+        return res.status(200).json({ success: true, received: true, duplicate: Boolean(result.duplicate) });
+    } catch (error) {
+        logger.warn("Rejected Nexus webhook:", error.message);
+        return res.status(400).json({ success: false, message: "Invalid Nexus webhook event." });
+    }
+});
+
 /* =========================================================
    ADMIN — NEXUS SANDBOX CONNECTION
 ========================================================= */
@@ -1845,7 +1877,7 @@ function requireAdmin(req, res, next) {
 // changing local retail prices or submitting a supplier order.
 app.get("/api/admin/nexus/catalog", requireAdmin, async (req, res) => {
     try {
-        const nexus = new NexusClient();
+        const nexus = createNexusSandboxClient();
         const catalog = await nexus.getCatalog({ includeMetadata: true, language: "en" });
         return res.json({ success: true, catalog });
     } catch (error) {
@@ -1860,7 +1892,7 @@ app.get("/api/admin/nexus/catalog", requireAdmin, async (req, res) => {
 
 app.get("/api/admin/nexus/balance", requireAdmin, async (req, res) => {
     try {
-        const nexus = new NexusClient();
+        const nexus = createNexusSandboxClient();
         const balance = await nexus.getBalance();
         return res.json({ success: true, balance });
     } catch (error) {
@@ -1870,6 +1902,38 @@ app.get("/api/admin/nexus/balance", requireAdmin, async (req, res) => {
             errorCode: error.errorCode || "NEXUS_UNAVAILABLE",
             message: "Unable to retrieve the Nexus sandbox balance. Check the server-side Nexus configuration."
         });
+    }
+});
+
+app.get("/api/admin/nexus/orders", requireAdmin, (req, res) => {
+    const orders = db.prepare("SELECT id, internal_order_id, order_item_id, external_id, nexus_order_id, product_id, amount, max_total_price, supplier_status, error_code, supplier_updated_at, created_at, updated_at FROM supplier_orders ORDER BY created_at DESC LIMIT 200").all();
+    return res.json({ success: true, orders });
+});
+
+app.get("/api/admin/nexus/webhook-events", requireAdmin, (req, res) => {
+    const events = db.prepare("SELECT id, event_type, nexus_order_id, external_id, supplier_status, error_code, supplier_updated_at, processing_status, received_at, processed_at FROM supplier_webhook_events ORDER BY received_at DESC LIMIT 200").all();
+    return res.json({ success: true, events });
+});
+
+app.post("/api/admin/nexus/orders/:externalId/reconcile", requireAdmin, async (req, res) => {
+    try {
+        const externalId = String(req.params.externalId || "").trim();
+        if (!externalId || externalId.length > 160) return res.status(400).json({ success: false, message: "Invalid supplier external ID." });
+        if (!db.prepare("SELECT id FROM supplier_orders WHERE external_id = ?").get(externalId)) {
+            return res.status(404).json({ success: false, message: "Supplier order not found." });
+        }
+        const nexus = createNexusSandboxClient();
+        const response = await nexus.getOrderByExternalId(externalId);
+        const result = applyNexusOrderSnapshot(db, externalId, response);
+        if (!result.matched) return res.status(404).json({ success: false, message: "No matching Nexus order was returned." });
+        return res.json({ success: true, applied: result.applied, stale: Boolean(result.stale), order: {
+            id: String(result.order.id), externalId: result.order.externalId,
+            status: result.order.status, updatedAt: result.order.updatedAt,
+            errorCode: result.order.errorCode || null
+        }});
+    } catch (error) {
+        logger.error("Nexus order reconciliation failed:", error.errorCode || error.status || error.name);
+        return res.status(502).json({ success: false, errorCode: error.errorCode || "NEXUS_RECONCILIATION_FAILED", message: "Unable to reconcile the Nexus order. Check the supplier order and retry safely." });
     }
 });
 
