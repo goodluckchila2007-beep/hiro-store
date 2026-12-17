@@ -652,6 +652,30 @@ console.log("Complaint messages table ready.");
 ensureSupportSchema(db);
 console.log("Customer support conversations and messages ready.");
 
+/* HIRO GAME ACCOUNT MARKETPLACE — additive, auditable seller listings */
+db.exec(`
+    CREATE TABLE IF NOT EXISTS game_account_listings (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, public_ref TEXT UNIQUE,
+        seller_user_id INTEGER NOT NULL, game TEXT NOT NULL, title TEXT NOT NULL,
+        description TEXT NOT NULL, asking_price_ngn INTEGER NOT NULL CHECK(asking_price_ngn > 0),
+        seller_phone TEXT NOT NULL, ownership_evidence TEXT NOT NULL,
+        seller_declaration INTEGER NOT NULL DEFAULT 0, identity_verified INTEGER NOT NULL DEFAULT 0,
+        ownership_verified INTEGER NOT NULL DEFAULT 0, transfer_policy_confirmed INTEGER NOT NULL DEFAULT 0,
+        status TEXT NOT NULL DEFAULT 'pending', review_reason TEXT, reviewed_by INTEGER,
+        reviewed_at TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL,
+        FOREIGN KEY(seller_user_id) REFERENCES users(id)
+    );
+    CREATE INDEX IF NOT EXISTS idx_game_account_listings_status ON game_account_listings(status, created_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_game_account_listings_seller ON game_account_listings(seller_user_id, created_at DESC);
+    CREATE TABLE IF NOT EXISTS game_account_listing_events (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, listing_id INTEGER NOT NULL,
+        actor_user_id INTEGER, actor_role TEXT NOT NULL, action TEXT NOT NULL,
+        reason TEXT, created_at TEXT NOT NULL,
+        FOREIGN KEY(listing_id) REFERENCES game_account_listings(id)
+    );
+`);
+
+
 /* =========================================================
    SETTING TABLE
 ========================================================= */
@@ -1862,6 +1886,125 @@ function requireAdmin(req, res, next) {
     req.session.userRole = user.role;
     next();
 }
+
+
+/* GAME ACCOUNT MARKETPLACE — seller, buyer and admin workflow */
+app.get("/api/game-account-listings", (req, res) => {
+    try {
+        const listings = db.prepare(`SELECT id, public_ref AS publicRef, game, title, description,
+          asking_price_ngn AS askingPriceNgn, created_at AS createdAt
+          FROM game_account_listings WHERE status = 'approved' ORDER BY created_at DESC LIMIT 100`).all();
+        return res.json({ success: true, listings });
+    } catch (error) {
+        logger.error("Public game account listings error:", error.message);
+        return res.status(500).json({ success: false, message: "Unable to load game account listings." });
+    }
+});
+
+app.post("/api/game-account-listings", (req, res) => {
+    try {
+        const userId = Number(req.session?.userId || 0);
+        if (!userId) return res.status(401).json({ success: false, message: "Sign in before submitting an account for sale." });
+        const seller = db.prepare("SELECT id, email_verified FROM users WHERE id = ? AND role = 'customer'").get(userId);
+        if (!seller) return res.status(403).json({ success: false, message: "A customer account is required." });
+        if (Number(seller.email_verified) !== 1) return res.status(403).json({ success: false, message: "Verify your email before submitting a listing." });
+        const game = String(req.body?.game || "").trim().slice(0, 80);
+        const title = String(req.body?.title || "").trim().slice(0, 120);
+        const description = String(req.body?.description || "").trim().slice(0, 3000);
+        const price = Number(req.body?.askingPriceNgn);
+        const phone = String(req.body?.sellerPhone || "").trim().slice(0, 40);
+        const evidence = String(req.body?.ownershipEvidence || "").trim().slice(0, 2000);
+        if (!game || !title || !description || !phone || !evidence || req.body?.sellerDeclaration !== true)
+            return res.status(400).json({ success: false, message: "Complete all fields and accept the seller declaration." });
+        if (!Number.isSafeInteger(price) || price < 1000 || price > 1000000000)
+            return res.status(400).json({ success: false, message: "Enter an asking price between ₦1,000 and ₦1,000,000,000." });
+        if (phone.length < 7) return res.status(400).json({ success: false, message: "Enter a valid contact phone number." });
+        const now = new Date().toISOString();
+        const result = db.prepare(`INSERT INTO game_account_listings
+          (seller_user_id, game, title, description, asking_price_ngn, seller_phone, ownership_evidence, seller_declaration, status, created_at, updated_at)
+          VALUES (?, ?, ?, ?, ?, ?, ?, 1, 'pending', ?, ?)`).run(userId, game, title, description, price, phone, evidence, now, now);
+        const id = Number(result.lastInsertRowid), publicRef = "HIRO-ACC-" + String(id).padStart(6, "0");
+        db.prepare("UPDATE game_account_listings SET public_ref = ? WHERE id = ?").run(publicRef, id);
+        db.prepare(`INSERT INTO game_account_listing_events (listing_id, actor_user_id, actor_role, action, reason, created_at)
+          VALUES (?, ?, 'seller', 'submitted', 'Seller submitted listing for review', ?)`).run(id, userId, now);
+        return res.status(201).json({ success: true, listing: { id, publicRef, status: "pending" }, message: "Submitted for review. The listing remains private until approved." });
+    } catch (error) {
+        logger.error("Game account listing submission error:", error.message);
+        return res.status(500).json({ success: false, message: "Unable to submit this listing." });
+    }
+});
+
+app.get("/api/account/game-account-listings", (req, res) => {
+    const userId = Number(req.session?.userId || 0);
+    if (!userId) return res.status(401).json({ success: false, message: "Please sign in." });
+    try {
+        const listings = db.prepare(`SELECT id, public_ref AS publicRef, game, title, description,
+          asking_price_ngn AS askingPriceNgn, status, review_reason AS reviewReason,
+          created_at AS createdAt, updated_at AS updatedAt
+          FROM game_account_listings WHERE seller_user_id = ? ORDER BY created_at DESC`).all(userId);
+        return res.json({ success: true, listings });
+    } catch (error) {
+        logger.error("Seller listings lookup error:", error.message);
+        return res.status(500).json({ success: false, message: "Unable to load your listings." });
+    }
+});
+
+app.get("/api/admin/game-account-listings", requireAdmin, (req, res) => {
+    try {
+        const status = String(req.query?.status || "").trim().toLowerCase();
+        const allowed = ["pending", "approved", "rejected", "suspended", "sold", "removed"];
+        const query = `SELECT l.*, u.name AS seller_name, u.email AS seller_email
+          FROM game_account_listings l JOIN users u ON u.id = l.seller_user_id`;
+        const rows = status && allowed.includes(status)
+            ? db.prepare(query + " WHERE l.status = ? ORDER BY l.created_at DESC").all(status)
+            : db.prepare(query + " ORDER BY l.created_at DESC LIMIT 300").all();
+        return res.json({ success: true, listings: rows.map(row => ({
+            id: row.id, publicRef: row.public_ref, sellerUserId: row.seller_user_id,
+            sellerName: row.seller_name, sellerEmail: row.seller_email, sellerPhone: row.seller_phone,
+            game: row.game, title: row.title, description: row.description,
+            askingPriceNgn: row.asking_price_ngn, ownershipEvidence: row.ownership_evidence,
+            sellerDeclaration: Boolean(row.seller_declaration), identityVerified: Boolean(row.identity_verified),
+            ownershipVerified: Boolean(row.ownership_verified), transferPolicyConfirmed: Boolean(row.transfer_policy_confirmed),
+            status: row.status, reviewReason: row.review_reason, createdAt: row.created_at
+        })) });
+    } catch (error) {
+        logger.error("Admin game account listings error:", error.message);
+        return res.status(500).json({ success: false, message: "Unable to load seller listings." });
+    }
+});
+
+app.patch("/api/admin/game-account-listings/:id", requireAdmin, (req, res) => {
+    try {
+        const id = Number(req.params.id);
+        const listing = Number.isSafeInteger(id) && id > 0 ? db.prepare("SELECT * FROM game_account_listings WHERE id = ?").get(id) : null;
+        if (!listing) return res.status(404).json({ success: false, message: "Listing not found." });
+        const status = String(req.body?.status || "").trim().toLowerCase();
+        const reason = String(req.body?.reason || "").trim().slice(0, 1000);
+        if (!["approved", "rejected", "suspended", "sold", "removed"].includes(status))
+            return res.status(400).json({ success: false, message: "Choose an allowed review action." });
+        if (["rejected", "suspended", "removed"].includes(status) && !reason)
+            return res.status(400).json({ success: false, message: "A reason is required for this action." });
+        const checks = req.body?.checks || {};
+        const identity = checks.identityVerified === true || Number(listing.identity_verified) === 1;
+        const ownership = checks.ownershipVerified === true || Number(listing.ownership_verified) === 1;
+        const transfer = checks.transferPolicyConfirmed === true || Number(listing.transfer_policy_confirmed) === 1;
+        if (status === "approved" && !(identity && ownership && transfer))
+            return res.status(409).json({ success: false, message: "Approval requires identity verification, ownership evidence review and confirmation that the game's transfer rules permit sale." });
+        const now = new Date().toISOString();
+        db.prepare(`UPDATE game_account_listings SET status = ?, review_reason = ?,
+          identity_verified = ?, ownership_verified = ?, transfer_policy_confirmed = ?,
+          reviewed_by = ?, reviewed_at = ?, updated_at = ? WHERE id = ?`)
+          .run(status, reason || null, identity ? 1 : 0, ownership ? 1 : 0, transfer ? 1 : 0, req.session.userId, now, now, id);
+        db.prepare(`INSERT INTO game_account_listing_events
+          (listing_id, actor_user_id, actor_role, action, reason, created_at)
+          VALUES (?, ?, 'admin', ?, ?, ?)`).run(id, req.session.userId, status, reason || null, now);
+        return res.json({ success: true, message: "Listing " + status + "." });
+    } catch (error) {
+        logger.error("Game account listing review error:", error.message);
+        return res.status(500).json({ success: false, message: "Unable to update listing review." });
+    }
+});
+
 
 function createNexusSandboxClient() {
     const nexus = new NexusClient();

@@ -32,16 +32,6 @@ export default function HomePage() {
   const [notice, setNotice] = useState('');
   const [globalNotice, setGlobalNotice] = useState('');
   const [authenticated, setAuthenticated] = useState(false);
-  const [supportOpen, setSupportOpen] = useState(false);
-  const [supportIssue, setSupportIssue] = useState('');
-  const [supportOrderId, setSupportOrderId] = useState('');
-  const [supportOrders, setSupportOrders] = useState<{ orderId: string }[]>([]);
-  const [supportLoading, setSupportLoading] = useState(false);
-  const [supportConversationId, setSupportConversationId] = useState<number | null>(null);
-  const [supportMessages, setSupportMessages] = useState<{ sender_role: string; sender_name: string; message: string; created_at: string }[]>([]);
-  const [supportDraft, setSupportDraft] = useState('');
-  const [supportSending, setSupportSending] = useState(false);
-  const [supportStatus, setSupportStatus] = useState('Open');
 
   const [coinBalance, setCoinBalance] = useState(0);
   const [coinsEnabled, setCoinsEnabled] = useState(false);
@@ -64,10 +54,8 @@ export default function HomePage() {
       }
       const params = new URLSearchParams(window.location.search);
       if (params.get('checkout') === '1') setCartOpen(true);
-      if (params.get('support') === '1') setSupportOpen(true);
-      if (params.has('checkout') || params.has('support')) {
+      if (params.has('checkout')) {
         params.delete('checkout');
-        params.delete('support');
         const query = params.toString();
         window.history.replaceState({}, '', window.location.pathname + (query ? `?${query}` : ''));
       }
@@ -85,35 +73,11 @@ export default function HomePage() {
   useEffect(() => {
     fetch(`${API}/me`, { credentials: 'include' })
       .then(r => r.ok ? r.json() : null)
-      .then(data => { setAuthenticated(Boolean(data?.authenticated)); if (data?.user?.email) setEmail(data.user.email); if (data?.user?.phone) setPhone(data.user.phone); if (data?.authenticated) { if (new URLSearchParams(window.location.search).get('support') === '1') openSupport(); fetch(`${API}/api/account/rewards`, { credentials: 'include' }).then(r => r.ok ? r.json() : null).then(wallet => { setCoinBalance(Number(wallet?.coins?.balance || 0)); setCoinsEnabled(Boolean(wallet?.coins?.enabled)); }).catch(() => undefined); apiFetch('/api/account/wishlist', { credentials: 'include' }).then(r => r.ok ? r.json() : null).then(saved => { if (Array.isArray(saved?.items)) setWishlistItems(saved.items); }).catch(() => undefined); fetch(`${API}/api/account/game-accounts`, { credentials: 'include' }).then(r => r.ok ? r.json() : null).then(saved => { if (Array.isArray(saved?.accounts)) setSavedGameAccounts(saved.accounts); }).catch(() => undefined); } })
+      .then(data => { setAuthenticated(Boolean(data?.authenticated)); if (data?.user?.email) setEmail(data.user.email); if (data?.user?.phone) setPhone(data.user.phone); if (data?.authenticated) { fetch(`${API}/api/account/rewards`, { credentials: 'include' }).then(r => r.ok ? r.json() : null).then(wallet => { setCoinBalance(Number(wallet?.coins?.balance || 0)); setCoinsEnabled(Boolean(wallet?.coins?.enabled)); }).catch(() => undefined); apiFetch('/api/account/wishlist', { credentials: 'include' }).then(r => r.ok ? r.json() : null).then(saved => { if (Array.isArray(saved?.items)) setWishlistItems(saved.items); }).catch(() => undefined); fetch(`${API}/api/account/game-accounts`, { credentials: 'include' }).then(r => r.ok ? r.json() : null).then(saved => { if (Array.isArray(saved?.accounts)) setSavedGameAccounts(saved.accounts); }).catch(() => undefined); } })
       .catch(() => undefined);
   }, []);
 
-  useEffect(() => {
-    if (!supportOpen || !authenticated) return;
-    const timer = window.setInterval(() => {
-      refreshSupportConversation().catch(() => undefined);
-    }, 15000);
-    return () => window.clearInterval(timer);
-  }, [supportOpen, authenticated]);
 
-  useEffect(() => {
-    if (!supportOpen || !authenticated) return;
-    let cancelled = false;
-    setSupportLoading(true);
-    Promise.all([
-      refreshSupportConversation(),
-      supportOrders.length ? Promise.resolve() : fetch(`${API}/orders`, { credentials: 'include', headers: { Accept: 'application/json' } }).then(async response => {
-        const data = await response.json().catch(() => ({}));
-        if (!cancelled && response.ok && Array.isArray(data.orders)) setSupportOrders(data.orders.slice(0, 8).map((order: any) => ({ orderId: String(order.orderId || '') })).filter((order: { orderId: string }) => order.orderId));
-      })
-    ]).catch(error => {
-      if (!cancelled) setGlobalNotice(error instanceof Error ? error.message : 'Unable to load support.');
-    }).finally(() => {
-      if (!cancelled) setSupportLoading(false);
-    });
-    return () => { cancelled = true; };
-  }, [supportOpen, authenticated]);
 
   useEffect(() => {
     let cancelled = false;
@@ -186,55 +150,12 @@ export default function HomePage() {
     setNotice('Checkout is temporarily unavailable while Monnify and Nexus are being prepared. Your cart is saved; please check back later.');
   }
 
-  const supportOrderIssues = ['Order not received', 'Payment problem', 'Wrong Player ID / Server', 'Refund or failed order'];
-
-  async function refreshSupportConversation() {
-    const response = await fetch(`${API}/api/support/conversation`, { credentials: 'include', headers: { Accept: 'application/json' } });
-    const data = await response.json().catch(() => ({}));
-    if (!response.ok || !data.success) throw new Error(data.message || 'Unable to load your support conversation.');
-    setSupportConversationId(data.conversation?.id ? Number(data.conversation.id) : null);
-    setSupportStatus(data.conversation?.status || 'Open');
-    setSupportMessages(Array.isArray(data.messages) ? data.messages : []);
-  }
-
-  function openSupport() {
-    setSupportOpen(true);
-  }
-
-  async function sendSupportMessage() {
-    if (!authenticated || supportSending) return;
-    const draft = supportDraft.trim();
-    if (!draft && !supportMessages.length && !supportIssue) return;
-    let message = draft;
-    if (!supportMessages.length) {
-      const orderId = supportOrderIssues.includes(supportIssue) ? supportOrderId.trim() : '';
-      message = `Topic: ${supportIssue || 'General enquiry'}${orderId ? `\nOrder ID: ${orderId}` : ''}\n\n${draft || 'Please help me with this issue.'}`;
-    }
-    setSupportSending(true);
-    try {
-      const response = await apiFetch('/api/support/conversation', {
-        method: 'POST', credentials: 'include',
-        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-        body: JSON.stringify({ message, orderId: supportOrderId.trim() || null })
-      });
-      const data = await response.json().catch(() => ({}));
-      if (!response.ok || !data.success) throw new Error(data.message || 'Message could not be sent.');
-      setSupportDraft('');
-      setSupportIssue('');
-      await refreshSupportConversation();
-    } catch (error) {
-      setGlobalNotice(error instanceof Error ? error.message : 'Message could not be sent.');
-    } finally {
-      setSupportSending(false);
-    }
-  }
-
   return <>
     <Script src="https://widget.trustpilot.com/bootstrap/v5/tp.widget.bootstrap.min.js" strategy="afterInteractive" />
     <div className="site-shell">
       <header className="topbar">
         <Link className="brand" href="/" aria-label="Hiro Store home"><span className="brand-mark">H</span><span>hiro<span className="brand-light">store</span><small>YOUR GAME. YOUR WORLD.</small></span></Link>
-        <nav className="main-nav"><a href="#games">Games</a><a href="#regions">Regions</a><a href="#why-hiro">Why Hiro</a></nav>
+        <nav className="main-nav"><a href="#games">Games</a><a href="#regions">Regions</a><a href="/accounts">Game Accounts</a><a href="/sell-account">Sell an Account</a><a href="#why-hiro">Why Hiro</a></nav>
         <div className="top-actions"><span className="currency-pill">₦ NGN</span><button className="cart-link" onClick={() => setCartOpen(true)}>Bag <b>{cart.reduce((sum, line) => sum + line.qty, 0)}</b></button><Link className="account-link" href="/account"><span className="account-icon">◉</span><span>{authenticated ? 'My account' : 'Sign in'}</span></Link></div>
       </header>
 
@@ -260,7 +181,7 @@ export default function HomePage() {
           <div className="hero-index"><span>01</span><i /> <span>THE STORE REIMAGINED</span></div>
         </section>
 
-        <section className="ticker" aria-label="Hiro Store benefits"><div>REGION-CLEAR CATALOGUE <b>✦</b> PLAYER ACCOUNT TOOLS <b>✦</b> CUSTOMER SUPPORT <b>✦</b> ORDER HISTORY <b>✦</b> REGION-CLEAR CATALOGUE <b>✦</b> PLAYER ACCOUNT TOOLS <b>✦</b> CUSTOMER SUPPORT <b>✦</b></div></section>
+        <section className="ticker" aria-label="Hiro Store benefits"><div>REGION-CLEAR CATALOGUE <b>✦</b> PLAYER ACCOUNT TOOLS <b>✦</b> GAME ACCOUNT MARKETPLACE <b>✦</b> ORDER HISTORY <b>✦</b> REGION-CLEAR CATALOGUE <b>✦</b> PLAYER ACCOUNT TOOLS <b>✦</b> GAME ACCOUNT MARKETPLACE <b>✦</b></div></section>
 
         <section className="section games-section" id="games">
           <div className="section-heading"><div><div className="section-kicker">MOBILE LEGENDS REGIONS / 01</div><h2>Find your <em>region.</em></h2><p>Choose the Mobile Legends catalogue that matches your game account region.</p></div><div className="game-search"><span>⌕</span><input value={query} onChange={event => setQuery(event.target.value)} placeholder="Search Mobile Legends regions" aria-label="Search games or regions" /></div></div>
@@ -302,47 +223,6 @@ export default function HomePage() {
     </section>
     <footer className="footer"><Link className="brand footer-brand" href="/"><span className="brand-mark">H</span><span>hiro<span className="brand-light">store</span><small>YOUR GAME. YOUR WORLD.</small></span></Link><span>© {new Date().getFullYear()} Hiro Store. Built for players.</span><div><Link href="/account">Account</Link><a href="/privacy-policy.html">Privacy</a><a href="/terms.html">Terms</a></div></footer>
     </div>
-
-    <button
-      type="button"
-      className="hiro-floating-support"
-      onClick={openSupport}
-      aria-label="Open Hiro Store Support"
-    >
-      <span className="hiro-support-icon" aria-hidden="true">☏</span>
-      <span>Chat with Support</span>
-    </button>
-
-    {supportOpen && <div className="hiro-support-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) setSupportOpen(false); }}>
-      <section className="hiro-support-panel" role="dialog" aria-modal="true" aria-labelledby="hiro-support-title">
-        <button type="button" className="hiro-support-close" onClick={() => setSupportOpen(false)} aria-label="Close support">×</button>
-        <p className="hiro-support-kicker">HIRO STORE CUSTOMER CARE</p>
-        <h2 id="hiro-support-title">Support chat</h2>
-        {!authenticated ? <div className="hiro-support-note">Please <a href="/account">sign in to your Hiro account</a> to start a support conversation and keep your messages together.</div> : <>
-          <div className="hiro-support-chat-status"><span className={supportStatus === 'Open' ? 'is-open' : ''}>{supportStatus}</span>{supportConversationId ? ` · Conversation #${supportConversationId}` : ' · New conversation'}</div>
-          <div className="hiro-support-chat-messages" aria-live="polite">
-            {supportLoading ? <p>Loading your conversation…</p> : supportMessages.length ? supportMessages.map((message, index) => <article className={`hiro-support-message ${message.sender_role === 'customer' ? 'mine' : 'theirs'}`} key={`${message.created_at}-${index}`}><strong>{message.sender_role === 'customer' ? 'You' : 'Hiro Store Support'}</strong><p>{message.message}</p><time>{new Date(message.created_at).toLocaleString()}</time></article>) : <p className="hiro-support-empty">No messages yet. Choose a topic and send us a message to start.</p>}
-          </div>
-          {!supportMessages.length && <div className="hiro-support-choices">
-            {[
-              ['Order not received', '📦', "My top-up hasn't arrived"],
-              ['Payment problem', '💳', 'Payment failed or I was charged'],
-              ['Wrong Player ID / Server', '🎮', 'I entered incorrect game details'],
-              ['Refund or failed order', '↩', 'I need help with a failed transaction'],
-              ['Something else', '💬', 'A general question']
-            ].map(([issue, icon, description]) => <button type="button" key={issue} className={`hiro-support-choice ${supportIssue === issue ? 'selected' : ''}`} onClick={() => setSupportIssue(issue)}><span>{icon}</span><span><strong>{issue}</strong><small>{description}</small></span><span className="hiro-support-check">{supportIssue === issue ? '✓' : ''}</span></button>)}
-          </div>}
-          {!supportMessages.length && supportOrderIssues.includes(supportIssue) && <div className="hiro-support-order">
-            <label htmlFor="hiro-support-order">Order ID <span>(optional)</span></label>
-            {supportOrders.length > 0 && <select aria-label="Select a recent order" value={supportOrderId} onChange={event => setSupportOrderId(event.target.value)}><option value="">Select a recent order</option>{supportOrders.map(order => <option key={order.orderId} value={order.orderId}>{order.orderId}</option>)}</select>}
-            <input id="hiro-support-order" value={supportOrderId} onChange={event => setSupportOrderId(event.target.value)} placeholder="Enter an order ID" maxLength={80} />
-          </div>}
-          <textarea className="hiro-support-chat-input" value={supportDraft} onChange={event => setSupportDraft(event.target.value)} placeholder="Write your message…" rows={3} maxLength={3000} />
-          <button type="button" className="hiro-support-submit" disabled={supportSending || (!supportDraft.trim() && (supportMessages.length > 0 || !supportIssue))} onClick={sendSupportMessage}>{supportSending ? 'Sending…' : 'Send message ↗'}</button>
-          {supportStatus === 'Resolved' && <p className="hiro-support-note">This conversation is resolved. Send a new message to open a new conversation.</p>}
-        </>}
-      </section>
-    </div>}
 
     {cartOpen && <div className="modal-backdrop" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) setCartOpen(false); }}><section className="checkout-modal cart-modal" role="dialog" aria-modal="true" aria-labelledby="checkout-title"><button className="modal-close" onClick={() => setCartOpen(false)} aria-label="Close">×</button><div className="section-kicker">YOUR BAG / SECURE CHECKOUT</div><h2 id="checkout-title">Ready when you are.</h2>
       {cart.length === 0 ? <div className="empty-state">Your bag is empty. Choose a game offer to get started.</div> : <form onSubmit={checkout}>
