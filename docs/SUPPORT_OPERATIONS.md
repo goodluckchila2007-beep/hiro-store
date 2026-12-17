@@ -1,14 +1,14 @@
 # Hiro Store customer support operations
 
 ## Customer experience
-- Customers open Support from the floating storefront control or Account → Help & support.
+- Customer-facing storefront support chat was removed at the user's request. Existing support APIs and conversation records are retained.
 - The chat requires a signed-in customer account so conversations remain linked to the correct customer.
 - Customers can choose an issue type and optionally link one of their own recent orders.
 - Messages are limited to 3,000 characters. Customer messages are rate-limited.
 - The customer can view the latest conversation, including its resolved status. Sending a new message after resolution creates a new open conversation.
 
 ## Administrator experience
-- Sign in using an administrator account, then open `/admin/support`.
+- Sign in using an administrator account, open `/admin`, then choose Support inbox (or open `/admin/support` directly).
 - The inbox offers Open, Resolved and All filters.
 - Select a conversation to read the full message history and customer/order details.
 - Replying to a resolved conversation reopens it.

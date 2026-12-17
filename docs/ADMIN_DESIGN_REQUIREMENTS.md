@@ -31,3 +31,11 @@ These requirements apply to the admin dashboard only. The customer storefront ke
 - Newly imported offers remain unavailable until an administrator sets a positive NGN selling price and deliberately activates them.
 - Supplier catalogue refresh must not overwrite administrator-set retail prices or availability.
 - Keep the customer storefront's design separate from the blue/red admin identity.
+
+
+## Game-account marketplace administration
+- Review seller contact and ownership evidence only in protected admin console.
+- Record identity verification, ownership-evidence review and publisher transfer-policy checks separately before approving a listing.
+- Preserve status and review history; use suspended/removed states rather than deleting records.
+- Public marketplace APIs return approved listings only and must not expose seller contact details.
+- Current identity verification is manual/external attestation, not an integrated KYC provider.

@@ -288,3 +288,15 @@ Keep credentials in the untracked root `.env`. Never commit `.env`, Nexus Shop t
 - Corrected storefront copy that claimed instant checkout and secure payments while checkout is intentionally unavailable. The checkout button is now disabled until the payment and Nexus flow is ready.
 - Kept the legacy failed/cancelled-order complaint workflow and its records intact; it is not removed as part of this cleanup.
 - Added SQLite-backed support-schema and backend-category tests and included them in branch CI. GitHub Actions run `50062805284` completed successfully: focused Nexus/support/category tests, the 340-product catalogue preflight and the Next.js production build all passed. This is CI verification, not a live staging support test. No production changes or deployment.
+
+
+## Admin console and game-account marketplace (2026-12-17)
+
+- Added protected /admin console using /api/admin/session and existing admin APIs for overview analytics, orders, customers, coupons and settings. Support inbox is reachable from admin navigation at /admin/support.
+- Removed the floating support chat and Help & Support tab from customer storefront/account UI. Existing support APIs, conversation history and admin inbox remain; no support records were deleted.
+- Added /sell-account seller submission and /accounts public buyer marketplace. Listings receive unique HIRO-ACC references and stay pending/private until approved.
+- Added additive game_account_listings and game_account_listing_events SQLite tables. Seller phone and ownership evidence are exposed only to authenticated admin review; seller own-listing response omits these private fields.
+- Admin approval is gated on separate identity verification, ownership evidence review and game transfer-policy confirmation. Current identity check is manual/external admin attestation; no KYC provider or secure identity-document vault is integrated. Listing form does not collect identity-document images, passwords, recovery codes or email credentials.
+- Public marketplace responses contain approved listings only. WhatsApp enquiry opens +2347057484714 with exact listing reference and displayed asking price; seller phone is not exposed.
+- No production orders, payments, settings or deployment were touched. No merge or production release was performed.
+- Still required: run full tests and frontend build; test registration, seller submission, admin review gates, public visibility, WhatsApp enquiry and admin support inbox against staging. No CI/build result is claimed until observed.
