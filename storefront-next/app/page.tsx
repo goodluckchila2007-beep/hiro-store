@@ -91,6 +91,14 @@ export default function HomePage() {
 
   useEffect(() => {
     if (!supportOpen || !authenticated) return;
+    const timer = window.setInterval(() => {
+      refreshSupportConversation().catch(() => undefined);
+    }, 15000);
+    return () => window.clearInterval(timer);
+  }, [supportOpen, authenticated]);
+
+  useEffect(() => {
+    if (!supportOpen || !authenticated) return;
     let cancelled = false;
     setSupportLoading(true);
     Promise.all([
