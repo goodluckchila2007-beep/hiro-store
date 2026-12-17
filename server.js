@@ -2,7 +2,7 @@ const path = require("path");
 const { createRewardsLedger } = require("./lib/rewards-ledger");
 const { NexusClient, verifyNexusWebhook } = require("./lib/nexus-client");
 const { ensureSupportSchema } = require("./lib/support-store");
-const { createAuthToken, hashAuthToken, isAuthTokenUsable } = require("./lib/auth-token-utils");
+const { createAuthToken, consumeAuthToken } = require("./lib/auth-token-utils");
 const { normalizeEvidenceReference, evaluateListingApproval } = require("./lib/game-account-review");
 const { ensureGameAccountSchema, listPublicGameAccountListings, createGameAccountEnquiry } = require("./lib/game-account-store");
 const { getCategory, normalizePlayerFields } = require("./lib/game-categories");
@@ -1089,16 +1089,9 @@ app.post("/verify-email", async (req, res) => {
     try {
         const rawToken = String(req.body?.token || "").trim();
         if (!rawToken || rawToken.length > 256) return res.status(400).json({ success: false, message: "Missing or invalid verification token." });
-        const tokenHash = hashAuthToken(rawToken);
-        const tokenRecord = db.prepare("SELECT id, user_id, expires_at, used FROM email_verification_tokens WHERE token_hash = ?").get(tokenHash);
-        if (!isAuthTokenUsable(tokenRecord)) return res.status(400).json({ success: false, message: "This verification link is invalid or has expired." });
-        const verifyEmail = db.transaction(() => {
-            const consumed = db.prepare("UPDATE email_verification_tokens SET used = 1 WHERE id = ? AND used = 0 AND expires_at > ?").run(tokenRecord.id, new Date().toISOString());
-            if (consumed.changes !== 1) return false;
-            db.prepare("UPDATE users SET email_verified = 1 WHERE id = ?").run(tokenRecord.user_id);
-            return true;
-        });
-        if (!verifyEmail()) return res.status(400).json({ success: false, message: "This verification link is invalid or has expired." });
+        const verified = consumeAuthToken(db, "email_verification_tokens", rawToken,
+            record => db.prepare("UPDATE users SET email_verified = 1 WHERE id = ?").run(record.user_id));
+        if (!verified) return res.status(400).json({ success: false, message: "This verification link is invalid or has expired." });
         return res.json({ success: true, message: "Email verified. You can now log in." });
     } catch (error) {
         console.error("Email verification error:", error);
@@ -1709,17 +1702,10 @@ app.post("/reset-password", passwordResetLimiter, async (req, res) => {
         const newPassword = String(req.body?.password || "");
         if (!token || token.length > 256) return res.status(400).json({ success: false, message: "Reset token is required." });
         if (newPassword.length < 8) return res.status(400).json({ success: false, message: "Password must be at least 8 characters." });
-        const tokenHash = hashAuthToken(token);
-        const resetRecord = db.prepare("SELECT id, user_id, expires_at, used FROM password_reset_tokens WHERE token_hash = ? LIMIT 1").get(tokenHash);
-        if (!isAuthTokenUsable(resetRecord)) return res.status(400).json({ success: false, message: "This password reset link is invalid, expired or already used." });
         const passwordHash = await bcrypt.hash(newPassword, 12);
-        const updatePassword = db.transaction(() => {
-            const consumed = db.prepare("UPDATE password_reset_tokens SET used = 1 WHERE id = ? AND used = 0 AND expires_at > ?").run(resetRecord.id, new Date().toISOString());
-            if (consumed.changes !== 1) return false;
-            db.prepare("UPDATE users SET password_hash = ? WHERE id = ?").run(passwordHash, resetRecord.user_id);
-            return true;
-        });
-        if (!updatePassword()) return res.status(400).json({ success: false, message: "This password reset link is invalid, expired or already used." });
+        const reset = consumeAuthToken(db, "password_reset_tokens", token,
+            record => db.prepare("UPDATE users SET password_hash = ? WHERE id = ?").run(passwordHash, record.user_id));
+        if (!reset) return res.status(400).json({ success: false, message: "This password reset link is invalid, expired or already used." });
         return res.json({ success: true, message: "Your password has been reset successfully." });
     } catch (error) {
         console.error("Reset password error:", error);
