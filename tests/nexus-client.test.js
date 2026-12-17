@@ -69,6 +69,9 @@ test("refuses split orders and incomplete order payloads", () => {
         product: "p", deliveryData: {}, externalId: "e", amount: 1, allowSplit: true
     }), /Split orders are disabled/);
     assert.throws(() => client.createOrder({ product: "p" }), /requires product/);
+    assert.throws(() => client.createOrder({
+        product: "p", deliveryData: {}, externalId: "e"
+    }), /positive amount/);
 });
 
 test("surfaces Nexus errorCode without depending on errorMessage", async () => {
