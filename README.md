@@ -264,3 +264,13 @@ Keep credentials in the untracked root `.env`. Never commit `.env`, Nexus Shop t
 - Expanded the public `/api/products` allowlist to recognize the new storefront destination IDs. The endpoint still returns only database products marked available. This change does not import the 340 supplier records or make unknown products available.
 - **Not done:** supplier-to-store database import/mapping, per-product policy verification, admin category activation, NGN retail pricing, server-side account-region eligibility checks and the code fulfilment workflow.
 - No production Nexus order, payment, production setting, deployment or live customer record was changed. No merge was performed.
+
+
+### 9. Storefront redesign — first visual pass (2026-12-17)
+
+- Started a shopping-first visual refresh on `feature/nexus-v3-sandbox`: premium dark navy surfaces, electric-lime action colour, clearer hierarchy, rounded navigation and cards, improved desktop grid density and mobile breakpoints.
+- Updated homepage copy to focus on finding a game, checking the account region and shopping with clarity.
+- Preserved existing cart, account, wishlist, support chat, Trustpilot embed, category selection, region warnings and purchase gating. This is a presentation pass; it does not enable new regions or change checkout/Nexus behaviour.
+- Current storefront still has a single MLBB artwork asset in the regional feature; broader per-game artwork and a full visual QA pass remain follow-ups.
+- Nexus production access remains read-only. Awaiting the user's requested developer confirmation for additional regional eligibility; do not activate new regions until authoritative confirmation and product-level checks are received.
+- Validation still required: install/build, browser desktop/mobile review and existing API/test suite. No deployment, merge or production transaction was performed.
