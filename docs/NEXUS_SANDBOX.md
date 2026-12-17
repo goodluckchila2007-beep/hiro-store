@@ -60,4 +60,4 @@ Example local `.env` entry (value stays private on the user's machine):
 NEXUS_PRODUCTION_SHOP_TOKEN=
 ```
 
-The production catalogue inspection has not yet been executed. Its first run and the returned catalogue still need to be reviewed with the user.
+The production read-only inspection has been executed and its 340 MLBB records across 33 categories are stored in the repository mapping file `mlbb-products-mapping.json`. The mapping has passed structural validation, but availability is null for all 340 records and most policy/release data is unknown. This does not authorize publication or ordering. The user has asked the Nexus developers to confirm additional regional access; keep those regions non-purchasable until authoritative confirmation and product-level checks are complete.
