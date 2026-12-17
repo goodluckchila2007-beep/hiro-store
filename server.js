@@ -1169,7 +1169,7 @@ app.post("/resend-verification", authLimiter, async (req, res) => {
             from: `"Hiro Store" <${process.env.SMTP_USER}>`,
             to: cleanEmail,
             subject: "Verify your Hiro Store account",
-            html: `<p>Hi ${user.name},</p><p>Here's your new verification link:</p><p><a href="${verifyUrl}">${verifyUrl}</a></p>
+            html: `<p>Hi ${escapeHtmlForEmail(user.name)},</p><p>Here's your new verification link:</p><p><a href="${verifyUrl}">Verify your email address</a></p>
            <p>This link expires in 1 hour.</p><p>Don't see this email? Check your Spam or Junk folder.</p>`
         });
 
