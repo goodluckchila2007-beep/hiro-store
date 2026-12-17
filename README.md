@@ -13,24 +13,46 @@ HIRO STORE is a Nigeria-first digital game top-up storefront.
 
 Work is continuing on **`feature/nexus-v3-sandbox`**. The main branch has not been changed or merged, and nothing has been deployed.
 
-### Nexus sandbox — connection verified
+### Nexus sandbox — connection and first order lifecycle tests
 
 - Backend-only Nexus v3 client added in `lib/nexus-client.js`.
 - Sandbox authentication was verified successfully using the local `.env` configuration. The Shop token is not stored in GitHub and must never be pasted into chat.
 - Authenticated `GET /api/v3/catalog` succeeded: **2 games, 6 categories and 30 products** were returned.
-- Authenticated `GET /api/v2/shops/my/balance` succeeded: sandbox balance reported **USD 1,000**.
+- Authenticated `GET /api/v2/shops/my/balance` succeeded: sandbox balance reported **USD 1,000** before the order tests.
 - Important discovery: the current sandbox catalogue returned only Nexus test fixtures (`test-1` and `test-2`), including deterministic and random top-up, code and account test products. **It did not return MLBB Global or MLBB Philippines products.** These fixtures are for integration testing only and must not be shown as real customer products.
-- The deterministic top-up fixture `test-1:det-topup:p1` can be used for controlled sandbox lifecycle testing. Its test-only `outcome` field supports simulated outcomes; use fake test account details only.
+- The deterministic top-up fixture `test-1:det-topup:p1` supports controlled simulated outcomes. All test orders used fake account identifiers and `allowSplit:false`.
 - `nexus-sandbox-inspect.js` and `npm run nexus:sandbox:inspect` report catalogue and balance independently, so one failed request does not hide the result of the other.
-- Nexus client tests: **7 passed** in the user's local run. The complete test run reported **11 passed and 2 pre-existing rewards/FZR-related failures** (`tests/rewards-ledger.test.js` and `tests/rewards-schema.test.js`). Those failures still need a separate audit; they are not evidence that the Nexus client tests failed.
 
-### Nexus implementation still required
+#### Sandbox tests actually run by the user
 
-1. Exercise deterministic sandbox order outcomes (success, failed, pending then success, pending then failed, and credential failure) using a unique `externalId` for each distinct test order.
+| Test | Observed result | Outcome |
+|---|---|---|
+| Create deterministic success | Order **238**, `completed`, USD 0.515 | Passed |
+| Retrieve order 238 by ID | Same order and `completed` state | Passed |
+| Repeat identical request with same `externalId` | Nexus returned existing order **238**, same timestamps; no second order | Passed |
+| Immediate deterministic `fail` | HTTP **503**, `PROVIDER_ERROR`; no order object returned | Behavior captured |
+| Create `pending_success` | Order **240**, initially `pending` | Passed |
+| Retrieve order 240 later | Transitioned to `completed` | Passed |
+| Create `pending_fail` | Order **241**, initially `pending` | Passed |
+| Retrieve order 241 by external ID | Returned an array containing order 241; final state `failed`, error `PROVIDER_ERROR` | Passed |
+
+Important implementation implications:
+
+- A successful order-creation HTTP response may mean only `pending`, not completed delivery. Persist the supplier order and wait for a verified final status.
+- A pending order can later become either `completed` or `failed`.
+- An immediate HTTP 503 `PROVIDER_ERROR` is a supplier-side temporary failure, not a customer fault. Do not treat it as proof that customer payment failed or blindly resubmit. Reconcile safely before retrying.
+- Nexus `externalId` idempotency returned the original completed order for an identical repeat request. HIRO STORE still needs its own durable idempotency protection.
+- `getOrderByExternalId` returned an array for the pending-failure lookup; normalize and validate response shapes rather than assuming a single object.
+- The above are controlled sandbox observations, not proof that webhook processing or HIRO STORE payment-gated delivery is implemented.
+
+#### Remaining Nexus sandbox tests and implementation
+
+1. Test the deterministic `fail_credentials` outcome and record the exact response/status behavior.
 2. Implement durable supplier order records, verified raw-body webhook persistence, duplicate/out-of-order event handling and GET-based reconciliation.
-3. Obtain/enable the real MLBB Global and Philippines product catalogue for the appropriate authorized environment. Do not invent product IDs or map the generic test fixtures to MLBB.
-4. Confirm delivery form fields, product restrictions, amount rules, prices and NGN retail-margin policy before publishing any products.
-5. Only after the sandbox lifecycle and recovery tests pass, configure the real Nexus production URL/token locally and explicitly verify the production catalogue. Never send sandbox credentials to production or production credentials to sandbox.
+3. Test signed webhook delivery, replay/duplicate events, out-of-order status events, missed-webhook recovery and supplier timeout handling.
+4. Obtain/enable the real MLBB Global and Philippines product catalogue for the appropriate authorized environment. Do not invent product IDs or map generic test fixtures to MLBB.
+5. Confirm delivery form fields, product restrictions, amount rules, prices and NGN retail-margin policy before publishing any products.
+6. Only after the sandbox lifecycle and recovery tests pass, configure the real Nexus production URL/token locally and explicitly verify the production catalogue. Never send sandbox credentials to production or production credentials to sandbox.
 
 ### Monnify and checkout
 
@@ -60,7 +82,7 @@ Keep local credentials in the untracked root `.env` file. Do not commit `.env`, 
 
 ## Release gates — not yet approved
 
-- [ ] Deterministic Nexus sandbox lifecycle tests and recovery behavior pass.
+- [ ] Deterministic Nexus sandbox lifecycle tests and recovery behavior pass, including credential failure.
 - [ ] Real MLBB Global and Philippines catalogue access is confirmed; product IDs and delivery forms are sourced from Nexus, not guessed.
 - [ ] Durable Nexus order state, signed webhooks, idempotency and reconciliation are implemented and tested.
 - [ ] Monnify sandbox payment verification and webhook handling pass.
@@ -69,4 +91,4 @@ Keep local credentials in the untracked root `.env` file. Do not commit `.env`, 
 - [ ] Full tests and production build pass.
 - [ ] User reviews and explicitly approves production credentials/configuration and deployment.
 
-**Current status:** sandbox connectivity is confirmed; deterministic order lifecycle testing and the remaining integration work are next. No Nexus order has been submitted by this project work, no production API has been called, no production credentials have been configured, no merge to the main branch has been made, and no hosting/deployment has occurred.
+**Current status:** sandbox connectivity and the first deterministic order lifecycle cases are verified. The user has submitted sandbox-only test orders 238, 240 and 241; no production API has been called, no production credentials have been configured, no merge to the main branch has been made, and no hosting/deployment has occurred.
