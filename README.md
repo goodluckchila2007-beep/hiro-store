@@ -88,7 +88,7 @@ Not allowed without a separate, explicit user approval:
 - Change production shop settings, webhook settings or credentials.
 - Deploy or launch the application.
 
-Implementation must use a clearly separated production read-only client/path. Do not weaken or remove the existing sandbox safety lock to achieve this. Keep production credentials in the local untracked `.env`; never paste them into chat, commit them, expose them to the browser, or use them in sandbox tests. Do not call production until the user has configured credentials and the exact read-only operation is ready.
+Implemented as a separate client in `lib/nexus-production-readonly.js`, pinned to the exact production host and exposing only `getCatalog()`. It has no generic request method, balance method or order-creation method. The command `npm run nexus:production:catalog:inspect` calls only `GET /api/v3/catalog?include=metadata`. Configure `NEXUS_PRODUCTION_SHOP_TOKEN` in the local untracked `.env` first. Never paste it into chat, commit it, expose it to the browser, or reuse it in sandbox tests. Do not weaken the existing sandbox safety lock.
 
 ### 4. Game-account marketplace
 
@@ -216,7 +216,7 @@ Implementation implications:
 - User approved the direction of read-only production catalogue inspection; no production credentials have been configured or used.
 
 **Not completed:**
-- Production catalogue read-only client/inspection. No production API has been called.
+- Production read-only catalogue inspector code and tests have been added. The production API has **not** yet been called; the user must add `NEXUS_PRODUCTION_SHOP_TOKEN` locally and run the inspection command.
 - Full MLBB catalogue import/validation for all supported regions and product families.
 - NGN retail price policy and margin calculation.
 - End-to-end Nexus webhook callback verification.
@@ -230,7 +230,7 @@ Implementation implications:
 
 ## Recommended next steps — resume in this order
 
-1. **Production catalogue read-only inspection:** review the existing Nexus client and sandbox lock; design a separate production read-only path. Wait for the user to configure production credentials locally. Fetch catalogue data only (and balance only if needed). Do not create an order or change production settings.
+1. **Run the production catalogue read-only inspection:** add the separate `NEXUS_PRODUCTION_SHOP_TOKEN` to the local untracked `.env`, then run `npm run nexus:production:catalog:inspect`. This calls only the production catalogue GET endpoint. Review the MLBB product report; do not create orders or change production settings.
 2. Save a dated catalogue snapshot or normalized report containing exact product IDs, category/region, supplier USD prices, required player/account fields, restrictions and availability. Do not commit secrets.
 3. Compare the production catalogue with the user's supplied MLBB categories and sample prices. Identify missing/unavailable products.
 4. Agree on USD-to-NGN conversion source/update frequency, gateway costs, pricing margin and rounding rules before setting retail prices.
@@ -251,6 +251,7 @@ Run from the repository root in Windows CMD:
 npm install
 npm test
 npm run nexus:sandbox:inspect
+npm run nexus:production:catalog:inspect
 npm run build:storefront
 ```
 
@@ -269,4 +270,15 @@ Keep credentials in the untracked root `.env`. Never commit `.env`, Nexus Shop t
 - [ ] Full test suite and production build pass.
 - [ ] User explicitly approves production ordering, checkout, merge and deployment as separate decisions.
 
-**Safety status:** No production Nexus API has been called, no production order has been placed, no production credentials have been configured in the repository, no merge to the main branch has been made, and no deployment has occurred.
+**Safety status:** Production read-only inspector code is committed, but no production Nexus API has been called and no production credentials are stored in the repository. No production order has been placed, no merge to the main branch has been made, and no deployment has occurred.
+
+
+## Production read-only inspector implementation update
+
+- Added `lib/nexus-production-readonly.js`, pinned to `https://nexus.amadeustech.dev`. It exposes only a catalogue GET method and does not expose generic requests, balance reads or order creation.
+- Added `nexus-production-catalog-inspect.js`, which prints catalogue counts and MLBB-focused product details (IDs, names, USD prices, category IDs, delivery fields, restrictions and availability where returned).
+- Added `tests/nexus-production-readonly.test.js` covering exact host pinning, GET-only request behavior, absence of order methods, missing credentials and supplier error handling.
+- Added `NEXUS_PRODUCTION_SHOP_TOKEN` as a separate local environment variable in `.env.example`; no token value is committed.
+- Added command: `npm run nexus:production:catalog:inspect`.
+- The production API has **not** been called yet. The user must add their production Shop token to the local untracked `.env` and run the command. Never request that token in chat.
+- Local tests have not yet been run against this new commit sequence; the user should pull and run the targeted test before running the production inspection.
