@@ -10,7 +10,8 @@
     "dev:storefront": "npm --prefix storefront-next run dev",
     "build:storefront": "npm --prefix storefront-next run build",
     "start:storefront": "npm --prefix storefront-next run start",
-    "nexus:sandbox:inspect": "node nexus-sandbox-inspect.js"
+    "nexus:sandbox:inspect": "node nexus-sandbox-inspect.js",
+    "nexus:production:catalog:inspect": "node nexus-production-catalog-inspect.js"
   },
   "keywords": [],
   "author": "",
