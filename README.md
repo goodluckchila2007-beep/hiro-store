@@ -332,3 +332,11 @@ Keep credentials in the untracked root `.env`. Never commit `.env`, Nexus Shop t
 - **KYC limitation:** this is an auditable manual KYC gate, not an integrated identity-verification provider. No government ID images or sensitive identity documents are collected or stored. Before production marketplace launch, choose and integrate a KYC provider or approve a secure documented in-person verification process, with data-retention and privacy rules.
 - **Still required:** live SMTP delivery testing, staging browser walkthroughs with separate customer/seller/admin accounts, and real KYC provider selection/integration. CI verifies code and builds, not deliverability or identity checks.
 - No production database, customer account, payment, supplier order, setting, deployment or merge was changed.
+
+
+### Verification update — auth and marketplace completion pass
+
+- GitHub Actions run [50071075178](https://github.com/goodluckchila2007-beep/hiro-store/actions/runs/50071075178) passed on the current branch: Express syntax check, focused Nexus/support/category/auth/marketplace tests, catalogue preflight and Next.js production build.
+- Added database-backed coverage for registration-to-verification state, password reset, expiry, one-time token consumption and rollback; marketplace tests cover private seller data, public approved-only listings, buyer enquiry restrictions and schema migration.
+- This is automated CI plus isolated in-memory database testing. It is not a live SMTP delivery test or an authenticated staging browser walkthrough.
+- The full legacy `npm test` suite has not been claimed as passing; its previously documented FZR/rewards legacy failures remain separate work.
