@@ -28,3 +28,14 @@ This is the first integration layer. Catalogue mapping, durable supplier order s
 ## Test
 
 Run npm test from the repository root after installing dependencies.
+
+## Durable order and webhook foundation
+
+- `lib/nexus-order-store.js` creates additive SQLite tables for supplier orders and webhook events. It stores a SHA-256 request fingerprint rather than delivery credentials or raw request bodies.
+- The server preserves exact raw JSON bytes for `/api/webhooks/nexus/*`, exempts only that webhook path from browser CSRF, checks the secret URL segment and verifies the `Sign` HMAC using the complete Shop token.
+- A valid event is committed to SQLite before the server acknowledges it. Duplicate event keys are ignored, unmatched events are retained for investigation, and older events cannot overwrite a newer or terminal supplier status.
+- Admin-only diagnostics are available at `GET /api/admin/nexus/orders` and `GET /api/admin/nexus/webhook-events`. A read-only reconciliation endpoint is available at `POST /api/admin/nexus/orders/:externalId/reconcile`.
+- The server is explicitly locked to the Nexus sandbox hostname in this phase. Setting a production URL causes Nexus admin calls and reconciliation to fail closed.
+- Generate `NEXUS_WEBHOOK_PATH_SECRET` locally with `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`. Keep it in the untracked `.env`; configure the matching full HTTPS webhook URL in the Nexus sandbox control panel when a reachable sandbox callback URL is available.
+
+This foundation does not yet submit Nexus orders from customer checkout. Supplier order creation remains gated until Monnify payment verification is integrated. Local execution and end-to-end webhook delivery tests are still required before this milestone can be marked verified.
