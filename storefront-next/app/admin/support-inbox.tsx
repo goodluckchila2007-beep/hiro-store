@@ -93,7 +93,7 @@ export default function AdminSupportPage() {
       } catch { /* keep the last loaded messages visible during a temporary network issue */ }
     }, 15000);
     return () => window.clearInterval(timer);
-  }, [authorized, selectedId]);
+  }, [selectedId]);
 
   const visibleConversations = useMemo(
     () => conversations.filter(row => filter === 'All' || row.status === filter),
