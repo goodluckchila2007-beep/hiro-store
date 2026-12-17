@@ -268,3 +268,11 @@ Keep credentials in the untracked root `.env`. Never commit `.env`, Nexus Shop t
 - Current storefront still has a single MLBB artwork asset in the regional feature; broader per-game artwork and a full visual QA pass remain follow-ups.
 - Nexus production access remains read-only. Awaiting the user's requested developer confirmation for additional regional eligibility; do not activate new regions until authoritative confirmation and product-level checks are received.
 - Validation still required: install/build, browser desktop/mobile review and existing API/test suite. No deployment, merge or production transaction was performed.
+
+### 10. Nexus catalogue preflight tooling (2026-12-17)
+
+- Added `lib/nexus-catalogue-mapping.js` with an explicit mapping from all 33 source supplier category IDs to the 13 storefront destinations. It does not infer account eligibility from product IDs.
+- Added `npm run nexus:catalogue:validate` and `tests/nexus-catalogue-mapping.test.js` to validate product IDs, source category coverage, USD prices, direct-top-up delivery fields and the separate code fulfilment set.
+- The preflight deliberately treats unknown availability/release status as non-saleable. A product requires explicit region approval, fulfilment approval and a positive approved NGN retail price before the eligibility helper can return true.
+- Added `.github/workflows/branch-validation.yml` to run the focused Nexus tests, catalogue preflight and storefront build on pushes/PRs to this branch. No workflow run has been observed yet; build/test status remains unverified until Actions reports a result.
+- This is a validation/preparation layer only. It does not import records into the live `products` table, publish offers, create Nexus orders, enable checkout or alter production.
