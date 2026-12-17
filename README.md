@@ -204,7 +204,7 @@ Implementation implications:
 
 **Branch:** `feature/nexus-v3-sandbox`
 
-**Latest known feature-branch commit before this README update:** `3d9bd2ea23e083db21b6897bb915465aa7e7ede2` (README test feedback update). This README update will create a newer commit.
+**Latest confirmed feature-branch commit before this README update:** `a4d50c69642fe5c3c9b8a44a691739f595beead7` (production inspector implementation update).
 
 **Completed:**
 - Nexus sandbox connection and controlled order lifecycle tests.
@@ -213,10 +213,10 @@ Implementation implications:
 - Nexus webhook route and signature-verification code.
 - Admin read/reconciliation endpoints.
 - User has supplied real-looking MLBB category/product catalogue information and confirmed sample wholesale prices are USD.
-- User approved the direction of read-only production catalogue inspection; no production credentials have been configured or used.
+- User approved read-only production catalogue inspection. Production credentials were configured locally by the user and were not shared in chat or committed.
 
 **Not completed:**
-- Production read-only catalogue inspector code and tests have been added. The production API has **not** yet been called; the user must add `NEXUS_PRODUCTION_SHOP_TOKEN` locally and run the inspection command.
+- Production read-only catalogue inspector has been run by the user against production. The five targeted tests passed before the inspection.
 - Full MLBB catalogue import/validation for all supported regions and product families.
 - NGN retail price policy and margin calculation.
 - End-to-end Nexus webhook callback verification.
@@ -230,7 +230,7 @@ Implementation implications:
 
 ## Recommended next steps — resume in this order
 
-1. **Run the production catalogue read-only inspection:** add the separate `NEXUS_PRODUCTION_SHOP_TOKEN` to the local untracked `.env`, then run `npm run nexus:production:catalog:inspect`. This calls only the production catalogue GET endpoint. Review the MLBB product report; do not create orders or change production settings.
+1. **Complete review of the production catalogue report:** the user has run `npm run nexus:production:catalog:inspect` after the five targeted tests passed. The report excerpt confirms real MLBB diamond product IDs across at least Indonesia, SGMY and an unqualified/default region. The complete report summary/counts and all product families still need to be reviewed.
 2. Save a dated catalogue snapshot or normalized report containing exact product IDs, category/region, supplier USD prices, required player/account fields, restrictions and availability. Do not commit secrets.
 3. Compare the production catalogue with the user's supplied MLBB categories and sample prices. Identify missing/unavailable products.
 4. Agree on USD-to-NGN conversion source/update frequency, gateway costs, pricing margin and rounding rules before setting retail prices.
@@ -270,7 +270,7 @@ Keep credentials in the untracked root `.env`. Never commit `.env`, Nexus Shop t
 - [ ] Full test suite and production build pass.
 - [ ] User explicitly approves production ordering, checkout, merge and deployment as separate decisions.
 
-**Safety status:** Production read-only inspector code is committed, but no production Nexus API has been called and no production credentials are stored in the repository. No production order has been placed, no merge to the main branch has been made, and no deployment has occurred.
+**Safety status:** Production catalogue GET has been called by the user through the dedicated read-only inspector. No production order has been placed, no production settings changed, and no production credentials are stored in the repository. No production order has been placed, no merge to the main branch has been made, and no deployment has occurred.
 
 
 ## Production read-only inspector implementation update
@@ -280,5 +280,21 @@ Keep credentials in the untracked root `.env`. Never commit `.env`, Nexus Shop t
 - Added `tests/nexus-production-readonly.test.js` covering exact host pinning, GET-only request behavior, absence of order methods, missing credentials and supplier error handling.
 - Added `NEXUS_PRODUCTION_SHOP_TOKEN` as a separate local environment variable in `.env.example`; no token value is committed.
 - Added command: `npm run nexus:production:catalog:inspect`.
-- The production API has **not** been called yet. The user must add their production Shop token to the local untracked `.env` and run the command. Never request that token in chat.
-- Local tests have not yet been run against this new commit sequence; the user should pull and run the targeted test before running the production inspection.
+- User ran `node --test tests/nexus-production-readonly.test.js`: **5 passed, 0 failed**.
+- User then ran the production catalogue inspection. The shared output is truncated and contains MLBB diamond records such as `mlbb:diamonds-indonesia:648`, `mlbb:diamonds-sgmy:5952`, and `mlbb:diamonds:1084`.
+- Example products require `player_id` (User ID) and `server` (Server ID). In the shown records, `currency`, `countryPolicy`, `regionRestriction`, and `available` were absent/null; the displayed currency is the inspector fallback, not proof that the API returned USD. The user's earlier sample prices were stated to be USD, but production response currency still needs confirmation.
+- Next: capture the complete catalogue summary and product-family/region counts, verify whether currency is provided elsewhere in the response or account configuration, then map products. Do not infer availability or regional eligibility from null fields.
+- Never request or commit the production Shop token.
+
+
+## Production catalogue inspection — user test result (2026-12-17)
+
+- User pulled the feature branch and ran `node --test tests/nexus-production-readonly.test.js`: **5 tests passed, 0 failed**.
+- User then ran `npm run nexus:production:catalog:inspect`; the production catalogue GET returned MLBB product records.
+- Shared excerpt includes diamond products for Indonesia and SGMY plus unqualified IDs, including `mlbb:diamonds-indonesia:648`, `mlbb:diamonds-sgmy:5952`, and `mlbb:diamonds:1084`.
+- Example product delivery fields are `player_id` (labelled User ID) and `server` (labelled Server ID), both required text fields.
+- In the shared excerpt, `currency`, `countryPolicy`, `regionRestriction`, and `available` were absent/null. The inspector's currency text is a fallback label, not a confirmed field returned by Nexus. Earlier user-supplied sample prices were described as USD, but the production response/account currency still needs confirmation.
+- The pasted report is truncated, so total catalogue counts, full MLBB region/category coverage, passes/packs/memberships and complete product inventory remain unverified.
+- Safety: only the read-only production catalogue endpoint was used. No production order, balance read, checkout, setting change, merge or deployment was performed.
+
+**Immediate next step:** obtain the report's opening summary/counts and full MLBB category/product-family coverage, then verify currency and regional eligibility before importing or pricing products.
