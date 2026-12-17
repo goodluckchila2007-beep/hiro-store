@@ -276,3 +276,15 @@ Keep credentials in the untracked root `.env`. Never commit `.env`, Nexus Shop t
 - The preflight deliberately treats unknown availability/release status as non-saleable. A product requires explicit region approval, fulfilment approval and a positive approved NGN retail price before the eligibility helper can return true.
 - Added `.github/workflows/branch-validation.yml` to run the focused Nexus tests, catalogue preflight and storefront build on pushes/PRs to this branch. No workflow run has been observed yet; build/test status remains unverified until Actions reports a result.
 - This is a validation/preparation layer only. It does not import records into the live `products` table, publish offers, create Nexus orders, enable checkout or alter production.
+
+### 11. Storefront utility audit and customer support completion pass (2026-12-17)
+
+- Audit found the general API rate limiter was declared but never mounted. It is now applied to `/api` routes; customer and admin support message POST routes also have a separate 12-message / 10-minute limiter.
+- Audit found `server.js` referenced `getCategory` and `normalizePlayerFields` without defining or importing either helper. Added `lib/game-categories.js` and wired both helpers into the backend. All 13 storefront destinations are recognized; code and unassigned destinations do not accept Player ID / Server ID fields.
+- Added additive `lib/support-store.js` schema initialization for `support_conversations` and `support_messages`, including foreign keys and indexes. This fixes fresh-database support setup without deleting or rewriting existing complaints, orders or customer records.
+- Customer support now reloads the latest conversation even when it is resolved; a customer message after resolution starts a new open conversation. Admin replies reopen the selected conversation. Admin message endpoints validate IDs, enforce the 3,000-character limit and return 404 for missing conversations.
+- Added a separate responsive admin inbox at `/admin/support`, protected by the existing admin-session API. It supports Open/Resolved/All filters, message history, replies, resolve/reopen actions and order references.
+- Saved-game-account category selection now excludes code and region-unconfirmed destinations that do not take player/server details.
+- Corrected storefront copy that claimed instant checkout and secure payments while checkout is intentionally unavailable. The checkout button is now disabled until the payment and Nexus flow is ready.
+- Kept the legacy failed/cancelled-order complaint workflow and its records intact; it is not removed as part of this cleanup.
+- Added SQLite-backed support-schema and backend-category tests and included them in branch CI. Tests/build have not yet been confirmed by a completed GitHub Actions run. No production changes or deployment.
