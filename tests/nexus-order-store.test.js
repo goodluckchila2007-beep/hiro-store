@@ -29,15 +29,13 @@ function setup() {
 
 function webhook(status, updatedAt, overrides = {}) {
     return {
-        event: {
-            event: "statusChange",
-            order: {
-                id: "nexus-1",
-                externalId: "hiro-100-item-1",
-                status,
-                updatedAt,
-                ...overrides
-            }
+        event: "statusChange",
+        order: {
+            id: "nexus-1",
+            externalId: "hiro-100-item-1",
+            status,
+            updatedAt,
+            ...overrides
         }
     };
 }
@@ -84,7 +82,7 @@ test("does not allow older pending webhook to overwrite completed status", () =>
 test("persists unmatched events for later reconciliation", () => {
     const { db } = setup();
     const event = webhook("failed", "2026-12-17T10:00:00.000Z");
-    event.event.order.externalId = "not-yet-linked";
+    event.order.externalId = "not-yet-linked";
     const payloadHash = crypto.createHash("sha256").update("unmatched").digest("hex");
     const result = recordNexusWebhook(db, { event, payloadHash });
     assert.equal(result.matched, false);
