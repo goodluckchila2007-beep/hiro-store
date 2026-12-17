@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import type { FormEvent } from 'react';
 import { API_BASE, apiFetch } from '@/lib/api-client';
 
 type Conversation = {
@@ -103,7 +104,7 @@ export default function AdminSupportPage() {
   const selected = conversations.find(row => row.id === selectedId) || null;
   const openCount = conversations.filter(row => row.status === 'Open').length;
 
-  async function sendReply(event: React.FormEvent<HTMLFormElement>) {
+  async function sendReply(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!selectedId || !draft.trim() || sending) return;
     setSending(true);
