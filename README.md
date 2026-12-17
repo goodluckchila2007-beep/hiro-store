@@ -376,3 +376,19 @@ All other products were not flagged by this particular check (their amount type 
 - Product country policy, region restrictions and availability fields were null in the inspected excerpt. Do not infer global eligibility from null values or category presence.
 - Next: generate a complete machine-readable product mapping for all 340 products (ID, name, USD price, category, amountType, deliveryData and policy/availability fields), then verify region rules and special fulfillment requirements with Nexus. No NGN retail pricing until FX source, gateway fees, margin and rounding rules are agreed.
 - No production order, balance query, catalogue write, supplier setting change, merge or deployment was performed as part of this inspection.
+
+
+## MLBB storefront region-card and purchase-restriction decision — 2026-12-17
+
+The MLBB storefront will organize products into clearly separated region cards rather than presenting all regional products in one undifferentiated list.
+
+- Each supported region/category group gets its own card and product listing.
+- Each region-specific card must display a prominent, bold warning stating that its products are only for the named region and must not be purchased for other regions.
+- Global products get a prominent notice that they are not available in any regions excluded by the supplier's confirmed policy. Do not claim a list of excluded regions until Nexus confirms it.
+- Show the region warning again on product detail/selection and at checkout; require the customer to confirm their account region.
+- Enforce region compatibility server-side before creating any supplier order. UI warnings alone are not sufficient.
+- Preserve Nexus category/product IDs exactly. In particular, do not collapse SGMY, Singapore and Malaysia into one region or assume their eligibility is interchangeable.
+- Use the supplier's explicit countryPolicy/regionRestriction/availability data when populated and validated. Null policy fields do not prove global availability. Where eligibility is unknown, mark the product as unverified and do not offer it for purchase until confirmed with Nexus.
+- This is a storefront/product-catalogue requirement only. It does not authorize production orders, deployment, or changes to supplier settings.
+
+The user successfully generated `mlbb-products-mapping.json` locally from the read-only production catalogue report; the command reported **340 products exported**. The JSON file has not yet been attached in chat, so its complete contents have not yet been reviewed. Next step: user attaches `mlbb-products-mapping.json` for full product-level mapping and region-policy review.
