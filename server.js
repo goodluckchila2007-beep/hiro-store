@@ -1847,7 +1847,7 @@ app.get("/api/account/game-account-listings", (req, res) => {
 app.get("/api/admin/game-account-listings", requireAdmin, (req, res) => {
     try {
         const status = String(req.query?.status || "").trim().toLowerCase();
-        const allowed = ["pending", "approved", "rejected", "suspended", "sold", "removed"];
+        const allowed = ["pending", "approved", "reserved", "rejected", "suspended", "sold", "removed"];
         const query = `SELECT l.*, u.name AS seller_name, u.email AS seller_email
           FROM game_account_listings l JOIN users u ON u.id = l.seller_user_id`;
         const rows = status && allowed.includes(status)
@@ -1900,7 +1900,7 @@ app.patch("/api/admin/game-account-listings/:id", requireAdmin, (req, res) => {
                 message: "Approval blocked. Complete all three checks and record a reference for each: " + approval.missing.join(", ") + "."
             });
         }
-        if (status === "sold" && listing.status !== "approved") return res.status(409).json({ success: false, message: "Only approved listings can be marked sold." });
+        if (status === "sold" && !["approved", "reserved"].includes(listing.status)) return res.status(409).json({ success: false, message: "Only approved or reserved listings can be marked sold." });
         if (["sold", "removed"].includes(listing.status) && status !== "removed") return res.status(409).json({ success: false, message: "Sold or removed listings cannot be reactivated." });
         const now = new Date().toISOString();
         const updateReview = db.transaction(() => {
