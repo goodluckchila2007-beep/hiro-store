@@ -65,7 +65,7 @@ async function main() {
     const output = {
         environment: process.env.NEXUS_BASE_URL || "https://nexus-sandbox.amadeustech.dev",
         catalogueStatus: catalogError ? "error" : "success",
-        catalogueError,
+        catalogueError: catalogError,
         balanceStatus: balanceError ? "error" : "success",
         balance,
         balanceError,
