@@ -300,3 +300,11 @@ Keep credentials in the untracked root `.env`. Never commit `.env`, Nexus Shop t
 - Public marketplace responses contain approved listings only. WhatsApp enquiry opens +2347057484714 with exact listing reference and displayed asking price; seller phone is not exposed.
 - No production orders, payments, settings or deployment were touched. No merge or production release was performed.
 - Still required: run full tests and frontend build; test registration, seller submission, admin review gates, public visibility, WhatsApp enquiry and admin support inbox against staging. No CI/build result is claimed until observed.
+
+
+### Verification update — admin console and account marketplace
+
+- GitHub Actions run 50066436361 passed on commit 4dacc7d34c18e46db893036f0b4c99b34b14e410: focused Nexus/support/category tests, Nexus catalogue structural validation and Next.js production build.
+- The admin sign-in link returns to /admin after successful account login using the next=admin redirect.
+- Admin catalogue and reports views are read-only. Retail pricing and region availability remain unchanged because pricing/eligibility decisions are not authorised by this work.
+- This CI result is not a full end-to-end test: authenticated browser flows, a staging database migration, seller review workflow, WhatsApp handoff and real identity verification provider remain unverified/not integrated. The full legacy npm test suite has not been rerun; previously documented FZR/rewards failures remain separate work.
