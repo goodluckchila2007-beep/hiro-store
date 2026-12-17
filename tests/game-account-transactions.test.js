@@ -41,6 +41,7 @@ test("purchase snapshots company and seller bank details and blocks duplicate ac
     assert.equal(row.company_account_name, "HIRO STORE LTD");
     assert.equal(row.seller_bank_account_number, "0123456789");
     assert.equal(row.status, "awaiting_transfer");
+    assert.equal(db.prepare("SELECT status FROM game_account_listings WHERE id = 1").get().status, "reserved");
     const duplicate = createGameAccountTransaction(db, args);
     assert.equal(duplicate.ok, false);
     assert.equal(duplicate.status, 409);
