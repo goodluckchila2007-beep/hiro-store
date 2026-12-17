@@ -15,7 +15,7 @@ HIRO STORE is a Nigeria-first digital game top-up storefront.
 - FZR has been removed from the active application code.
 - Checkout and automatic delivery are unavailable until the replacement services are integrated and tested.
 - Monnify payment integration is pending.
-- Nexus fulfilment integration is pending.
+- Nexus v3 sandbox client and read-only catalogue/balance diagnostics have been added on the `feature/nexus-v3-sandbox` branch. Catalogue mapping, durable supplier-order processing, signed webhook persistence and Monnify-gated checkout are still pending.
 - The previous admin dashboard has been removed. The replacement admin dashboard is not built yet.
 
 ## Preserved records
