@@ -287,4 +287,4 @@ Keep credentials in the untracked root `.env`. Never commit `.env`, Nexus Shop t
 - Saved-game-account category selection now excludes code and region-unconfirmed destinations that do not take player/server details.
 - Corrected storefront copy that claimed instant checkout and secure payments while checkout is intentionally unavailable. The checkout button is now disabled until the payment and Nexus flow is ready.
 - Kept the legacy failed/cancelled-order complaint workflow and its records intact; it is not removed as part of this cleanup.
-- Added SQLite-backed support-schema and backend-category tests and included them in branch CI. Tests/build have not yet been confirmed by a completed GitHub Actions run. No production changes or deployment.
+- Added SQLite-backed support-schema and backend-category tests and included them in branch CI. GitHub Actions run `50062805284` completed successfully: focused Nexus/support/category tests, the 340-product catalogue preflight and the Next.js production build all passed. This is CI verification, not a live staging support test. No production changes or deployment.
