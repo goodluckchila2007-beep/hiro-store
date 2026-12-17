@@ -235,9 +235,9 @@ export default function HomePage() {
         <section className="hero">
           <div className="hero-noise" />
           <div className="hero-copy">
-            <div className="eyebrow"><span className="eyebrow-dot" /> THE NEXT LEVEL OF GAME TOP-UPS</div>
-            <h1>Your game.<br /><em>Your world.</em><br />Your store.</h1>
-            <p>Power up in a few clicks. Discover game credits, passes and digital essentials with a smoother way to shop.</p>
+            <div className="eyebrow"><span className="eyebrow-dot" /> THE PLAYER-FIRST DIGITAL GAME STORE</div>
+            <h1>Top up.<br /><em>Play on.</em><br />Stay in game.</h1>
+            <p>Discover game credits, passes and digital essentials in one clear, region-aware place. Find your game, check your region and get ready for your next session.</p>
             <div className="hero-ctas"><a className="primary-btn" href="#games">Explore games <span>↗</span></a><Link className="quiet-btn" href="/account">Your Hiro account <span>→</span></Link></div>
             <div className="hero-proof"><span><b>✦</b> Payments being prepared</span><span><b>◷</b> Order tracking</span><span><b>◎</b> Digital delivery</span></div>
           </div>
@@ -255,7 +255,7 @@ export default function HomePage() {
         <section className="ticker" aria-label="Hiro Store benefits"><div>INSTANT CHECKOUT <b>✦</b> REGIONAL GAME OPTIONS <b>✦</b> SECURE PAYMENTS <b>✦</b> REWARDS ON THE WAY <b>✦</b> INSTANT CHECKOUT <b>✦</b> REGIONAL GAME OPTIONS <b>✦</b> SECURE PAYMENTS <b>✦</b></div></section>
 
         <section className="section games-section" id="games">
-          <div className="section-heading"><div><div className="section-kicker">THE LINE-UP / 01</div><h2>Choose your <em>game.</em></h2><p>Find your title, pick the correct region and get back in the action.</p></div><div className="game-search"><span>⌕</span><input value={query} onChange={event => setQuery(event.target.value)} placeholder="Search games or regions" aria-label="Search games or regions" /></div></div>
+          <div className="section-heading"><div><div className="section-kicker">FIND YOUR NEXT MOVE / 01</div><h2>Find your <em>game.</em></h2><p>Browse available games and choose the exact region that matches your game account.</p></div><div className="game-search"><span>⌕</span><input value={query} onChange={event => setQuery(event.target.value)} placeholder="Search games or regions" aria-label="Search games or regions" /></div></div>
           <div className="category-grid">
             {visibleCategories.map((category, index) => <button key={category.id} className={`category-card ${activeCategory === category.id ? 'is-active' : ''} ${category.catalogueStatus === 'locked' ? 'is-locked' : ''}`} onClick={() => setActiveCategory(category.id)} aria-label={`View ${category.name} catalogue`}>
               <span className="card-number">{String(index + 1).padStart(2, '0')}</span><span className={`game-symbol symbol-${category.id.split('_')[0]}`}>ML</span>
@@ -269,7 +269,7 @@ export default function HomePage() {
         </section>
 
         <section className="section offers-section">
-          <div className="section-heading compact"><div><div className="section-kicker">SELECTED REGION / 02</div><h2>{active.name}<span className="region-chip heading-chip">{active.region}</span></h2><p className="restriction-note">REGION WARNING: {active.restriction}</p><p className="category-family-active">PRODUCT FAMILIES: {active.familySummary}</p></div><div className="offer-caption">PRICES DISPLAYED IN<br /><b>NIGERIAN NAIRA (₦)</b></div></div>
+          <div className="section-heading compact"><div><div className="section-kicker">SHOP BY REGION / 02</div><h2>{active.name}<span className="region-chip heading-chip">{active.region}</span></h2><p className="restriction-note">REGION WARNING: {active.restriction}</p><p className="category-family-active">PRODUCT FAMILIES: {active.familySummary}</p></div><div className="offer-caption">PRICES DISPLAYED IN<br /><b>NIGERIAN NAIRA (₦)</b></div></div>
           <div className="offers-grid">
             {loadingProducts && <div className="empty-state">Loading available offers…</div>}
             {!loadingProducts && products.filter(product => active.purchaseEnabled && product.available && Number(product.retailPriceNgn) > 0).map(product => <article className="offer-card" key={`${product.categoryId}-${product.offerId}`}>
@@ -279,7 +279,7 @@ export default function HomePage() {
           </div>
         </section>
 
-        <section className="region-feature" id="regions"><div className="region-feature-copy"><div className="section-kicker">NO GUESSWORK / 03</div><h2>Right region.<br /><em>Right top-up.</em></h2><p>Some games have separate regional products. Hiro makes the region clear before you pay, so you can choose the version that matches your game account.</p><a href="#games" className="text-link">Browse all regional options <span>↗</span></a></div><div className="region-art"><Image src="/img/mlbb-banner.jpeg" alt="Mobile Legends game artwork" fill sizes="(max-width: 800px) 100vw, 50vw" /></div></section>
+        <section className="region-feature" id="regions"><div className="region-feature-copy"><div className="section-kicker">SHOP WITH CLARITY / 03</div><h2>Right region.<br /><em>Right top-up.</em></h2><p>Some games have separate regional products. Hiro makes the region clear before you pay, so you can choose the version that matches your game account.</p><a href="#games" className="text-link">Browse all regional options <span>↗</span></a></div><div className="region-art"><Image src="/img/mlbb-banner.jpeg" alt="Mobile Legends game artwork" fill sizes="(max-width: 800px) 100vw, 50vw" /></div></section>
 
         <section className="section why-section" id="why-hiro"><div className="section-kicker">THE HIRO DIFFERENCE / 04</div><h2>Made for the<br /><em>way you play.</em></h2><div className="benefit-grid"><article><span>01 /</span><b>Clear game regions</b><p>Regional restrictions are visible before checkout. No hidden surprises.</p></article><article><span>02 /</span><b>Secure payments</b><p>Checkout will return after Monnify is integrated and tested.</p></article><article><span>03 /</span><b>Track every order</b><p>Follow payment and delivery progress from your customer account.</p></article><article><span>04 /</span><b>Rewards are coming</b><p>Hiro Coins, member perks and coupons are part of the new account experience.</p></article></div></section>
       </main>
