@@ -83,6 +83,12 @@ export default function AdminSupportPage() {
   }, [authorized, loadConversations]);
 
   useEffect(() => {
+    if (!authorized) return;
+    const timer = window.setInterval(() => { loadConversations(); }, 30000);
+    return () => window.clearInterval(timer);
+  }, [authorized, loadConversations]);
+
+  useEffect(() => {
     if (!authorized || !selectedId) { setMessages([]); return; }
     let cancelled = false;
     setLoadingMessages(true);
@@ -95,6 +101,18 @@ export default function AdminSupportPage() {
       .catch(error => { if (!cancelled) setNotice(error instanceof Error ? error.message : 'Unable to load messages.'); })
       .finally(() => { if (!cancelled) setLoadingMessages(false); });
     return () => { cancelled = true; };
+  }, [authorized, selectedId]);
+
+  useEffect(() => {
+    if (!authorized || !selectedId) return;
+    const timer = window.setInterval(async () => {
+      try {
+        const response = await fetch(`${API}/api/admin/support/conversations/${selectedId}/messages`, { credentials: 'include', headers: { Accept: 'application/json' } });
+        const data = await response.json().catch(() => ({}));
+        if (response.ok && data.success) setMessages(Array.isArray(data.messages) ? data.messages : []);
+      } catch { /* keep the last loaded messages visible during a temporary network issue */ }
+    }, 15000);
+    return () => window.clearInterval(timer);
   }, [authorized, selectedId]);
 
   const visibleConversations = useMemo(
