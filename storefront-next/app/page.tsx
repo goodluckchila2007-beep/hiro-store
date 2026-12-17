@@ -257,23 +257,25 @@ export default function HomePage() {
         <section className="section games-section" id="games">
           <div className="section-heading"><div><div className="section-kicker">THE LINE-UP / 01</div><h2>Choose your <em>game.</em></h2><p>Find your title, pick the correct region and get back in the action.</p></div><div className="game-search"><span>⌕</span><input value={query} onChange={event => setQuery(event.target.value)} placeholder="Search games or regions" aria-label="Search games or regions" /></div></div>
           <div className="category-grid">
-            {visibleCategories.map((category, index) => <button key={category.id} className={`category-card ${activeCategory === category.id ? 'is-active' : ''}`} onClick={() => setActiveCategory(category.id)}>
-              <span className="card-number">0{index + 1}</span><span className={`game-symbol symbol-${category.id.split('_')[0]}`}>{category.game === 'Mobile Legends' ? 'ML' : category.game === 'Call of Duty: Mobile' ? 'COD' : category.game === 'Genshin Impact' ? 'GI' : category.game === 'Honkai: Star Rail' ? 'HSR' : category.game === 'Marvel Rivals' ? 'MR' : category.game === 'Blood Strike' ? 'BS' : 'LM'}</span>
+            {visibleCategories.map((category, index) => <button key={category.id} className={`category-card ${activeCategory === category.id ? 'is-active' : ''} ${category.catalogueStatus === 'locked' ? 'is-locked' : ''}`} onClick={() => setActiveCategory(category.id)} aria-label={`View ${category.name} catalogue`}>
+              <span className="card-number">{String(index + 1).padStart(2, '0')}</span><span className={`game-symbol symbol-${category.id.split('_')[0]}`}>ML</span>
               <span className="category-name">{category.name}</span><span className="region-chip">{category.region}</span><span className="category-arrow">↗</span>
-              <span className="category-restriction">{category.restriction}</span>
+              <span className="category-family">{category.familySummary}</span>
+              <span className="category-restriction"><b>REGION WARNING</b>{category.restriction}</span>
+              <span className={`catalogue-status ${category.catalogueStatus}`}>{category.catalogueStatus === 'ready' ? 'CATALOGUE ACTIVE' : category.catalogueStatus === 'locked' ? 'NOT AVAILABLE TO BUY' : 'CATALOGUE SETUP'}</span>
             </button>)}
           </div>
           {visibleCategories.length === 0 && <div className="empty-state">No games match that search. Try another title or region.</div>}
         </section>
 
         <section className="section offers-section">
-          <div className="section-heading compact"><div><div className="section-kicker">SELECTED REGION / 02</div><h2>{active.name}<span className="region-chip heading-chip">{active.region}</span></h2><p className="restriction-note">{active.restriction}</p></div><div className="offer-caption">PRICES DISPLAYED IN<br /><b>NIGERIAN NAIRA (₦)</b></div></div>
+          <div className="section-heading compact"><div><div className="section-kicker">SELECTED REGION / 02</div><h2>{active.name}<span className="region-chip heading-chip">{active.region}</span></h2><p className="restriction-note">REGION WARNING: {active.restriction}</p><p className="category-family-active">PRODUCT FAMILIES: {active.familySummary}</p></div><div className="offer-caption">PRICES DISPLAYED IN<br /><b>NIGERIAN NAIRA (₦)</b></div></div>
           <div className="offers-grid">
             {loadingProducts && <div className="empty-state">Loading available offers…</div>}
-            {!loadingProducts && products.filter(product => product.available && Number(product.retailPriceNgn) > 0).map(product => <article className="offer-card" key={`${product.categoryId}-${product.offerId}`}>
+            {!loadingProducts && products.filter(product => active.purchaseEnabled && product.available && Number(product.retailPriceNgn) > 0).map(product => <article className="offer-card" key={`${product.categoryId}-${product.offerId}`}>
               <div className="offer-card-top"><span className="offer-tag">{active.region} REGION</span><span className="offer-spark">✦</span></div><h3>{product.title}</h3><p className="offer-restriction">{product.regionRestriction || product.supplierNote || active.restriction}</p><div className="offer-price">{money(Number(product.retailPriceNgn))}</div><div className="offer-actions"><button className="wishlist-btn" aria-label="Save to wishlist" aria-pressed={wishlistItems.some(item => item.categoryId === active.id && item.offerId === product.offerId)} onClick={() => toggleWishlist(product)}>{wishlistItems.some(item => item.categoryId === active.id && item.offerId === product.offerId) ? '♥' : '♡'}</button><button className="buy-btn" onClick={() => openCheckout(product)}>Add to bag <span>↗</span></button></div>
             </article>)}
-            {!loadingProducts && products.filter(product => product.available && Number(product.retailPriceNgn) > 0).length === 0 && <div className="empty-state wide">Offers for this region will appear here as they are activated and priced. Choose another region above to explore.</div>}
+            {!loadingProducts && products.filter(product => active.purchaseEnabled && product.available && Number(product.retailPriceNgn) > 0).length === 0 && <div className="empty-state wide">Offers for this region will appear here as they are activated and priced. Choose another region above to explore.</div>}
           </div>
         </section>
 
