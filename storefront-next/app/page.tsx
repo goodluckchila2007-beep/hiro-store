@@ -237,7 +237,7 @@ export default function HomePage() {
           <div className="hero-copy">
             <div className="eyebrow"><span className="eyebrow-dot" /> THE PLAYER-FIRST DIGITAL GAME STORE</div>
             <h1>Top up.<br /><em>Play on.</em><br />Stay in game.</h1>
-            <p>Discover game credits, passes and digital essentials in one clear, region-aware place. Find your game, check your region and get ready for your next session.</p>
+            <p>Explore the Mobile Legends catalogue, compare the regional product groups and check that your account region matches before purchasing opens.</p>
             <div className="hero-ctas"><a className="primary-btn" href="#games">Explore games <span>↗</span></a><Link className="quiet-btn" href="/account">Your Hiro account <span>→</span></Link></div>
             <div className="hero-proof"><span><b>✦</b> Payments being prepared</span><span><b>◷</b> Order tracking</span><span><b>◎</b> Digital delivery</span></div>
           </div>
@@ -252,10 +252,10 @@ export default function HomePage() {
           <div className="hero-index"><span>01</span><i /> <span>THE STORE REIMAGINED</span></div>
         </section>
 
-        <section className="ticker" aria-label="Hiro Store benefits"><div>INSTANT CHECKOUT <b>✦</b> REGIONAL GAME OPTIONS <b>✦</b> SECURE PAYMENTS <b>✦</b> REWARDS ON THE WAY <b>✦</b> INSTANT CHECKOUT <b>✦</b> REGIONAL GAME OPTIONS <b>✦</b> SECURE PAYMENTS <b>✦</b></div></section>
+        <section className="ticker" aria-label="Hiro Store benefits"><div>REGION-CLEAR CATALOGUE <b>✦</b> PLAYER ACCOUNT TOOLS <b>✦</b> CUSTOMER SUPPORT <b>✦</b> ORDER HISTORY <b>✦</b> REGION-CLEAR CATALOGUE <b>✦</b> PLAYER ACCOUNT TOOLS <b>✦</b> CUSTOMER SUPPORT <b>✦</b></div></section>
 
         <section className="section games-section" id="games">
-          <div className="section-heading"><div><div className="section-kicker">FIND YOUR NEXT MOVE / 01</div><h2>Find your <em>game.</em></h2><p>Browse available games and choose the exact region that matches your game account.</p></div><div className="game-search"><span>⌕</span><input value={query} onChange={event => setQuery(event.target.value)} placeholder="Search games or regions" aria-label="Search games or regions" /></div></div>
+          <div className="section-heading"><div><div className="section-kicker">MOBILE LEGENDS REGIONS / 01</div><h2>Find your <em>region.</em></h2><p>Choose the Mobile Legends catalogue that matches your game account region.</p></div><div className="game-search"><span>⌕</span><input value={query} onChange={event => setQuery(event.target.value)} placeholder="Search Mobile Legends regions" aria-label="Search games or regions" /></div></div>
           <div className="category-grid">
             {visibleCategories.map((category, index) => <button key={category.id} className={`category-card ${activeCategory === category.id ? 'is-active' : ''} ${category.catalogueStatus === 'locked' ? 'is-locked' : ''}`} onClick={() => setActiveCategory(category.id)} aria-label={`View ${category.name} catalogue`}>
               <span className="card-number">{String(index + 1).padStart(2, '0')}</span><span className={`game-symbol symbol-${category.id.split('_')[0]}`}>ML</span>
@@ -281,7 +281,7 @@ export default function HomePage() {
 
         <section className="region-feature" id="regions"><div className="region-feature-copy"><div className="section-kicker">SHOP WITH CLARITY / 03</div><h2>Right region.<br /><em>Right top-up.</em></h2><p>Some games have separate regional products. Hiro makes the region clear before you pay, so you can choose the version that matches your game account.</p><a href="#games" className="text-link">Browse all regional options <span>↗</span></a></div><div className="region-art"><Image src="/img/mlbb-banner.jpeg" alt="Mobile Legends game artwork" fill sizes="(max-width: 800px) 100vw, 50vw" /></div></section>
 
-        <section className="section why-section" id="why-hiro"><div className="section-kicker">THE HIRO DIFFERENCE / 04</div><h2>Made for the<br /><em>way you play.</em></h2><div className="benefit-grid"><article><span>01 /</span><b>Clear game regions</b><p>Regional restrictions are visible before checkout. No hidden surprises.</p></article><article><span>02 /</span><b>Secure payments</b><p>Checkout will return after Monnify is integrated and tested.</p></article><article><span>03 /</span><b>Track every order</b><p>Follow payment and delivery progress from your customer account.</p></article><article><span>04 /</span><b>Rewards are coming</b><p>Hiro Coins, member perks and coupons are part of the new account experience.</p></article></div></section>
+        <section className="section why-section" id="why-hiro"><div className="section-kicker">THE HIRO DIFFERENCE / 04</div><h2>Made for the<br /><em>way you play.</em></h2><div className="benefit-grid"><article><span>01 /</span><b>Clear game regions</b><p>Regional restrictions are visible before checkout. No hidden surprises.</p></article><article><span>02 /</span><b>Payments in preparation</b><p>Checkout will open after payment verification and supplier fulfilment are integrated and tested.</p></article><article><span>03 /</span><b>Order history</b><p>Review your previous orders and their recorded fulfilment status from your account.</p></article><article><span>04 /</span><b>Rewards wallet</b><p>View available rewards and coupon activity. Coin redemption remains disabled until configured.</p></article></div></section>
       </main>
 
       <section className="hiro-trustpilot-section" aria-label="Hiro Store customer reviews">
@@ -348,7 +348,7 @@ export default function HomePage() {
       <label className="form-field">Coupon code (optional)<input value={couponCode} onChange={event => setCouponCode(event.target.value.toUpperCase())} placeholder="Enter coupon code" /></label>
       {coinsEnabled && coinBalance > 0 && <label className="form-field">Hiro Coins to redeem (available: {coinBalance.toLocaleString('en-NG')})<input type="number" min="0" max={coinBalance} value={coinsToRedeem || ''} onChange={event => setCoinsToRedeem(Math.max(0, Math.min(coinBalance, Number(event.target.value) || 0)))} placeholder="0" /></label>}
       <div className="checkout-total"><span>Estimated total before discounts</span><b>{money(cart.reduce((sum, line) => sum + Number(line.product.retailPriceNgn) * line.qty, 0))}</b></div>
-      {notice && <p className="form-notice" role="status">{notice}</p>}<button className="primary-btn checkout-submit" type="submit">Checkout coming soon</button><small className="checkout-disclaimer">Hiro confirms product prices, coupon eligibility and coin balance on the server. Each purchased unit becomes its own fulfilment item.</small>
+      {notice && <p className="form-notice" role="status">{notice}</p>}<button className="primary-btn checkout-submit" type="submit" disabled>Checkout temporarily unavailable</button><small className="checkout-disclaimer">Hiro confirms product prices, coupon eligibility and coin balance on the server. Each purchased unit becomes its own fulfilment item.</small>
     </form>}</section></div>}
   </>;
 }
