@@ -1900,7 +1900,11 @@ app.get("/api/admin/game-account-listings", requireAdmin, (req, res) => {
             askingPriceNgn: row.asking_price_ngn, ownershipEvidence: row.ownership_evidence,
             sellerDeclaration: Boolean(row.seller_declaration), identityVerified: Boolean(row.identity_verified),
             ownershipVerified: Boolean(row.ownership_verified), transferPolicyConfirmed: Boolean(row.transfer_policy_confirmed),
-            status: row.status, reviewReason: row.review_reason, createdAt: row.created_at
+            identityEvidenceRef: row.identity_evidence_ref || "", ownershipEvidenceRef: row.ownership_evidence_ref || "",
+            transferPolicyEvidenceRef: row.transfer_policy_evidence_ref || "",
+            status: row.status, reviewReason: row.review_reason, createdAt: row.created_at,
+            reviewedAt: row.reviewed_at, reviewedBy: row.reviewed_by,
+            events: db.prepare("SELECT actor_role AS actorRole, action, reason, created_at AS createdAt FROM game_account_listing_events WHERE listing_id = ? ORDER BY created_at ASC, id ASC").all(row.id)
         })) });
     } catch (error) {
         logger.error("Admin game account listings error:", error.message);
@@ -1923,18 +1927,31 @@ app.patch("/api/admin/game-account-listings/:id", requireAdmin, (req, res) => {
         const identity = typeof checks.identityVerified === "boolean" ? checks.identityVerified : Number(listing.identity_verified) === 1;
         const ownership = typeof checks.ownershipVerified === "boolean" ? checks.ownershipVerified : Number(listing.ownership_verified) === 1;
         const transfer = typeof checks.transferPolicyConfirmed === "boolean" ? checks.transferPolicyConfirmed : Number(listing.transfer_policy_confirmed) === 1;
-        if (status === "approved" && !(identity && ownership && transfer))
-            return res.status(409).json({ success: false, message: "Approval requires identity verification, ownership evidence review and confirmation that the game's transfer rules permit sale." });
+        const identityRef = normalizeEvidenceReference(checks.identityEvidenceRef ?? listing.identity_evidence_ref);
+        const ownershipRef = normalizeEvidenceReference(checks.ownershipEvidenceRef ?? listing.ownership_evidence_ref);
+        const transferRef = normalizeEvidenceReference(checks.transferPolicyEvidenceRef ?? listing.transfer_policy_evidence_ref);
+        if (status === "approved") {
+            const approval = evaluateListingApproval({
+                identityVerified: identity, ownershipVerified: ownership, transferPolicyConfirmed: transfer,
+                identityEvidenceRef: identityRef, ownershipEvidenceRef: ownershipRef, transferPolicyEvidenceRef: transferRef
+            });
+            if (!approval.allowed) return res.status(409).json({
+                success: false,
+                message: "Approval blocked. Complete all three checks and record a reference for each: " + approval.missing.join(", ") + "."
+            });
+        }
         if (status === "sold" && listing.status !== "approved") return res.status(409).json({ success: false, message: "Only approved listings can be marked sold." });
         if (listing.status === "sold" && status !== "removed") return res.status(409).json({ success: false, message: "Sold listings cannot be reactivated." });
         const now = new Date().toISOString();
-        db.prepare(`UPDATE game_account_listings SET status = ?, review_reason = ?,
-          identity_verified = ?, ownership_verified = ?, transfer_policy_confirmed = ?,
-          reviewed_by = ?, reviewed_at = ?, updated_at = ? WHERE id = ?`)
-          .run(status, reason || null, identity ? 1 : 0, ownership ? 1 : 0, transfer ? 1 : 0, req.session.userId, now, now, id);
-        db.prepare(`INSERT INTO game_account_listing_events
-          (listing_id, actor_user_id, actor_role, action, reason, created_at)
-          VALUES (?, ?, 'admin', ?, ?, ?)`).run(id, req.session.userId, status, reason || null, now);
+        const updateReview = db.transaction(() => {
+            db.prepare("UPDATE game_account_listings SET status = ?, review_reason = ?, identity_verified = ?, ownership_verified = ?, transfer_policy_confirmed = ?, identity_evidence_ref = ?, ownership_evidence_ref = ?, transfer_policy_evidence_ref = ?, reviewed_by = ?, reviewed_at = ?, updated_at = ? WHERE id = ?")
+                .run(status, reason || null, identity ? 1 : 0, ownership ? 1 : 0, transfer ? 1 : 0,
+                    identityRef || null, ownershipRef || null, transferRef || null, req.session.userId, now, now, id);
+            const auditReason = [reason, "KYC reference: " + (identityRef || "not recorded"), "Ownership reference: " + (ownershipRef || "not recorded"), "Transfer policy reference: " + (transferRef || "not recorded")].filter(Boolean).join(" | ").slice(0, 1000);
+            db.prepare("INSERT INTO game_account_listing_events (listing_id, actor_user_id, actor_role, action, reason, created_at) VALUES (?, ?, 'admin', ?, ?, ?)")
+                .run(id, req.session.userId, status, auditReason, now);
+        });
+        updateReview();
         return res.json({ success: true, message: "Listing " + status + "." });
     } catch (error) {
         logger.error("Game account listing review error:", error.message);
