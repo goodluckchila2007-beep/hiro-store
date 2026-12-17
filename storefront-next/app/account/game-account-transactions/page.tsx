@@ -36,7 +36,7 @@ export default function GameAccountTransactionsPage(){
  async function submitEvidence(e:FormEvent){e.preventDefault();await action('/api/game-account-transactions/'+selected?.id+'/payment-evidence',{transferReference,receiptEvidenceRef});}
  async function sendMessage(e:FormEvent){e.preventDefault();await action('/api/game-account-transactions/'+selected?.id+'/messages',{message});setMessage('');}
  const role=selected?.companyBank?'buyer':selected?.sellerPayout?'seller':'unknown';
- return <main className="hiro-market-page">
+ return <main className="hiro-market-page hiro-transaction-page">
   <header><Link href="/" className="hiro-market-brand">HIRO STORE</Link><nav><Link href="/accounts">Browse accounts</Link><Link href="/sell-account">Sell an account</Link><Link href="/account">My account</Link></nav></header>
   <section className="hiro-market-hero"><p className="hiro-market-kicker">PRIVATE TRANSACTION CENTRE</p><h1>My transactions.</h1><p>Bank transfers are verified by HIRO STORE before the private transaction room opens. All handover and payout steps are recorded here.</p></section>
   <section className="hiro-market-layout">
