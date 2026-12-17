@@ -1,0 +1,117 @@
+"use strict";
+
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const crypto = require("node:crypto");
+const Database = require("better-sqlite3");
+const {
+    ensureNexusOrderSchema,
+    recordSupplierOrder,
+    recordNexusWebhook,
+    normalizeNexusOrderResponse,
+    applyNexusOrderSnapshot
+} = require("../lib/nexus-order-store");
+
+function setup() {
+    const db = new Database(":memory:");
+    ensureNexusOrderSchema(db);
+    const hash = crypto.createHash("sha256").update("request-without-persisting-secrets").digest("hex");
+    recordSupplierOrder(db, {
+        internalOrderId: "hiro-100",
+        orderItemId: 1,
+        externalId: "hiro-100-item-1",
+        productId: "test-product",
+        amount: 1,
+        requestPayloadHash: hash
+    });
+    return { db, hash };
+}
+
+function webhook(status, updatedAt, overrides = {}) {
+    return {
+        event: {
+            event: "statusChange",
+            order: {
+                id: "nexus-1",
+                externalId: "hiro-100-item-1",
+                status,
+                updatedAt,
+                ...overrides
+            }
+        }
+    };
+}
+
+test("creates durable supplier-order and webhook tables without storing delivery secrets", () => {
+    const { db } = setup();
+    const columns = db.prepare("PRAGMA table_info(supplier_orders)").all().map(row => row.name);
+    assert.ok(columns.includes("request_payload_hash"));
+    assert.ok(!columns.includes("delivery_data"));
+    assert.ok(!columns.includes("deliveryData"));
+    assert.ok(db.prepare("SELECT count(*) AS n FROM supplier_orders").get().n === 1);
+    db.close();
+});
+
+test("applies a matching signed-event payload once and ignores duplicate delivery", () => {
+    const { db } = setup();
+    const event = webhook("completed", "2026-12-17T10:00:00.000Z");
+    const payloadHash = crypto.createHash("sha256").update(JSON.stringify(event)).digest("hex");
+    const first = recordNexusWebhook(db, { event, payloadHash });
+    const duplicate = recordNexusWebhook(db, { event, payloadHash });
+    assert.equal(first.applied, true);
+    assert.equal(duplicate.duplicate, true);
+    assert.equal(db.prepare("SELECT supplier_status FROM supplier_orders").get().supplier_status, "completed");
+    assert.equal(db.prepare("SELECT count(*) AS n FROM supplier_webhook_events").get().n, 1);
+    db.close();
+});
+
+test("does not allow older pending webhook to overwrite completed status", () => {
+    const { db } = setup();
+    const hash = value => crypto.createHash("sha256").update(value).digest("hex");
+    recordNexusWebhook(db, {
+        event: webhook("completed", "2026-12-17T10:00:00.000Z"),
+        payloadHash: hash("completed")
+    });
+    const older = recordNexusWebhook(db, {
+        event: webhook("pending", "2026-12-17T09:59:00.000Z"),
+        payloadHash: hash("pending")
+    });
+    assert.equal(older.stale, true);
+    assert.equal(db.prepare("SELECT supplier_status FROM supplier_orders").get().supplier_status, "completed");
+    db.close();
+});
+
+test("persists unmatched events for later reconciliation", () => {
+    const { db } = setup();
+    const event = webhook("failed", "2026-12-17T10:00:00.000Z");
+    event.event.order.externalId = "not-yet-linked";
+    const payloadHash = crypto.createHash("sha256").update("unmatched").digest("hex");
+    const result = recordNexusWebhook(db, { event, payloadHash });
+    assert.equal(result.matched, false);
+    assert.equal(db.prepare("SELECT processing_status FROM supplier_webhook_events").get().processing_status, "unmatched");
+    db.close();
+});
+
+test("normalizes both object and array order lookup responses", () => {
+    const order = { id: "nexus-1", externalId: "hiro-100-item-1", status: "completed", updatedAt: "2026-12-17T10:00:00.000Z" };
+    assert.deepEqual(normalizeNexusOrderResponse(order, order.externalId), order);
+    assert.deepEqual(normalizeNexusOrderResponse([order], order.externalId), order);
+    assert.throws(() => normalizeNexusOrderResponse([], order.externalId), /No matching/);
+});
+
+test("applies a polled order snapshot to a known supplier order", () => {
+    const { db } = setup();
+    const order = { id: "nexus-1", externalId: "hiro-100-item-1", status: "completed", updatedAt: "2026-12-17T10:00:00.000Z" };
+    const result = applyNexusOrderSnapshot(db, order.externalId, [order]);
+    assert.equal(result.applied, true);
+    assert.equal(db.prepare("SELECT supplier_status FROM supplier_orders").get().supplier_status, "completed");
+    db.close();
+});
+
+test("rejects malformed or unsupported webhook events", () => {
+    const { db } = setup();
+    const payloadHash = crypto.createHash("sha256").update("bad").digest("hex");
+    assert.throws(() => recordNexusWebhook(db, { event: { event: "other", order: {} }, payloadHash }), /Unsupported/);
+    assert.throws(() => recordNexusWebhook(db, { event: webhook("unknown", "2026-12-17T10:00:00.000Z"), payloadHash }), /invalid/);
+    db.close();
+});
