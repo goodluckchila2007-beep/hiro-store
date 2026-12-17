@@ -2,6 +2,7 @@ const path = require("path");
 const { createRewardsLedger } = require("./lib/rewards-ledger");
 const { NexusClient, verifyNexusWebhook } = require("./lib/nexus-client");
 const { ensureSupportSchema } = require("./lib/support-store");
+const { getCategory, normalizePlayerFields } = require("./lib/game-categories");
 const { ensureNexusOrderSchema, recordNexusWebhook, applyNexusOrderSnapshot } = require("./lib/nexus-order-store");
 
 require("dotenv").config({
@@ -2134,7 +2135,7 @@ app.get("/api/support/conversation", requireLogin, requireCustomerFeature("suppo
             SELECT sender_role, sender_name, message, created_at
             FROM support_messages
             WHERE conversation_id = ?
-            ORDER BY created_at ASC
+            ORDER BY created_at ASC, id ASC
         `).all(conversation.id);
 
         return res.json({
@@ -2178,7 +2179,7 @@ app.post("/api/support/conversation", requireLogin, requireCustomerFeature("supp
         let conversation = db.prepare(`
             SELECT id FROM support_conversations
             WHERE user_id = ? AND status = 'Open'
-            ORDER BY created_at DESC
+            ORDER BY updated_at DESC, created_at DESC
             LIMIT 1
         `).get(req.session.userId);
 
@@ -2413,7 +2414,7 @@ app.get("/api/admin/support/conversations", requireAdmin, (req, res) => {
             SELECT
                 sc.id, sc.user_id, sc.order_id, sc.status, sc.refund_status, sc.created_at, sc.updated_at,
                 u.name AS customer_name, u.email AS customer_email,
-                (SELECT message FROM support_messages WHERE conversation_id = sc.id ORDER BY created_at DESC LIMIT 1) AS last_message
+                (SELECT message FROM support_messages WHERE conversation_id = sc.id ORDER BY created_at DESC, id DESC LIMIT 1) AS last_message
             FROM support_conversations sc
             INNER JOIN users u ON u.id = sc.user_id
             ORDER BY sc.updated_at DESC
