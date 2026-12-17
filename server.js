@@ -1085,7 +1085,7 @@ app.post("/signup", authLimiter, async (req, res) => {
 ========================================================= */
 
 
-app.post("/verify-email", async (req, res) => {
+app.post("/verify-email", authLimiter, async (req, res) => {
     try {
         const rawToken = String(req.body?.token || "").trim();
         if (!rawToken || rawToken.length > 256) return res.status(400).json({ success: false, message: "Missing or invalid verification token." });
@@ -1138,7 +1138,7 @@ app.post("/resend-verification", authLimiter, async (req, res) => {
         return res.json({ success: true, message: "If that account needs verification, a new email has been sent." });
     } catch (error) {
         console.error("Resend verification error:", error);
-        return res.status(500).json({ success: false, message: "Unable to resend verification email." });
+        return res.json({ success: true, message: "If that account needs verification, a new email has been sent." });
     }
 });
 
@@ -1675,11 +1675,7 @@ Hiro Store`,
                 error
             );
 
-            return res.status(500).json({
-                success: false,
-                message:
-                    "Unable to send password reset email."
-            });
+            return res.json({ success: true, message: "If an account exists with that email, a password reset link has been sent." });
         }
 
     } catch (error) {
@@ -1891,7 +1887,7 @@ app.patch("/api/admin/game-account-listings/:id", requireAdmin, (req, res) => {
             });
         }
         if (status === "sold" && listing.status !== "approved") return res.status(409).json({ success: false, message: "Only approved listings can be marked sold." });
-        if (listing.status === "sold" && status !== "removed") return res.status(409).json({ success: false, message: "Sold listings cannot be reactivated." });
+        if (["sold", "removed"].includes(listing.status) && status !== "removed") return res.status(409).json({ success: false, message: "Sold or removed listings cannot be reactivated." });
         const now = new Date().toISOString();
         const updateReview = db.transaction(() => {
             db.prepare("UPDATE game_account_listings SET status = ?, review_reason = ?, identity_verified = ?, ownership_verified = ?, transfer_policy_confirmed = ?, identity_evidence_ref = ?, ownership_evidence_ref = ?, transfer_policy_evidence_ref = ?, reviewed_by = ?, reviewed_at = ?, updated_at = ? WHERE id = ?")
