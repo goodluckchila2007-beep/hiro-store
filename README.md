@@ -364,3 +364,10 @@ Keep credentials in the untracked root `.env`. Never commit `.env`, Nexus Shop t
 - The buyer can cancel only while the transaction is still `awaiting_transfer`; this releases the reservation. Once transfer evidence is submitted, cancellation requires admin dispute resolution.
 - Final payout changes a reserved listing to `sold`. An admin dispute cancellation returns the reserved listing to approved availability.
 - CI was previously green on the initial transaction implementation. The latest reservation/cancellation refinement is awaiting its own CI run; do not treat the earlier run as verification of these later commits.
+
+
+### Seller bank-detail review and audit note
+
+- Seller payout bank details are included in the protected admin listing-review response and shown in the manual KYC review workspace. They are not part of the public listing projection or the seller's public-facing listing response.
+- Seller submission audit history explicitly records acceptance of the 10% fee (1,000 basis points). The listing also stores the accepted fee basis and timestamp. Admin must still compare the bank account name with independently verified identity evidence; matching the customer profile name alone is insufficient.
+- Latest UI/API refinements after the earlier green workflow run have not yet been independently validated by a completed CI run.
