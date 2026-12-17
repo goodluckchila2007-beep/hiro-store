@@ -394,7 +394,7 @@ Keep credentials in the untracked root `.env`. Never commit `.env`, Nexus Shop t
 - Added server-only environment settings: `ADMIN_USERNAME`, `ADMIN_NAME`, and `ADMIN_PASSWORD`. The username must be 3–64 letters, numbers, dots, underscores or hyphens; the password must be at least 14 characters.
 - At server startup, the configured admin is provisioned as an administrator user. Only a bcrypt password hash is stored in SQLite; the raw password is not sent to the browser or written to the repository. The dedicated login endpoint compares the supplied username and password on the server and regenerates the session on successful login.
 - Added an admin sign-out action. Existing `requireAdmin` protection remains on admin APIs.
-- Configure these values in the hosting provider's private environment settings (and in an untracked local `.env` for development). Never put real credentials in `.env.example`, source code, Git commits, or any `NEXT_PUBLIC_*` variable. Change the example values before running locally.
+- Configure these values in the hosting provider's private environment settings (and in an untracked local `.env` for development). Never put real credentials in `.env.example`, source code, Git commits, or any `NEXT_PUBLIC_*` variable. The example file leaves the admin username and password blank intentionally; set them only in your untracked local `.env` or private hosting environment.
 - If these variables are absent, the dedicated admin login stays disabled. No default production password is supplied.
 
 ### Design and responsive layout pass
