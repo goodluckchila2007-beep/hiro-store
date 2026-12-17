@@ -35,24 +35,25 @@ Work is continuing on **`feature/nexus-v3-sandbox`**. The main branch has not be
 | Retrieve order 240 later | Transitioned to `completed` | Passed |
 | Create `pending_fail` | Order **241**, initially `pending` | Passed |
 | Retrieve order 241 by external ID | Returned an array containing order 241; final state `failed`, error `PROVIDER_ERROR` | Passed |
+| Deterministic `fail_credentials` | HTTP **400**, `INVALID_CREDENTIALS`; no order object returned | Behavior captured |
 
 Important implementation implications:
 
 - A successful order-creation HTTP response may mean only `pending`, not completed delivery. Persist the supplier order and wait for a verified final status.
 - A pending order can later become either `completed` or `failed`.
 - An immediate HTTP 503 `PROVIDER_ERROR` is a supplier-side temporary failure, not a customer fault. Do not treat it as proof that customer payment failed or blindly resubmit. Reconcile safely before retrying.
+- The deterministic `fail_credentials` outcome returned HTTP 400 `INVALID_CREDENTIALS`, without an order object. Do not automatically retry the same rejected delivery details; ask for correction or route for review.
 - Nexus `externalId` idempotency returned the original completed order for an identical repeat request. HIRO STORE still needs its own durable idempotency protection.
 - `getOrderByExternalId` returned an array for the pending-failure lookup; normalize and validate response shapes rather than assuming a single object.
 - The above are controlled sandbox observations, not proof that webhook processing or HIRO STORE payment-gated delivery is implemented.
 
 #### Remaining Nexus sandbox tests and implementation
 
-1. Test the deterministic `fail_credentials` outcome and record the exact response/status behavior.
-2. Implement durable supplier order records, verified raw-body webhook persistence, duplicate/out-of-order event handling and GET-based reconciliation.
-3. Test signed webhook delivery, replay/duplicate events, out-of-order status events, missed-webhook recovery and supplier timeout handling.
-4. Obtain/enable the real MLBB Global and Philippines product catalogue for the appropriate authorized environment. Do not invent product IDs or map generic test fixtures to MLBB.
-5. Confirm delivery form fields, product restrictions, amount rules, prices and NGN retail-margin policy before publishing any products.
-6. Only after the sandbox lifecycle and recovery tests pass, configure the real Nexus production URL/token locally and explicitly verify the production catalogue. Never send sandbox credentials to production or production credentials to sandbox.
+1. Implement durable supplier order records, verified raw-body webhook persistence, duplicate/out-of-order event handling and GET-based reconciliation.
+2. Test signed webhook delivery, replay/duplicate events, out-of-order status events, missed-webhook recovery and supplier timeout handling.
+3. Obtain/enable the real MLBB Global and Philippines product catalogue for the appropriate authorized environment. Do not invent product IDs or map generic test fixtures to MLBB.
+4. Confirm delivery form fields, product restrictions, amount rules, prices and NGN retail-margin policy before publishing any products.
+5. Only after the sandbox lifecycle and recovery tests pass, configure the real Nexus production URL/token locally and explicitly verify the production catalogue. Never send sandbox credentials to production or production credentials to sandbox.
 
 ### Monnify and checkout
 
