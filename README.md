@@ -340,3 +340,19 @@ Keep credentials in the untracked root `.env`. Never commit `.env`, Nexus Shop t
 - Added database-backed coverage for registration-to-verification state, password reset, expiry, one-time token consumption and rollback; marketplace tests cover private seller data, public approved-only listings, buyer enquiry restrictions and schema migration.
 - This is automated CI plus isolated in-memory database testing. It is not a live SMTP delivery test or an authenticated staging browser walkthrough.
 - The full legacy `npm test` suite has not been claimed as passing; its previously documented FZR/rewards legacy failures remain separate work.
+
+
+## Game-account sale transactions — implementation update (2026-12-17)
+
+- Replaced the buyer-enquiry-first marketplace CTA with a bank-transfer purchase entry point. Approved listings can start a private transaction only for a signed-in, email-verified customer who is not the seller.
+- Seller submissions now require private bank name, account name and account number, a bank-account-name match against the customer's profile name, and explicit acceptance of the 10% seller fee. The accepted fee basis points and acceptance timestamp are stored with the listing. Manual KYC must still independently verify identity and the bank account name; a profile-name match is not proof of identity.
+- The fee is deducted from the sale price. For a ₦100,000 transaction, the buyer amount is ₦100,000, HIRO STORE fee is ₦10,000 and seller proceeds are ₦90,000. The split is snapshotted when the transaction is created.
+- Added additive transaction, private-room message and audit-event tables. A listing is reserved when a transaction starts, preventing a second buyer from creating a competing active transaction. A buyer may cancel only before submitting payment evidence, which releases the reservation.
+- Buyers see the configured HIRO STORE bank details and exact amount. They submit a bank transfer reference and a receipt-evidence reference. The transaction remains awaiting admin verification; receipt references/screenshots are not treated as proof of funds.
+- Admin can inspect buyer/seller contact details and payout bank details, record independent incoming-funds verification, and only then open the private buyer/seller transaction room. Seller handover and buyer receipt/control confirmations are separate actions.
+- Admin final approval is required after the buyer confirms receipt/control. Payout is a manual bank transfer; admin must record the payout reference to mark it released. Disputes pause payout and require an audited admin resolution. No payment gateway, bank API, escrow service, or automatic payout integration is active.
+- Added the account-sale transaction workspace to the /admin dashboard, including configurable HIRO STORE company bank details, transaction review, manual payout-reference recording and audit history. The customer transaction centre is /account/game-account-transactions.
+- The existing customer support inbox is now selectable inside the /admin dashboard workspace; the standalone /admin/support route remains for direct access. Customer support at /support remains available.
+- Added automated tests for the 10% split, immutable transaction bank/fee snapshots, duplicate active transaction prevention, missing company bank configuration and additive schema migration.
+- NOT YET PRODUCTION-READY: secure receipt file upload/storage is not connected; the current form stores only a receipt evidence reference. The company bank account has not been configured. KYC remains manual and no identity provider or secure identity-document vault is integrated. No real bank statement verification, payout, WhatsApp notification, SMTP delivery, or staging browser walkthrough has been performed.
+- No production database, customer account, live payment, supplier order, payout, production setting, deployment or merge was changed. These changes are limited to the development branch.
