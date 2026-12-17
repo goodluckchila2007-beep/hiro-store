@@ -10,9 +10,13 @@ This is the current customer-side working copy. The existing Express/SQLite back
 - The customer UI contains all 10 configured game/region categories and renders the category-specific fields supplied by the shared catalogue.
 - Checkout submits offer IDs, category IDs, quantities and account fields; the backend reloads prices and availability from SQLite rather than trusting browser prices.
 - The backend preserves the one-order-item-per-unit fulfilment approach and category-specific account fields.
-- Help & Support links to the existing Express support centre using the configured API base URL.
+- Help & Support links to the Express support centre using the configured API base URL.
+- Support conversation and message tables are now created additively at backend startup; the customer can see their latest open or resolved conversation.
+- A separate administrator support inbox is available at `/admin/support` and uses the existing admin session and support APIs.
 
 ## Still required before calling the customer storefront complete
+
+- Verify support conversation creation, message persistence, customer ownership checks, admin replies, resolve/reopen and rate limiting against a restored staging database.
 
 1. Install the root and `storefront-next` dependencies in a network-enabled environment.
 2. Run the complete SQLite-backed test suite and resolve any failures.
