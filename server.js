@@ -1821,7 +1821,7 @@ app.post("/api/game-account-listings", (req, res) => {
         const id = Number(result.lastInsertRowid), publicRef = "HIRO-ACC-" + String(id).padStart(6, "0");
         db.prepare("UPDATE game_account_listings SET public_ref = ? WHERE id = ?").run(publicRef, id);
         db.prepare(`INSERT INTO game_account_listing_events (listing_id, actor_user_id, actor_role, action, reason, created_at)
-          VALUES (?, ?, 'seller', 'submitted', 'Seller submitted listing for review', ?)`).run(id, userId, now);
+          VALUES (?, ?, 'seller', 'submitted', 'Seller accepted 10% fee (1000 bps) and submitted listing for review', ?)`).run(id, userId, now);
         return res.status(201).json({ success: true, listing: { id, publicRef, status: "pending" }, message: "Submitted for review. The listing remains private until approved." });
     } catch (error) {
         logger.error("Game account listing submission error:", error.message);
@@ -1856,6 +1856,7 @@ app.get("/api/admin/game-account-listings", requireAdmin, (req, res) => {
         return res.json({ success: true, listings: rows.map(row => ({
             id: row.id, publicRef: row.public_ref, sellerUserId: row.seller_user_id,
             sellerName: row.seller_name, sellerEmail: row.seller_email, sellerPhone: row.seller_phone,
+            sellerBankName: row.seller_bank_name || '', sellerBankAccountName: row.seller_bank_account_name || '', sellerBankAccountNumber: row.seller_bank_account_number || '',
             game: row.game, title: row.title, description: row.description,
             askingPriceNgn: row.asking_price_ngn, ownershipEvidence: row.ownership_evidence,
             sellerDeclaration: Boolean(row.seller_declaration), identityVerified: Boolean(row.identity_verified),
