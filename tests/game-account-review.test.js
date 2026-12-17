@@ -30,6 +30,6 @@ test("approval passes only when every check has a non-trivial evidence reference
 });
 
 test("evidence references are normalized and cannot be whitespace-only", () => {
-    assert.equal(normalizeEvidenceReference("  CASE\n  123  "), "CASE  123");
+    assert.equal(normalizeEvidenceReference("  CASE\n  123  "), "CASE 123");
     assert.equal(evaluateListingApproval({ identityVerified: true, ownershipVerified: true, transferPolicyConfirmed: true, identityEvidenceRef: "   ", ownershipEvidenceRef: "OWN-123", transferPolicyEvidenceRef: "POLICY-123" }).allowed, false);
 });
