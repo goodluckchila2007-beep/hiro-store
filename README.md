@@ -47,10 +47,24 @@ Important implementation implications:
 - `getOrderByExternalId` returned an array for the pending-failure lookup; normalize and validate response shapes rather than assuming a single object.
 - The above are controlled sandbox observations, not proof that webhook processing or HIRO STORE payment-gated delivery is implemented.
 
-#### Remaining Nexus sandbox tests and implementation
+#### Nexus order persistence and webhook implementation — code added, local verification pending
 
-1. Implement durable supplier order records, verified raw-body webhook persistence, duplicate/out-of-order event handling and GET-based reconciliation.
-2. Test signed webhook delivery, replay/duplicate events, out-of-order status events, missed-webhook recovery and supplier timeout handling.
+- Added `lib/nexus-order-store.js` with additive SQLite tables for supplier orders and webhook events. The records retain request fingerprints, supplier identifiers, status/error codes and timestamps; they do not store delivery credentials or raw webhook bodies.
+- Added server-side raw-body HMAC verification for `POST /api/webhooks/nexus/:pathSecret`. The route checks the configured random path secret and the Nexus `Sign` header using the complete Shop token, then commits the event before acknowledging it.
+- Duplicate event keys are ignored. Older status events cannot overwrite newer events or regress a terminal status. Unmatched events are retained for diagnostics.
+- Added admin-only read endpoints for supplier orders and webhook events, plus a read-only GET-based reconciliation endpoint for a known external ID.
+- Nexus admin requests and reconciliation now fail closed unless the configured hostname is the Nexus sandbox hostname. Production Nexus calls are disabled in this phase.
+- Added `tests/nexus-order-store.test.js` for persistence, duplicate delivery, out-of-order status protection, unmatched events, response-shape normalization and polling updates.
+
+**Important:** these changes are committed to the feature branch but have not yet been pulled, run or verified locally. The app still does not submit supplier orders from customer checkout. That will remain gated until Monnify payment verification is implemented.
+
+#### Remaining Nexus sandbox verification
+
+1. Pull the feature branch and run the full test suite; fix any regressions.
+2. Generate a local `NEXUS_WEBHOOK_PATH_SECRET`, configure the sandbox webhook URL, and test valid/invalid signatures, duplicate events, out-of-order events and missed-webhook reconciliation against a reachable sandbox callback.
+3. Add durable supplier-order creation to the payment-gated fulfillment service after Monnify verification is in place.
+4. Obtain/enable the real MLBB Global and Philippines product catalogue for the appropriate authorized environment. Do not invent product IDs or map generic test fixtures to MLBB.
+5. Confirm delivery form fields, product restrictions, amount rules, prices and NGN retail-margin policy before publishing any products.
 3. Obtain/enable the real MLBB Global and Philippines product catalogue for the appropriate authorized environment. Do not invent product IDs or map generic test fixtures to MLBB.
 4. Confirm delivery form fields, product restrictions, amount rules, prices and NGN retail-margin policy before publishing any products.
 5. Only after the sandbox lifecycle and recovery tests pass, configure the real Nexus production URL/token locally and explicitly verify the production catalogue. Never send sandbox credentials to production or production credentials to sandbox.
