@@ -439,3 +439,23 @@ body { background: #070a12; color: var(--white); }
 .hiro-sell-account-page .hiro-market-your-listings article{align-items:center;flex-wrap:wrap;box-shadow:0 5px 18px rgba(20,43,74,.035)}
 .hiro-sell-account-page .hiro-market-your-listings article strong{padding:6px 9px;border-radius:999px;background:#edf4fc;color:#2b629e;font-size:10px;text-transform:capitalize}
 @media(max-width:680px){.hiro-sell-account-page .hiro-market-aside{position:static}}
+
+
+/* Support is an embedded admin workspace section, not a second portal. */
+.admin-support-embedded{min-width:0;border:1px solid #e1e8f1;border-radius:13px;overflow:hidden;background:#fff}
+.admin-support-embedded .admin-support-titlebar{padding:5px 0 22px}
+.admin-support-embedded .admin-support-titlebar h1{font:700 22px var(--display);color:#1b304c}
+.admin-support-embedded .admin-support-workspace{min-height:520px;border:1px solid #e6edf5;border-radius:11px;overflow:hidden}
+.admin-support-embedded .admin-support-queue{min-width:0}
+.admin-support-embedded .admin-support-detail{min-width:0}
+.admin-support-embedded .admin-support-footer{padding:12px 3px 0}
+.hiro-admin-bank-confirm{grid-column:1/-1;display:flex!important;align-items:flex-start;gap:10px;padding:12px;border:1px solid #f0d6a3;border-radius:9px;background:#fffaf0;color:#77521c!important;line-height:1.6}
+.hiro-admin-bank-confirm input{width:16px!important;height:16px;flex:0 0 auto;margin-top:1px;accent-color:#2868bd}
+.hiro-admin-bank-state{margin:12px 0 0;padding:10px 12px;border-radius:8px;background:#fff7ed;color:#9a541b;font-size:11px}
+.hiro-admin-bank-state.confirmed{background:#eff8ee;color:#27623b}
+.hiro-admin-verification{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;width:100%;padding:13px;border:1px solid #f0d6a3;border-radius:10px;background:#fffaf0}
+.hiro-admin-verification label{display:grid;gap:6px;color:#76521e;font-size:10px;font-weight:800}
+.hiro-admin-verification input{width:100%;min-width:0;padding:10px;border:1px solid #e8d6b7;border-radius:7px;background:#fff;color:#23364e;font-size:11px}
+.hiro-admin-verification small{grid-column:1/-1;color:#80683e;font-size:10px;line-height:1.7}
+.hiro-admin-verification button{grid-column:1/-1;justify-self:start}
+@media(max-width:680px){.admin-support-embedded .admin-support-workspace{grid-template-columns:1fr;min-height:0}.admin-support-embedded .admin-support-queue{max-height:310px}.hiro-admin-verification{grid-template-columns:1fr}}
