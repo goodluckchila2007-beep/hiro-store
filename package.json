@@ -11,7 +11,8 @@
     "build:storefront": "npm --prefix storefront-next run build",
     "start:storefront": "npm --prefix storefront-next run start",
     "nexus:sandbox:inspect": "node nexus-sandbox-inspect.js",
-    "nexus:production:catalog:inspect": "node nexus-production-catalog-inspect.js"
+    "nexus:production:catalog:inspect": "node nexus-production-catalog-inspect.js",
+    "nexus:catalogue:validate": "node scripts/validate-nexus-catalogue.js"
   },
   "keywords": [],
   "author": "",
