@@ -155,7 +155,7 @@ export default function HomePage() {
     <div className="site-shell">
       <header className="topbar">
         <Link className="brand" href="/" aria-label="Hiro Store home"><span className="brand-mark">H</span><span>hiro<span className="brand-light">store</span><small>YOUR GAME. YOUR WORLD.</small></span></Link>
-        <nav className="main-nav"><a href="#games">Games</a><a href="#regions">Regions</a><a href="/accounts">Game Accounts</a><a href="/sell-account">Sell an Account</a><a href="#why-hiro">Why Hiro</a></nav>
+        <nav className="main-nav"><a href="#games">Games</a><a href="#regions">Regions</a><a href="/accounts">Game Accounts</a><a href="/sell-account">Sell an Account</a><a href="/support">Customer Support</a><a href="#why-hiro">Why Hiro</a></nav>
         <div className="top-actions"><span className="currency-pill">₦ NGN</span><button className="cart-link" onClick={() => setCartOpen(true)}>Bag <b>{cart.reduce((sum, line) => sum + line.qty, 0)}</b></button><Link className="account-link" href="/account"><span className="account-icon">◉</span><span>{authenticated ? 'My account' : 'Sign in'}</span></Link></div>
       </header>
 
