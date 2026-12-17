@@ -283,7 +283,7 @@ Keep credentials in the untracked root `.env`. Never commit `.env`, Nexus Shop t
 - Audit found `server.js` referenced `getCategory` and `normalizePlayerFields` without defining or importing either helper. Added `lib/game-categories.js` and wired both helpers into the backend. All 13 storefront destinations are recognized; code and unassigned destinations do not accept Player ID / Server ID fields.
 - Added additive `lib/support-store.js` schema initialization for `support_conversations` and `support_messages`, including foreign keys and indexes. This fixes fresh-database support setup without deleting or rewriting existing complaints, orders or customer records.
 - Customer support now reloads the latest conversation even when it is resolved; a customer message after resolution starts a new open conversation. Admin replies reopen the selected conversation. Admin message endpoints validate IDs, enforce the 3,000-character limit and return 404 for missing conversations.
-- Added a separate responsive admin inbox at `/admin/support`, protected by the existing admin-session API. It supports Open/Resolved/All filters, message history, replies, resolve/reopen actions and order references.
+- Added a responsive admin support inbox inside the protected `/admin` dashboard, using the existing admin-session API. It supports Open/Resolved/All filters, message history, replies, resolve/reopen actions and order references.
 - Saved-game-account category selection now excludes code and region-unconfirmed destinations that do not take player/server details.
 - Corrected storefront copy that claimed instant checkout and secure payments while checkout is intentionally unavailable. The checkout button is now disabled until the payment and Nexus flow is ready.
 - Kept the legacy failed/cancelled-order complaint workflow and its records intact; it is not removed as part of this cleanup.
@@ -292,7 +292,7 @@ Keep credentials in the untracked root `.env`. Never commit `.env`, Nexus Shop t
 
 ## Admin console and game-account marketplace (2026-12-17)
 
-- Added protected /admin console using /api/admin/session and existing admin APIs for overview analytics, orders, customers, coupons and settings. Support inbox is reachable from admin navigation at /admin/support.
+- Added protected /admin console using /api/admin/session and existing admin APIs for overview analytics, orders, customers, coupons and settings. Support inbox is reachable only from the Support section inside the admin dashboard.
 - Removed the floating support chat and Help & Support tab from customer storefront/account UI. Existing support APIs, conversation history and admin inbox remain; no support records were deleted.
 - Added /sell-account seller submission and /accounts public buyer marketplace. Listings receive unique HIRO-ACC references and stay pending/private until approved.
 - Added additive game_account_listings and game_account_listing_events SQLite tables. Seller phone and ownership evidence are exposed only to authenticated admin review; seller own-listing response omits these private fields.
@@ -313,7 +313,7 @@ Keep credentials in the untracked root `.env`. Never commit `.env`, Nexus Shop t
 ### Customer support access correction
 
 - Customer support is customer-facing again at `/support`, linked from the storefront navigation and the signed-in player account sidebar.
-- Customers must sign in to create and view their private support conversation. Messages use the existing `/api/support/conversation` endpoints and are handled in the protected admin inbox at `/admin/support`.
+- Customers must sign in to create and view their private support conversation. Messages use the existing `/api/support/conversation` endpoints and are handled in the protected Support section inside `/admin`.
 - The storefront floating chat widget remains removed; support is a dedicated page rather than a floating overlay. Existing support records are preserved.
 - The customer support page and navigation have been added to the `feature/nexus-v3-sandbox` branch. CI is running for these changes; no production deployment was made.
 
@@ -327,7 +327,7 @@ Keep credentials in the untracked root `.env`. Never commit `.env`, Nexus Shop t
 - Added persistent buyer enquiry records. Only signed-in customers with verified email may enquire, only about approved listings, and sellers cannot enquire about their own listings. Admins can view enquiries and track them as new/contacted/closed. Existing WhatsApp enquiry links remain available.
 - Extracted additive game-account marketplace schema and public-listing projection into `lib/game-account-store.js`. Public listings are selected from approved rows only and the public projection deliberately excludes seller phone, ownership evidence and KYC references.
 - Added three distinct approval evidence references: external/in-person identity or KYC case, account ownership review, and official HTTPS game transfer-policy source. Admin approval is blocked unless all three checks are marked complete and each has a non-empty evidence reference. Review references and actions are recorded in listing audit history.
-- Admin now has a Buyer Enquiries workspace, and seller moderation shows private evidence summaries, review references and audit history. Support remains available to customers at `/support` and to staff at `/admin/support`.
+- Admin now has a Buyer Enquiries workspace, and seller moderation shows private evidence summaries, review references and audit history. Support remains available to customers at `/support` and to authorised staff only inside `/admin`.
 - Added database-backed tests for registration-to-verification state, single-use verification/reset tokens, rollback on failed account updates, expired tokens, seller listing privacy, additive schema migration, approved-listing enquiry rules and approval evidence requirements.
 - **KYC limitation:** this is an auditable manual KYC gate, not an integrated identity-verification provider. No government ID images or sensitive identity documents are collected or stored. Before production marketplace launch, choose and integrate a KYC provider or approve a secure documented in-person verification process, with data-retention and privacy rules.
 - **Still required:** live SMTP delivery testing, staging browser walkthroughs with separate customer/seller/admin accounts, and real KYC provider selection/integration. CI verifies code and builds, not deliverability or identity checks.
@@ -352,7 +352,7 @@ Keep credentials in the untracked root `.env`. Never commit `.env`, Nexus Shop t
 - Admin can inspect buyer/seller contact details and payout bank details, record independent incoming-funds verification, and only then open the private buyer/seller transaction room. Seller handover and buyer receipt/control confirmations are separate actions.
 - Admin final approval is required after the buyer confirms receipt/control. Payout is a manual bank transfer; admin must record the payout reference to mark it released. Disputes pause payout and require an audited admin resolution. No payment gateway, bank API, escrow service, or automatic payout integration is active.
 - Added the account-sale transaction workspace to the /admin dashboard, including configurable HIRO STORE company bank details, transaction review, manual payout-reference recording and audit history. The customer transaction centre is /account/game-account-transactions.
-- The existing customer support inbox is now selectable inside the /admin dashboard workspace; the standalone /admin/support route remains for direct access. Customer support at /support remains available.
+- The existing customer support inbox is now selectable inside the /admin dashboard workspace; the standalone /admin/support route (removed) has been removed. Customer support at /support remains available.
 - Added automated tests for the 10% split, immutable transaction bank/fee snapshots, duplicate active transaction prevention, missing company bank configuration and additive schema migration.
 - NOT YET PRODUCTION-READY: secure receipt file upload/storage is not connected; the current form stores only a receipt evidence reference. The company bank account has not been configured. KYC remains manual and no identity provider or secure identity-document vault is integrated. No real bank statement verification, payout, WhatsApp notification, SMTP delivery, or staging browser walkthrough has been performed.
 - No production database, customer account, live payment, supplier order, payout, production setting, deployment or merge was changed. These changes are limited to the development branch.
