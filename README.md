@@ -1,111 +1,272 @@
 # HIRO STORE
 
-HIRO STORE is a Nigeria-first digital game top-up storefront.
+HIRO STORE is a Nigeria-first gaming marketplace for digital game top-ups and game-account listings.
 
-## Current architecture
+This README is the project's handover log. Update it after every meaningful implementation step, test run, architectural decision, or change in scope so a new ChatGPT conversation or developer can understand what is complete, what is pending, and exactly where to resume.
 
+## Project at a glance
+
+- **Repository:** `goodluckchila2007-beep/hiro-store`
+- **Active working branch:** `feature/nexus-v3-sandbox`
+- **Local Windows path:** `C:\Users\DELL\Downloads\hiro-store`
 - **Customer storefront:** Next.js App Router application in `storefront-next/`.
 - **API:** Node.js and Express in `server.js`.
-- **Data:** SQLite, including customer accounts, order history, support conversations and rewards records.
-- **Intended initial catalogue:** Mobile Legends: Bang Bang Global and Philippines. Do not publish products until the matching Nexus catalogue entries and delivery rules are confirmed.
+- **Data:** SQLite.
+- **Current integration approach:** Nexus sandbox for order-flow development and testing; production Nexus may be inspected read-only for the real catalogue and wholesale prices, subject to the safety limits below.
+- **Payments:** Monnify sandbox integration is pending.
+- **Deployment:** Not approved; no deployment has been performed as part of this work.
 
-## Current integration progress
+## Product scope and decisions
 
-Work is continuing on **`feature/nexus-v3-sandbox`**. The main branch has not been changed or merged, and nothing has been deployed.
+### 1. Game top-ups
 
-### Nexus sandbox — connection and first order lifecycle tests
+The store is intended to support Mobile Legends: Bang Bang (MLBB) products across the regions and product families available to the HIRO STORE Nexus account, not just Global and Philippines.
+
+The MLBB categories supplied by the user include:
+
+- Diamonds: Russia, Russia via code, Global, Brazil, Turkey, Indonesia, United States, Philippines, Vietnam, SGMY, via code, Singapore and Malaysia.
+- Passes: Russia, Global, Turkey, Indonesia, Philippines, Malaysia, United States and SGMY.
+- Packs: Indonesia, SGMY, Philippines and Turkey.
+- Pass & Membership: Philippines and SGMY.
+- Other: Indonesia and Philippines.
+
+The supplier catalogue also displayed a large game list (the user reported 7,334 entries). The actual published HIRO STORE catalogue must be driven by the products/categories available to the authorized Nexus account and the supported delivery rules. Do not assume every game or category in a general catalogue is enabled for this shop.
+
+**Catalogue rules:**
+- Store the exact Nexus product ID, category/region, supplier price, currency, delivery requirements and availability.
+- Do not infer a region from a Player ID or Zone/Server ID.
+- Respect Nexus country/region restrictions and product-specific input fields.
+- Do not publish a product until its exact supplier ID, price, availability and fulfilment requirements are confirmed.
+- Do not map sandbox test fixtures to real MLBB products.
+
+### 2. Nexus supplier pricing
+
+The user has now confirmed that the catalogue prices they supplied are **USD** and are the Nexus wholesale/supplier prices, not HIRO STORE customer retail prices.
+
+Example Global diamond prices supplied by the user:
+
+| Product | Supplier price (USD) | Nexus product ID |
+|---|---:|---|
+| 86 Diamonds | 1.1433 | `mlbb:diamonds-global:86` |
+| 172 Diamonds | 2.2969 | `mlbb:diamonds-global:172` |
+| 257 Diamonds | 3.4402 | `mlbb:diamonds-global:257` |
+| 344 Diamonds | 5.236960600375235 | `mlbb:diamonds-global:344` |
+| 429 Diamonds | 6.444746716697935 | `mlbb:diamonds-global:429` |
+| 514 Diamonds | 7.642870544090056 | `mlbb:diamonds-global:514` |
+| 600 Diamonds | 8.966604127579737 | `mlbb:diamonds-global:600` |
+| 706 Diamonds | 9.1567 | `mlbb:diamonds-global:706` |
+| 878 Diamonds | 12.928142589118197 | `mlbb:diamonds-global:878` |
+| 963 Diamonds | 14.1359287054409 | `mlbb:diamonds-global:963` |
+| 1050 Diamonds | 15.546622889305816 | `mlbb:diamonds-global:1050` |
+| 1220 Diamonds | 17.96219512195122 | `mlbb:diamonds-global:1220` |
+| 1160 Diamonds | 19.596368 | `mlbb:diamonds-global:1160` |
+| 1412 Diamonds | 20.62898686679174 | `mlbb:diamonds-global:1412` |
+| 2195 Diamonds | 27.4907 | `mlbb:diamonds-global:2195` |
+| 1770 Diamonds | 29.394552 | `mlbb:diamonds-global:1770` |
+| 3688 Diamonds | 45.8144 | `mlbb:diamonds-global:3688` |
+| 2975 Diamonds | 48.99092 | `mlbb:diamonds-global:2975` |
+| 5532 Diamonds | 68.7216 | `mlbb:diamonds-global:5532` |
+| 6000 Diamonds | 97.98184 | `mlbb:diamonds-global:6000` |
+| 9288 Diamonds | 114.536 | `mlbb:diamonds-global:9288` |
+
+These are user-supplied catalogue observations, not yet independently re-fetched from the production API. Preserve the precision returned by Nexus. Do not calculate or publish NGN retail prices until the authorized production catalogue is checked, the USD/NGN conversion policy is agreed, and gateway/operating costs and desired margin are included.
+
+### 3. Production Nexus access — read-only catalogue inspection only
+
+The user wants to use the Nexus production catalogue because the sandbox catalogue inspected earlier contained test fixtures rather than the real MLBB products and prices.
+
+**Approved direction:** production may be used for a strictly read-only inspection of the real catalogue and, if needed, shop balance. This is not approval to place production orders or launch production fulfilment.
+
+Allowed once the user configures the production credentials locally:
+- Fetch and inspect the production catalogue, categories, product IDs, region rules, product fields and wholesale USD prices.
+- Optionally read the production shop balance.
+
+Not allowed without a separate, explicit user approval:
+- Create, retry or cancel a production order.
+- Spend supplier balance or perform a live purchase.
+- Enable production checkout or automatic fulfilment.
+- Change production shop settings, webhook settings or credentials.
+- Deploy or launch the application.
+
+Implementation must use a clearly separated production read-only client/path. Do not weaken or remove the existing sandbox safety lock to achieve this. Keep production credentials in the local untracked `.env`; never paste them into chat, commit them, expose them to the browser, or use them in sandbox tests. Do not call production until the user has configured credentials and the exact read-only operation is ready.
+
+### 4. Game-account marketplace
+
+HIRO STORE will also allow users to submit game accounts for sale. This is a separate marketplace workflow from automatic game top-ups.
+
+**Seller submission:**
+- Seller must register/sign in and submit a game, listing details, asking price, description and contact phone number.
+- Each listing receives a unique public reference, for example `HIRO-ACC-000001`.
+- Seller's phone number is private and must never appear in the public listing.
+- Seller can view listing status: pending, approved, rejected, suspended or sold.
+
+**Admin review:**
+- New listings are hidden until an admin approves them.
+- Admin can inspect the seller's contact details and submitted ownership evidence, approve/reject/suspend/remove listings, and record a reason.
+- Admin can search by account ID, game or status and review listing/enquiry history.
+- Do not expose passwords, recovery codes, email credentials or other takeover-sensitive information in public pages, logs or analytics.
+
+**Buyer enquiry:**
+- An approved listing displays its public account ID, game, description, price and approved images/details.
+- Clicking the enquiry action opens WhatsApp to **+2347057484714** with a prefilled message containing the listing's exact account ID and current asking price.
+- The buyer sends the message themselves in WhatsApp; the site does not silently send messages.
+- Do not include the seller's private phone number in the WhatsApp message.
+
+**KYC and anti-recovery safeguards:**
+- User wants seller KYC because a seller may attempt to recover an account after selling it.
+- Recommended design is two separate checks: (1) seller identity verification and (2) evidence that the seller controls/owns the game account and can complete the transfer.
+- Identity verification alone does not prevent account recovery. Require a seller declaration/contract against recovery or fraudulent resale, document the handover, retain a transaction/audit trail, provide a buyer handover confirmation and support a dispute/suspension process.
+- Prefer a privacy-preserving identity-verification provider or consent-based verification flow. Do not casually collect or indefinitely retain NIN slip/card images. If identity documents are collected, restrict access, encrypt them, define a retention/deletion schedule and provide a clear privacy notice and lawful basis. Do not store identity-document images in ordinary listing records.
+- Confirm each game's publisher terms before enabling account transfers; some publishers restrict or prohibit account sales. Do not promise that every listed account is transferable or immune from recovery.
+
+### 5. Payments and fulfilment
+
+- Monnify sandbox integration is pending.
+- Implement server-side payment verification, webhook signature validation, amount/currency matching and duplicate-event protection.
+- A Nexus supplier order must not be created until the corresponding Monnify payment is verified.
+- Checkout and automatic delivery remain disabled until payment and supplier-delivery flows are implemented and tested.
+- Keep customer payment status separate from supplier fulfilment status. A supplier order may remain pending after creation.
+- Do not treat a supplier error as proof that customer payment failed.
+
+## Current architecture and implementation
+
+- Backend: Node.js CommonJS + Express 5.
+- Database: SQLite via `better-sqlite3`.
+- Frontend: Next.js 15 / React 19 in `storefront-next/`.
+- Nexus client: `lib/nexus-client.js`.
+- Nexus order persistence/webhook event store: `lib/nexus-order-store.js`.
+- Nexus integration notes: `docs/NEXUS_SANDBOX.md`.
+- Local environment secrets belong in the untracked root `.env`.
+- Existing legacy Paystack/payment references and historical records must be preserved unless the user explicitly approves a carefully scoped migration/removal.
+
+## Nexus sandbox work completed
+
+### Connection and catalogue inspection
 
 - Backend-only Nexus v3 client added in `lib/nexus-client.js`.
-- Sandbox authentication was verified successfully using the local `.env` configuration. The Shop token is not stored in GitHub and must never be pasted into chat.
+- Sandbox authentication was verified using local `.env` configuration. The Shop token is not stored in GitHub and must never be pasted into chat.
 - Authenticated `GET /api/v3/catalog` succeeded: **2 games, 6 categories and 30 products** were returned.
 - Authenticated `GET /api/v2/shops/my/balance` succeeded: sandbox balance reported **USD 1,000** before the order tests.
-- Important discovery: the current sandbox catalogue returned only Nexus test fixtures (`test-1` and `test-2`), including deterministic and random top-up, code and account test products. **It did not return MLBB Global or MLBB Philippines products.** These fixtures are for integration testing only and must not be shown as real customer products.
-- The deterministic top-up fixture `test-1:det-topup:p1` supports controlled simulated outcomes. All test orders used fake account identifiers and `allowSplit:false`.
-- `nexus-sandbox-inspect.js` and `npm run nexus:sandbox:inspect` report catalogue and balance independently, so one failed request does not hide the result of the other.
+- The sandbox catalogue returned only Nexus test fixtures (`test-1` and `test-2`), not MLBB Global or Philippines products. These fixtures must never be shown as real customer products.
+- `nexus-sandbox-inspect.js` and `npm run nexus:sandbox:inspect` report catalogue and balance independently.
 
-#### Sandbox tests actually run by the user
+### Sandbox order lifecycle tests run by the user
 
 | Test | Observed result | Outcome |
 |---|---|---|
 | Create deterministic success | Order **238**, `completed`, USD 0.515 | Passed |
 | Retrieve order 238 by ID | Same order and `completed` state | Passed |
-| Repeat identical request with same `externalId` | Nexus returned existing order **238**, same timestamps; no second order | Passed |
-| Immediate deterministic `fail` | HTTP **503**, `PROVIDER_ERROR`; no order object returned | Behavior captured |
+| Repeat identical request with same `externalId` | Nexus returned existing order 238; no second order | Passed |
+| Immediate deterministic `fail` | HTTP 503, `PROVIDER_ERROR`; no order object | Behavior captured |
 | Create `pending_success` | Order **240**, initially `pending` | Passed |
 | Retrieve order 240 later | Transitioned to `completed` | Passed |
 | Create `pending_fail` | Order **241**, initially `pending` | Passed |
-| Retrieve order 241 by external ID | Returned an array containing order 241; final state `failed`, error `PROVIDER_ERROR` | Passed |
-| Deterministic `fail_credentials` | HTTP **400**, `INVALID_CREDENTIALS`; no order object returned | Behavior captured |
+| Retrieve order 241 by external ID | Returned an array containing order 241; final state `failed`, `PROVIDER_ERROR` | Passed |
+| Deterministic `fail_credentials` | HTTP 400, `INVALID_CREDENTIALS`; no order object | Behavior captured |
 
-Important implementation implications:
-
+Implementation implications:
 - A successful order-creation HTTP response may mean only `pending`, not completed delivery. Persist the supplier order and wait for a verified final status.
-- A pending order can later become either `completed` or `failed`.
-- An immediate HTTP 503 `PROVIDER_ERROR` is a supplier-side temporary failure, not a customer fault. Do not treat it as proof that customer payment failed or blindly resubmit. Reconcile safely before retrying.
-- The deterministic `fail_credentials` outcome returned HTTP 400 `INVALID_CREDENTIALS`, without an order object. Do not automatically retry the same rejected delivery details; ask for correction or route for review.
-- Nexus `externalId` idempotency returned the original completed order for an identical repeat request. HIRO STORE still needs its own durable idempotency protection.
-- `getOrderByExternalId` returned an array for the pending-failure lookup; normalize and validate response shapes rather than assuming a single object.
-- The above are controlled sandbox observations, not proof that webhook processing or HIRO STORE payment-gated delivery is implemented.
+- A pending order can later become `completed` or `failed`.
+- An immediate HTTP 503 `PROVIDER_ERROR` is a supplier-side temporary failure. Reconcile safely before retrying; do not blindly resubmit.
+- Do not automatically retry `INVALID_CREDENTIALS`; request corrected details or manual review.
+- Nexus `externalId` idempotency returned the original completed order for an identical repeat request. HIRO STORE still needs durable internal idempotency.
+- `getOrderByExternalId` returned an array in one test; normalize and validate response shapes.
 
-#### Nexus order persistence and webhook implementation — code added, local verification pending
+### Nexus persistence and webhook code added
 
-- Added `lib/nexus-order-store.js` with additive SQLite tables for supplier orders and webhook events. The records retain request fingerprints, supplier identifiers, status/error codes and timestamps; they do not store delivery credentials or raw webhook bodies.
-- Added server-side raw-body HMAC verification for `POST /api/webhooks/nexus/:pathSecret`. The route checks the configured random path secret and the Nexus `Sign` header using the complete Shop token, then commits the event before acknowledging it.
-- Duplicate event keys are ignored. Older status events cannot overwrite newer events or regress a terminal status. Unmatched events are retained for diagnostics.
-- Added admin-only read endpoints for supplier orders and webhook events, plus a read-only GET-based reconciliation endpoint for a known external ID.
-- Nexus admin requests and reconciliation now fail closed unless the configured hostname is the Nexus sandbox hostname. Production Nexus calls are disabled in this phase.
-- Added `tests/nexus-order-store.test.js` for persistence, duplicate delivery, out-of-order status protection, unmatched events, response-shape normalization and polling updates.
+- `lib/nexus-order-store.js` creates additive SQLite tables for supplier orders and webhook events.
+- Stored order fields include internal ID, item ID, external ID, Nexus order ID, product ID, amount, maximum price, request fingerprint, status/error and timestamps.
+- Do not persist delivery credentials or raw webhook bodies.
+- `POST /api/webhooks/nexus/:pathSecret` captures the raw request body and verifies the Nexus `Sign` HMAC-SHA256 signature using the complete Shop token.
+- The route checks a configured random path secret and commits the event before acknowledging it.
+- Duplicate events are ignored; older status events cannot overwrite newer events or regress a terminal status; unmatched events are retained for diagnostics.
+- Admin-only endpoints exist for supplier orders, webhook events and GET-based reconciliation of a known external ID.
+- The current Nexus admin client is sandbox-locked; production calls are disabled in the existing implementation.
+- Webhook end-to-end verification against a reachable callback is still pending.
 
-**Local test feedback (17 Dec 2026):** the first full run reported four failures in the newly added webhook-store tests. Inspection identified an extra `event` wrapper in the test fixture; the fixture has now been corrected in commit `7208ace2372b0e269aaefdbc0fff991f0414335f`. The user still needs to pull that correction and rerun the Nexus tests. The full suite also reported the two previously known unrelated rewards/FZR failures (`fzr-catalogue` missing and rewards schema block assertion). The user’s intentional deletion of `docs/IMPLEMENTATION_STATUS.md` remains preserved.
+## Latest test feedback
 
-**Important:** these changes are committed to the feature branch but have not yet been fully verified locally. The app still does not submit supplier orders from customer checkout. That will remain gated until Monnify payment verification is implemented.
+**User ran these checks after pulling the latest feature branch (17 Dec 2026):**
+- `node --test tests/nexus-client.test.js`: **7 passed, 0 failed**.
+- `npm test`: **20 tests total, 18 passed, 2 failed**.
+- All 14 Nexus tests passed (7 Nexus client tests + 7 Nexus order-store tests).
+- The two remaining failures are legacy FZR/rewards tests, not Nexus tests:
+  - `tests/rewards-ledger.test.js`: cannot find module `../lib/fzr-catalogue`.
+  - `tests/rewards-schema.test.js`: assertion that the rewards schema block must exist.
+- Syntax checks passed:
+  - `node --check server.js`
+  - `node --check lib/nexus-client.js`
+  - `node --check lib/nexus-order-store.js`
+- `git status --short` showed only `D docs/IMPLEMENTATION_STATUS.md`. This is an intentional user-owned deletion. **Do not restore this file.**
+- Do not delete FZR/rewards data or code blindly. Audit dependencies and clarify the requested removal scope. Preserve historical records unless the user explicitly approves a data migration.
 
-#### Remaining Nexus sandbox verification
+## Current status — exact handover point
 
-1. Pull the feature branch and run the full test suite; fix any regressions.
-2. Generate a local `NEXUS_WEBHOOK_PATH_SECRET`, configure the sandbox webhook URL, and test valid/invalid signatures, duplicate events, out-of-order events and missed-webhook reconciliation against a reachable sandbox callback.
-3. Add durable supplier-order creation to the payment-gated fulfillment service after Monnify verification is in place.
-4. Obtain/enable the real MLBB Global and Philippines product catalogue for the appropriate authorized environment. Do not invent product IDs or map generic test fixtures to MLBB.
-5. Confirm delivery form fields, product restrictions, amount rules, prices and NGN retail-margin policy before publishing any products.
-3. Obtain/enable the real MLBB Global and Philippines product catalogue for the appropriate authorized environment. Do not invent product IDs or map generic test fixtures to MLBB.
-4. Confirm delivery form fields, product restrictions, amount rules, prices and NGN retail-margin policy before publishing any products.
-5. Only after the sandbox lifecycle and recovery tests pass, configure the real Nexus production URL/token locally and explicitly verify the production catalogue. Never send sandbox credentials to production or production credentials to sandbox.
+**Branch:** `feature/nexus-v3-sandbox`
 
-### Monnify and checkout
+**Latest known feature-branch commit before this README update:** `3d9bd2ea23e083db21b6897bb915465aa7e7ede2` (README test feedback update). This README update will create a newer commit.
 
-- Monnify sandbox integration is pending.
-- Implement server-side payment verification, webhook signature validation, amount/currency matching and duplicate-event protection.
-- A Nexus supplier order must not be created until the corresponding Monnify payment is verified.
-- Checkout and automatic delivery remain disabled until payment and supplier-delivery flows are fully implemented and tested.
+**Completed:**
+- Nexus sandbox connection and controlled order lifecycle tests.
+- Nexus client implementation and unit tests.
+- SQLite supplier-order/webhook-event persistence.
+- Nexus webhook route and signature-verification code.
+- Admin read/reconciliation endpoints.
+- User has supplied real-looking MLBB category/product catalogue information and confirmed sample wholesale prices are USD.
+- User approved the direction of read-only production catalogue inspection; no production credentials have been configured or used.
 
-### Admin and legacy records
+**Not completed:**
+- Production catalogue read-only client/inspection. No production API has been called.
+- Full MLBB catalogue import/validation for all supported regions and product families.
+- NGN retail price policy and margin calculation.
+- End-to-end Nexus webhook callback verification.
+- Monnify sandbox integration and payment verification.
+- Payment-gated Nexus order creation and customer checkout.
+- Game-account marketplace, seller KYC/ownership checks, admin moderation and WhatsApp enquiry integration.
+- Admin dashboard rebuild.
+- FZR/rewards legacy audit and decision on scoped cleanup.
+- Full test suite green.
+- Production launch or deployment.
 
-- The previous admin dashboard was removed; the replacement dashboard is not built yet.
-- Historical customer accounts, orders, payment references and legacy provider-related database columns are retained as historical records. Do not delete historical records as part of the new integration.
-- Audit old rewards/FZR-related test failures separately before removing or changing any legacy code or data.
+## Recommended next steps — resume in this order
 
-## Local development and sandbox commands
+1. **Production catalogue read-only inspection:** review the existing Nexus client and sandbox lock; design a separate production read-only path. Wait for the user to configure production credentials locally. Fetch catalogue data only (and balance only if needed). Do not create an order or change production settings.
+2. Save a dated catalogue snapshot or normalized report containing exact product IDs, category/region, supplier USD prices, required player/account fields, restrictions and availability. Do not commit secrets.
+3. Compare the production catalogue with the user's supplied MLBB categories and sample prices. Identify missing/unavailable products.
+4. Agree on USD-to-NGN conversion source/update frequency, gateway costs, pricing margin and rounding rules before setting retail prices.
+5. Finish and verify Nexus webhook handling using a reachable sandbox callback, including valid/invalid signatures, duplicate events, out-of-order events and reconciliation.
+6. Integrate Monnify sandbox. Verify payment server-side and make webhook processing idempotent.
+7. Implement payment-verified-only Nexus supplier order creation and customer order status tracking.
+8. Build the full region-aware MLBB catalogue and customer top-up flow.
+9. Design and implement the game-account marketplace: seller onboarding, privacy-conscious KYC, ownership evidence, listing moderation, unique account IDs, public listings, WhatsApp enquiry and dispute controls.
+10. Rebuild the admin dashboard to cover top-ups, suppliers, payments, sellers, account listings, KYC review, disputes and audit logs.
+11. Audit FZR/rewards legacy failures without deleting historical records; then run the full suite and production build.
+12. Ask the user for explicit approval before any production order, production checkout, merge or deployment.
 
-From the repository root:
+## Local development commands
 
-```bash
+Run from the repository root in Windows CMD:
+
+```cmd
 npm install
 npm test
 npm run nexus:sandbox:inspect
 npm run build:storefront
 ```
 
-Keep local credentials in the untracked root `.env` file. Do not commit `.env`, supplier tokens, Monnify secrets or production credentials.
+Keep credentials in the untracked root `.env`. Never commit `.env`, Nexus Shop tokens, Monnify secrets or production credentials.
 
-## Release gates — not yet approved
+## Release gates — not approved yet
 
-- [ ] Deterministic Nexus sandbox lifecycle tests and recovery behavior pass, including credential failure.
-- [ ] Real MLBB Global and Philippines catalogue access is confirmed; product IDs and delivery forms are sourced from Nexus, not guessed.
-- [ ] Durable Nexus order state, signed webhooks, idempotency and reconciliation are implemented and tested.
+- [ ] Production catalogue inspection completed in read-only mode and product data verified.
+- [ ] NGN retail pricing and margin policy agreed.
+- [ ] Nexus sandbox lifecycle, webhook signature, idempotency and reconciliation tests pass.
 - [ ] Monnify sandbox payment verification and webhook handling pass.
-- [ ] Payment-verified-only supplier delivery is enforced.
-- [ ] Admin dashboard and required customer workflows are complete.
-- [ ] Full tests and production build pass.
-- [ ] User reviews and explicitly approves production credentials/configuration and deployment.
+- [ ] Supplier orders can only be created after verified customer payment.
+- [ ] Region-aware MLBB catalogue and customer top-up workflows are complete.
+- [ ] Game-account marketplace, KYC/ownership safeguards and admin moderation are complete.
+- [ ] Admin dashboard and audit trail are complete.
+- [ ] Full test suite and production build pass.
+- [ ] User explicitly approves production ordering, checkout, merge and deployment as separate decisions.
 
-**Current status:** sandbox connectivity and the first deterministic order lifecycle cases are verified. The user has submitted sandbox-only test orders 238, 240 and 241; no production API has been called, no production credentials have been configured, no merge to the main branch has been made, and no hosting/deployment has occurred.
+**Safety status:** No production Nexus API has been called, no production order has been placed, no production credentials have been configured in the repository, no merge to the main branch has been made, and no deployment has occurred.
