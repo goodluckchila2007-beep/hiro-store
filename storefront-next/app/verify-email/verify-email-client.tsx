@@ -17,7 +17,7 @@ export default function VerifyEmailClient({ token }: { token: string }) {
       .then(async response => {
         const data = await response.json().catch(() => ({}));
         if (!response.ok || !data.success) throw new Error(data.message || 'This verification link is invalid or expired.');
-        if (active) { setStatus('success'); setNotice(data.message || 'Your email is verified. You can now sign in.'); }
+        if (active) { setStatus('success'); setNotice(data.message || 'Your email is verified. You can now sign in.'); window.history.replaceState({}, document.title, '/verify-email'); }
       })
       .catch(error => { if (active) { setStatus('error'); setNotice(error instanceof Error ? error.message : 'Unable to verify this email.'); } });
     return () => { active = false; };
