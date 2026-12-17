@@ -313,3 +313,66 @@ Keep credentials in the untracked root `.env`. Never commit `.env`, Nexus Shop t
 - The user ran the production inspector in read-only mode. No production order, checkout, balance read, settings change, merge or deployment was performed.
 
 **Next catalogue task:** produce a compact summary of all 340 MLBB products grouped by product family and region, including exact product ID, display name, USD supplier price, amountType, and required delivery fields. Separately identify via-code products and any products with non-standard amount rules. Then confirm region eligibility before storefront publication.
+
+
+## MLBB production catalogue breakdown — 2026-12-17
+
+Read-only production catalogue inspection has now been grouped by product ID prefix. Confirmed total remains **340 MLBB products across 33 categories** (USD supplier prices, as confirmed by the user with the Nexus developer).
+
+### Product counts by category
+
+| Category ID | Products |
+|---|---:|
+| mlbb:diamonds | 31 |
+| mlbb:diamonds-brazil | 11 |
+| mlbb:diamonds-code | 2 |
+| mlbb:diamonds-global | 12 |
+| mlbb:diamonds-indonesia | 68 |
+| mlbb:diamonds-malaysia | 12 |
+| mlbb:diamonds-philippines | 15 |
+| mlbb:diamonds-ru-code | 14 |
+| mlbb:diamonds-russia | 19 |
+| mlbb:diamonds-sgmy | 62 |
+| mlbb:diamonds-singapore | 13 |
+| mlbb:diamonds-turkey | 10 |
+| mlbb:diamonds-united-states | 10 |
+| mlbb:diamonds-vietnam | 2 |
+| mlbb:other-indonesia | 1 |
+| mlbb:other-philippines | 1 |
+| mlbb:packs-indonesia | 6 |
+| mlbb:packs-philippines | 4 |
+| mlbb:packs-sgmy | 6 |
+| mlbb:packs-turkey | 2 |
+| mlbb:pass | 6 |
+| mlbb:pass-and-membership-indonesia | 9 |
+| mlbb:pass-and-membership-philippines | 5 |
+| mlbb:pass-and-membership-sgmy | 3 |
+| mlbb:pass-and-membership-turkey | 1 |
+| mlbb:pass-global | 2 |
+| mlbb:pass-indonesia | 3 |
+| mlbb:pass-malaysia | 1 |
+| mlbb:pass-philippines | 1 |
+| mlbb:pass-russia | 1 |
+| mlbb:pass-sgmy | 2 |
+| mlbb:pass-turkey | 4 |
+| mlbb:pass-united-states | 1 |
+| **Total** | **340** |
+
+### Non-standard fulfillment/input products
+
+The local report identified **16 products with no deliveryData**:
+
+- **2 variable-quantity code products**: `mlbb:diamonds-code:11` and `mlbb:diamonds-code:55`. Both declare `amountType: { type: "multiple", min: 1, step: 1 }`. These need a dedicated code-product flow and must not be rendered as ordinary player-ID/server-ID top-ups.
+- **14 fixed-quantity Russian code products** in `mlbb:diamonds-ru-code`: 8, 35, 55, 88, 132, 165, 264, 275, 734, 933, 1724, 1881, 2845 and 6163 diamonds. They declare `amountType: { type: "one" }` but have no `deliveryData`; fulfillment requirements still need confirmation from Nexus before publication.
+
+All other products were not flagged by this particular check (their amount type was `one` and deliveryData was non-empty). This does **not** establish regional eligibility or live availability.
+
+### Current interpretation and next work
+
+- Preserve every exact Nexus product ID and supplier USD price; do not merge similarly named regional categories.
+- Keep Mobile Legends: Bang Bang (`mlbb`) separate from Mobile Legends: Adventure (`ml-adventure`).
+- Standard direct top-ups use the observed required player ID and server ID fields only where the product's own `deliveryData` specifies them.
+- Keep the two code-product groups out of the standard top-up checkout until their customer inputs and fulfillment method are confirmed.
+- Product country policy, region restrictions and availability fields were null in the inspected excerpt. Do not infer global eligibility from null values or category presence.
+- Next: generate a complete machine-readable product mapping for all 340 products (ID, name, USD price, category, amountType, deliveryData and policy/availability fields), then verify region rules and special fulfillment requirements with Nexus. No NGN retail pricing until FX source, gateway fees, margin and rounding rules are agreed.
+- No production order, balance query, catalogue write, supplier setting change, merge or deployment was performed as part of this inspection.
