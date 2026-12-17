@@ -356,3 +356,11 @@ Keep credentials in the untracked root `.env`. Never commit `.env`, Nexus Shop t
 - Added automated tests for the 10% split, immutable transaction bank/fee snapshots, duplicate active transaction prevention, missing company bank configuration and additive schema migration.
 - NOT YET PRODUCTION-READY: secure receipt file upload/storage is not connected; the current form stores only a receipt evidence reference. The company bank account has not been configured. KYC remains manual and no identity provider or secure identity-document vault is integrated. No real bank statement verification, payout, WhatsApp notification, SMTP delivery, or staging browser walkthrough has been performed.
 - No production database, customer account, live payment, supplier order, payout, production setting, deployment or merge was changed. These changes are limited to the development branch.
+
+
+### Account-sale reservation and cancellation refinement
+
+- Starting a purchase now changes the listing to `reserved`, so it disappears from the public approved-only catalogue while payment/handover is in progress. Duplicate buyers receive a conflict instead of creating competing transactions.
+- The buyer can cancel only while the transaction is still `awaiting_transfer`; this releases the reservation. Once transfer evidence is submitted, cancellation requires admin dispute resolution.
+- Final payout changes a reserved listing to `sold`. An admin dispute cancellation returns the reserved listing to approved availability.
+- CI was previously green on the initial transaction implementation. The latest reservation/cancellation refinement is awaiting its own CI run; do not treat the earlier run as verification of these later commits.
