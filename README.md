@@ -384,3 +384,72 @@ Keep credentials in the untracked root `.env`. Never commit `.env`, Nexus Shop t
 
 - GitHub Actions run 50075037885 passed on commit `e5f90e141abdb977ff6db4f1ce0f52852c331b01`: Express syntax check, focused Nexus/support/auth/marketplace tests including `game-account-transactions.test.js`, Nexus catalogue preflight, and Next.js production build all passed. Run: https://github.com/goodluckchila2007-beep/hiro-store/actions/runs/50075037885
 - This run predates the later listing-reservation/cancellation refinements, seller bank-detail display and atomic transaction-creation refinement. Those later commits have not yet had a completed CI run observed.
+
+
+## Admin dashboard access and UI polish (2026-12-17)
+
+### Admin sign-in
+
+- Added a dedicated administrator sign-in page at `/admin/login`; the dashboard at `/admin` now directs unauthenticated visitors there.
+- Added server-only environment settings: `ADMIN_USERNAME`, `ADMIN_NAME`, and `ADMIN_PASSWORD`. The username must be 3–64 letters, numbers, dots, underscores or hyphens; the password must be at least 14 characters.
+- At server startup, the configured admin is provisioned as an administrator user. Only a bcrypt password hash is stored in SQLite; the raw password is not sent to the browser or written to the repository. The dedicated login endpoint compares the supplied username and password on the server and regenerates the session on successful login.
+- Added an admin sign-out action. Existing `requireAdmin` protection remains on admin APIs.
+- Configure these values in the hosting provider's private environment settings (and in an untracked local `.env` for development). Never put real credentials in `.env.example`, source code, Git commits, or any `NEXT_PUBLIC_*` variable. Change the example values before running locally.
+- If these variables are absent, the dedicated admin login stays disabled. No default production password is supplied.
+
+### Design and responsive layout pass
+
+- Added a dedicated customer transaction-centre visual system for `/account/game-account-transactions`: clearer transaction list and detail hierarchy, transfer/payment information panels, fee split, private room, form controls, status messaging and responsive single-column mobile layout.
+- Refined the seller listing form at `/sell-account`, including a prominent red 10% seller-fee notice, acceptance checkbox, private bank-detail form styling, focus states and responsive layout.
+- Refined the admin operations shell and transaction/payout workspace: sidebar states, top bar, sign-out action, bank settings form, transaction cards, fee summary, private party/bank information, audit history, action buttons, tables and responsive stacking.
+- Kept the existing Support inbox available as an Admin dashboard section, while retaining the standalone `/admin/support` route. Customer support remains available at `/support`; the customer support workflow and records are not removed by this styling pass.
+- Added a dedicated dark HIRO STORE admin login design. The admin console and customer marketplace operations screens retain their light operational surfaces for legibility, while the sign-in page uses the dark navy/lime brand palette.
+- CSS and component changes are implemented, but a human desktop/mobile browser visual review is still required. Responsive CSS is not a substitute for device testing.
+
+### Current implemented areas
+
+- Customer registration, login, email verification and password-reset routes with hashed, expiring, single-use tokens.
+- Admin dashboard sections for overview, catalogue/pricing, orders, game-account listing review, buyer enquiries, account-sale transactions/payouts, customers, promotions/rewards, support, reports and read-only store settings.
+- Customer support at `/support`; protected staff inbox inside `/admin` and direct route `/admin/support`.
+- Customer game-account listing submission and status history at `/sell-account`; approved-only public marketplace at `/accounts`.
+- Manual listing review gates for identity/KYC, ownership and official game transfer-policy evidence. This is a manual gate, not an integrated KYC provider.
+- Seller bank details are private and admin-only. The seller must explicitly accept the 10% fee; it is deducted from the sale price, not added to the buyer amount.
+- Bank-transfer transaction records, listing reservation, payment-evidence reference, independent admin funds verification, private buyer/seller room, separate handover/receipt confirmations, dispute pause, final admin approval and manual payout-reference record.
+- Transaction creation and listing reservation are atomic in SQLite. Transaction fee/bank snapshots and workflow events are recorded for audit.
+- Nexus catalogue mapping and validation tooling; supplier availability/release/policy unknowns remain non-saleable. No new supplier products or regional purchase access are enabled by this UI pass.
+
+### Remaining work before production launch
+
+**Must complete before real account-sale payments**
+- Configure and independently confirm the official HIRO STORE company bank account in the admin transaction settings.
+- Add secure receipt upload and private file storage. Current buyer submission stores a transfer reference and receipt-evidence reference only; it is not a secure file-upload workflow.
+- Establish a documented bank-credit verification procedure and access controls for the staff who can confirm incoming funds and approve/release payouts.
+- Complete manual KYC/ownership checks or select and integrate a KYC provider; define identity-data retention and evidence access rules. No automated KYC integration or secure identity-document vault currently exists.
+- Test the full buyer/seller/admin lifecycle in staging using separate accounts, including cancellation, reservation release, dispute, buyer confirmation, admin final approval and manual payout record.
+- Review legal terms, seller agreement, refund/dispute policy, privacy notice, prohibited-account rules and game publisher transfer-policy requirements.
+
+**Communications and operations**
+- Perform live SMTP configuration and delivery testing before launch; this is intentionally postponed during development.
+- Decide whether WhatsApp notifications are needed and, if so, add them as supplementary notifications. The authoritative transaction record and confirmations must remain on HIRO STORE.
+- Add staff assignment/permissions, operational alerts and security/activity review if multiple administrators will operate the marketplace.
+
+**Nexus catalogue and digital top-ups**
+- Obtain authoritative developer confirmation of exact product-level region eligibility, release and fulfilment rules. Do not infer eligibility from product IDs, category names or null policy fields.
+- Build and test the approved supplier catalogue import/snapshot process. The committed mapping JSON is a source snapshot, not a published product import.
+- Agree FX source/update frequency, gateway costs, margin and rounding before calculating NGN retail prices.
+- Complete server-side region enforcement and payment-gated Nexus fulfilment before enabling digital top-up checkout. Code products with no `deliveryData` need a separate fulfilment/input workflow.
+- Test sandbox fulfilment and webhook idempotency. Do not use production supplier credentials or create production orders during development verification.
+
+**QA and release**
+- Run a fresh GitHub Actions workflow against the latest branch head and record its result. The previously documented green transaction workflow predates the later reservation/cancellation and UI refinements; it does not certify this latest work.
+- Run the focused account-sale test suite and the full legacy test suite. Previously documented FZR/rewards legacy failures remain unresolved and must be triaged without deleting historical data or bypassing tests.
+- Perform authenticated browser QA at desktop, tablet and mobile widths for admin login, all dashboard sections, customer support, seller listing, transaction centre and private room.
+- Test database backup/restore and migration behaviour in staging.
+- Configure production secrets and SMTP only in the hosting provider's private environment; review access, logging, backups, monitoring and incident response.
+- Production deployment, merge, real bank transfer, real payout, production Nexus order and live payment processing are not part of this branch work and require separate explicit approval.
+
+### Verification boundary for this update
+
+- This update records source changes on `feature/nexus-v3-sandbox` only.
+- The admin credential provisioning/login flow and new styling still require a fresh CI run and staging/browser verification. Do not treat earlier green Actions runs as verification of this latest commit.
+- No production database, customer account, company bank account, payment, supplier order, payout, production setting, deployment or merge was changed.
