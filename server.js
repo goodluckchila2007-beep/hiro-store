@@ -4,6 +4,7 @@ const { NexusClient, verifyNexusWebhook } = require("./lib/nexus-client");
 const { ensureSupportSchema } = require("./lib/support-store");
 const { createAuthToken, hashAuthToken, isAuthTokenUsable } = require("./lib/auth-token-utils");
 const { normalizeEvidenceReference, evaluateListingApproval } = require("./lib/game-account-review");
+const { ensureGameAccountSchema, listPublicGameAccountListings, createGameAccountEnquiry } = require("./lib/game-account-store");
 const { getCategory, normalizePlayerFields } = require("./lib/game-categories");
 const { ensureNexusOrderSchema, recordNexusWebhook, applyNexusOrderSnapshot } = require("./lib/nexus-order-store");
 
@@ -654,40 +655,8 @@ console.log("Complaint messages table ready.");
 ensureSupportSchema(db);
 console.log("Customer support conversations and messages ready.");
 
-/* HIRO GAME ACCOUNT MARKETPLACE — additive, auditable seller listings */
-db.exec(`
-    CREATE TABLE IF NOT EXISTS game_account_listings (
-        id INTEGER PRIMARY KEY AUTOINCREMENT, public_ref TEXT UNIQUE,
-        seller_user_id INTEGER NOT NULL, game TEXT NOT NULL, title TEXT NOT NULL,
-        description TEXT NOT NULL, asking_price_ngn INTEGER NOT NULL CHECK(asking_price_ngn > 0),
-        seller_phone TEXT NOT NULL, ownership_evidence TEXT NOT NULL,
-        seller_declaration INTEGER NOT NULL DEFAULT 0, identity_verified INTEGER NOT NULL DEFAULT 0,
-        ownership_verified INTEGER NOT NULL DEFAULT 0, transfer_policy_confirmed INTEGER NOT NULL DEFAULT 0,
-        status TEXT NOT NULL DEFAULT 'pending', review_reason TEXT, reviewed_by INTEGER,
-        reviewed_at TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL,
-        FOREIGN KEY(seller_user_id) REFERENCES users(id)
-    );
-    CREATE INDEX IF NOT EXISTS idx_game_account_listings_status ON game_account_listings(status, created_at DESC);
-    CREATE INDEX IF NOT EXISTS idx_game_account_listings_seller ON game_account_listings(seller_user_id, created_at DESC);
-    CREATE TABLE IF NOT EXISTS game_account_enquiries (
-        id INTEGER PRIMARY KEY AUTOINCREMENT, listing_id INTEGER NOT NULL, buyer_user_id INTEGER NOT NULL,
-        message TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'new', created_at TEXT NOT NULL, updated_at TEXT NOT NULL,
-        FOREIGN KEY(listing_id) REFERENCES game_account_listings(id), FOREIGN KEY(buyer_user_id) REFERENCES users(id)
-    );
-    CREATE INDEX IF NOT EXISTS idx_game_account_enquiries_status ON game_account_enquiries(status, created_at DESC);
-    CREATE TABLE IF NOT EXISTS game_account_listing_events (
-        id INTEGER PRIMARY KEY AUTOINCREMENT, listing_id INTEGER NOT NULL,
-        actor_user_id INTEGER, actor_role TEXT NOT NULL, action TEXT NOT NULL,
-        reason TEXT, created_at TEXT NOT NULL,
-        FOREIGN KEY(listing_id) REFERENCES game_account_listings(id)
-    );
-`);
-const gameAccountColumns = db.prepare("PRAGMA table_info(game_account_listings)").all().map(column => column.name);
-for (const [column, definition] of [["identity_evidence_ref", "TEXT"], ["ownership_evidence_ref", "TEXT"], ["transfer_policy_evidence_ref", "TEXT"]]) {
-    if (!gameAccountColumns.includes(column)) db.exec("ALTER TABLE game_account_listings ADD COLUMN " + column + " " + definition);
-}
-
-
+/* Additive seller marketplace schema and review evidence migration. */
+ensureGameAccountSchema(db);
 
 /* =========================================================
    SETTING TABLE
@@ -1804,9 +1773,7 @@ function requireAdmin(req, res, next) {
 /* GAME ACCOUNT MARKETPLACE — seller, buyer and admin workflow */
 app.get("/api/game-account-listings", (req, res) => {
     try {
-        const listings = db.prepare(`SELECT id, public_ref AS publicRef, game, title, description,
-          asking_price_ngn AS askingPriceNgn, created_at AS createdAt
-          FROM game_account_listings WHERE status = 'approved' ORDER BY created_at DESC LIMIT 100`).all();
+        const listings = listPublicGameAccountListings(db);
         return res.json({ success: true, listings });
     } catch (error) {
         logger.error("Public game account listings error:", error.message);
@@ -1821,15 +1788,12 @@ app.post("/api/game-account-listings/:id/enquiries", (req, res) => {
         const buyer = db.prepare("SELECT id, email_verified FROM users WHERE id = ? AND role = 'customer'").get(buyerId);
         if (!buyer || Number(buyer.email_verified) !== 1) return res.status(403).json({ success: false, message: "A verified customer account is required to enquire." });
         const listingId = Number(req.params.id);
-        const listing = Number.isSafeInteger(listingId) && listingId > 0 ? db.prepare("SELECT id, seller_user_id, status FROM game_account_listings WHERE id = ?").get(listingId) : null;
-        if (!listing || listing.status !== "approved") return res.status(404).json({ success: false, message: "This listing is not available for enquiries." });
-        if (Number(listing.seller_user_id) === buyerId) return res.status(409).json({ success: false, message: "You cannot enquire about your own listing." });
-        const message = String(req.body?.message || "").trim().slice(0, 2000);
-        if (message.length < 5) return res.status(400).json({ success: false, message: "Please enter an enquiry of at least 5 characters." });
+        if (!Number.isSafeInteger(listingId) || listingId < 1) return res.status(400).json({ success: false, message: "Invalid listing reference." });
         const now = new Date().toISOString();
-        const result = db.prepare("INSERT INTO game_account_enquiries (listing_id, buyer_user_id, message, status, created_at, updated_at) VALUES (?, ?, ?, 'new', ?, ?)").run(listingId, buyerId, message, now, now);
-        db.prepare("INSERT INTO game_account_listing_events (listing_id, actor_user_id, actor_role, action, reason, created_at) VALUES (?, ?, 'buyer', 'enquiry_received', ?, ?)").run(listingId, buyerId, "Enquiry #" + result.lastInsertRowid, now);
-        return res.status(201).json({ success: true, enquiryId: Number(result.lastInsertRowid), message: "Your enquiry has been sent to HIRO STORE for follow-up." });
+        const result = createGameAccountEnquiry(db, { listingId, buyerId, message: req.body?.message, now });
+        if (!result.ok) return res.status(result.status).json({ success: false, message: result.message });
+        db.prepare("INSERT INTO game_account_listing_events (listing_id, actor_user_id, actor_role, action, reason, created_at) VALUES (?, ?, 'buyer', 'enquiry_received', ?, ?)").run(listingId, buyerId, "Enquiry #" + result.id, now);
+        return res.status(201).json({ success: true, enquiryId: result.id, message: "Your enquiry has been sent to HIRO STORE for follow-up." });
     } catch (error) {
         logger.error("Game account enquiry submission error:", error.message);
         return res.status(500).json({ success: false, message: "Unable to send this enquiry." });
