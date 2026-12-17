@@ -378,3 +378,9 @@ Keep credentials in the untracked root `.env`. Never commit `.env`, Nexus Shop t
 - Transaction creation and listing reservation now execute in one SQLite transaction, so a failed reservation rolls back the transaction record instead of leaving an inconsistent partial state.
 - Buyer cancellation, dispute cancellation and successful payout each release or close the listing reservation through their corresponding audited state transition.
 - The latest reservation, cancellation, seller bank-review and atomicity refinements were committed after the previously observed successful CI run. A fresh CI run for the latest head has not yet been observed; the earlier green run does not certify these later commits.
+
+
+### Verification record — initial account-sale implementation
+
+- GitHub Actions run 50075037885 passed on commit `e5f90e141abdb977ff6db4f1ce0f52852c331b01`: Express syntax check, focused Nexus/support/auth/marketplace tests including `game-account-transactions.test.js`, Nexus catalogue preflight, and Next.js production build all passed. Run: https://github.com/goodluckchila2007-beep/hiro-store/actions/runs/50075037885
+- This run predates the later listing-reservation/cancellation refinements, seller bank-detail display and atomic transaction-creation refinement. Those later commits have not yet had a completed CI run observed.
