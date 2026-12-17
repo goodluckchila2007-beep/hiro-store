@@ -1865,7 +1865,7 @@ app.patch("/api/admin/game-account-listings/:id", requireAdmin, (req, res) => {
         if (!listing) return res.status(404).json({ success: false, message: "Listing not found." });
         const status = String(req.body?.status || "").trim().toLowerCase();
         const reason = String(req.body?.reason || "").trim().slice(0, 1000);
-        if (!["approved", "rejected", "suspended", "sold", "removed"].includes(status))
+        if (!["pending", "approved", "rejected", "suspended", "sold", "removed"].includes(status))
             return res.status(400).json({ success: false, message: "Choose an allowed review action." });
         if (["rejected", "suspended", "removed"].includes(status) && !reason)
             return res.status(400).json({ success: false, message: "A reason is required for this action." });
