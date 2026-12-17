@@ -281,3 +281,146 @@ body { background: #070a12; color: var(--white); }
 .hiro-market-page{min-height:100vh;background:#f4f7fb;color:#17243a;padding:0 0 60px}.hiro-market-page>header{height:70px;background:#fff;border-bottom:1px solid #e2e9f1;display:flex;align-items:center;justify-content:space-between;padding:0 max(5vw,calc((100vw - 1180px)/2))}.hiro-market-brand{font-weight:900;letter-spacing:1.4px;color:#1e4e85}.hiro-market-page>header nav{display:flex;gap:18px;font-size:11px;color:#45617f}.hiro-market-hero{max-width:1180px;margin:auto;padding:58px 24px 35px}.hiro-market-kicker{font-size:9px;font-weight:900;letter-spacing:1.8px;color:#3e76b9}.hiro-market-hero h1{font-size:clamp(36px,5vw,58px);letter-spacing:-2px;margin:8px 0}.hiro-market-hero>p:last-child{max-width:650px;color:#718097;font-size:13px;line-height:1.7}.hiro-market-layout{max-width:1180px;margin:auto;padding:0 24px;display:grid;grid-template-columns:minmax(0,1.4fr) minmax(250px,.8fr);gap:18px}.hiro-market-form,.hiro-market-aside{padding:23px;background:#fff;border:1px solid #e1e8f1;border-radius:13px}.hiro-market-form{display:grid;gap:13px}.hiro-market-form h2,.hiro-market-aside h2,.hiro-market-your-listings h2{font-size:17px;margin:0 0 5px}.hiro-market-form>label{display:grid;gap:7px;font-size:11px;font-weight:800;color:#43556e}.hiro-market-form input:not([type=checkbox]),.hiro-market-form textarea{width:100%;padding:11px;border:1px solid #dbe3ed;border-radius:8px;font:inherit;font-size:12px;color:#1b2a42}.hiro-market-form small{font-weight:400;color:#7c899b}.hiro-market-consent{display:flex!important;align-items:start;line-height:1.6;font-weight:500!important}.hiro-market-primary{padding:13px 17px;border:0;border-radius:8px;background:#2868bd;color:#fff;font-weight:800}.hiro-market-primary:disabled{opacity:.55}.hiro-market-aside{align-self:start}.hiro-market-aside ol{padding-left:18px;color:#586981;font-size:11px;line-height:1.8}.hiro-market-aside p{font-size:10px;line-height:1.7;color:#88662b;background:#fff8e9;padding:11px;border-radius:8px}.hiro-market-notice{max-width:1130px;margin:16px auto;padding:12px 16px;background:#eaf2ff;border-radius:8px;color:#245b9e;font-size:12px}.hiro-market-your-listings{max-width:1130px;margin:25px auto;padding:0 24px}.hiro-market-your-listings article{display:flex;justify-content:space-between;gap:12px;padding:14px;margin-top:9px;background:#fff;border:1px solid #e3eaf2;border-radius:9px;font-size:11px}.hiro-market-your-listings article div{display:grid;gap:5px}.hiro-market-your-listings article span{color:#77869b}.hiro-market-cards{max-width:1180px;margin:auto;padding:0 24px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:15px}.hiro-market-cards article{padding:20px;background:#fff;border:1px solid #e2e9f1;border-radius:12px;display:flex;flex-direction:column;gap:10px}.hiro-market-cards article>span,.hiro-market-cards article>small{font-size:9px;color:#71839b}.hiro-market-cards h2{font-size:16px;margin:0}.hiro-market-cards p{font-size:11px;line-height:1.6;color:#65748a;flex:1}.hiro-market-cards strong{font-size:20px}.hiro-market-cards article>a{display:block;padding:11px;text-align:center;border-radius:8px;background:#2868bd;color:#fff;font-size:11px;font-weight:800}.hiro-market-empty{grid-column:1/-1;padding:45px;text-align:center;background:#fff;border:1px dashed #d4dfec;border-radius:12px;color:#7b899d;font-size:12px}
 @media(max-width:900px){.hiro-admin-shell{grid-template-columns:210px minmax(0,1fr)}.hiro-admin-content{padding:22px}.hiro-admin-stat-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.hiro-market-layout{grid-template-columns:1fr}.hiro-market-cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:680px){.hiro-admin-shell{display:block}.hiro-admin-sidebar{position:relative;height:auto;padding:13px}.hiro-admin-brand{padding:0 5px 13px}.hiro-admin-sidebar nav{grid-template-columns:repeat(2,minmax(0,1fr))}.hiro-admin-sidebar nav button{padding:9px}.hiro-admin-sidebar-bottom{display:none}.hiro-admin-top{padding:0 14px}.hiro-admin-content{padding:18px 12px}.hiro-admin-heading{align-items:flex-start;flex-direction:column}.hiro-admin-stat-grid,.hiro-admin-summary-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.hiro-admin-panel{padding:14px}.hiro-market-page>header{padding:0 14px}.hiro-market-layout,.hiro-market-cards{padding:0 14px}.hiro-market-hero{padding:40px 15px 24px}.hiro-market-cards{grid-template-columns:1fr}.hiro-market-your-listings{padding:0 14px}}
+
+
+/* HIRO STORE account-sale transaction experience */
+.hiro-transaction-page{background:radial-gradient(ellipse at 82% 0%,rgba(38,104,189,.09),transparent 34%),#f3f6fb;color:#18263c}
+.hiro-transaction-page>header{position:sticky;top:0;z-index:20;box-shadow:0 5px 22px rgba(18,39,69,.045)}
+.hiro-transaction-page .hiro-market-brand{font:800 14px var(--display);letter-spacing:1.8px;color:#183b67}
+.hiro-transaction-page>header nav a{padding:9px 12px;border-radius:7px;transition:.2s}
+.hiro-transaction-page>header nav a:hover{background:#edf3fb;color:#1d5eaa}
+.hiro-transaction-page .hiro-market-hero{padding-top:58px;padding-bottom:30px}
+.hiro-transaction-page .hiro-market-kicker{color:#3274bd}
+.hiro-transaction-page .hiro-market-hero h1{font:700 clamp(38px,5vw,58px)/1.04 var(--display);letter-spacing:-2.5px;color:#15243b}
+.hiro-transaction-page .hiro-market-layout{grid-template-columns:minmax(245px,.72fr) minmax(0,1.65fr);align-items:start;gap:20px}
+.hiro-transaction-page .hiro-market-aside,.hiro-transaction-page .hiro-market-form{border:1px solid #e0e7f0;border-radius:15px;box-shadow:0 12px 35px rgba(20,43,74,.055)}
+.hiro-transaction-page .hiro-market-aside{position:sticky;top:88px;padding:19px}
+.hiro-transaction-page .hiro-market-aside h2{font:700 16px var(--display);padding:4px 3px 13px;border-bottom:1px solid #edf1f6}
+.hiro-transaction-page .hiro-market-secondary{width:100%;display:block;text-align:left;margin-top:9px;padding:13px;border:1px solid #e6ebf2;border-radius:10px;background:#fbfcfe;color:#20334f;font-size:11px;font-weight:800;line-height:1.55;transition:.2s}
+.hiro-transaction-page .hiro-market-secondary:hover{border-color:#9ab9df;background:#f2f7fd}
+.hiro-transaction-page .hiro-market-secondary small{display:block;margin-top:5px;color:#718198;font-size:10px;font-weight:500}
+.hiro-transaction-page .hiro-market-form{padding:clamp(18px,3vw,30px);gap:17px}
+.hiro-transaction-page .hiro-market-form>h2{font:700 25px var(--display);letter-spacing:-.7px;color:#192b45}
+.hiro-transaction-page .hiro-market-form>p{font-size:12px;color:#718097;line-height:1.7}
+.hiro-transaction-page .hiro-market-form>section{padding:19px;border:1px solid #e4eaf2;border-radius:12px;background:#fbfcfe}
+.hiro-transaction-page .hiro-market-form>section h3{font:700 15px var(--display);margin:0 0 10px;color:#1d3555}
+.hiro-transaction-page .hiro-market-form>section p{font-size:12px;line-height:1.8;color:#52647c;overflow-wrap:anywhere}
+.hiro-transaction-page .hiro-market-form>section small,.hiro-transaction-page .hiro-market-form small{display:block;color:#7b899d;font-size:10px;line-height:1.7}
+.hiro-transaction-page .hiro-market-notice{max-width:none;margin:0;padding:16px 18px;border:1px solid #dce8f7;border-radius:11px;background:linear-gradient(110deg,#eef5ff,#f8fbff);color:#264d7c;line-height:1.9;font-size:12px}
+.hiro-transaction-page .hiro-market-form form{display:grid;gap:13px;padding:18px;border:1px solid #e5ebf3;border-radius:12px;background:#fff}
+.hiro-transaction-page .hiro-market-form form label{display:grid;gap:7px;color:#40536e;font-size:11px;font-weight:800}
+.hiro-transaction-page .hiro-market-form form input,.hiro-transaction-page .hiro-market-form form textarea{width:100%;padding:12px 13px;border:1px solid #d9e2ed;border-radius:8px;background:#fff;color:#1b2b43;font:inherit;font-size:12px;outline:0;transition:.2s}
+.hiro-transaction-page .hiro-market-form form input:focus,.hiro-transaction-page .hiro-market-form form textarea:focus{border-color:#4c87ca;box-shadow:0 0 0 3px rgba(61,121,190,.12)}
+.hiro-transaction-page .hiro-market-form button{min-height:40px;border:1px solid #d7e1ee;border-radius:8px;padding:10px 14px;background:#fff;color:#385575;font-size:11px;font-weight:800;transition:.2s}
+.hiro-transaction-page .hiro-market-form button:hover{border-color:#9cb9dc;background:#f4f8fd}
+.hiro-transaction-page .hiro-market-form button.hiro-market-primary{border-color:#2868bd;background:#2868bd;color:#fff}
+.hiro-transaction-page .hiro-market-form button.hiro-market-primary:hover{background:#1f579e}
+.hiro-transaction-page .hiro-market-form button:disabled{opacity:.55;cursor:not-allowed}
+.hiro-transaction-page .hiro-market-form>p.hiro-market-notice{margin:0}
+.hiro-transaction-page .hiro-market-form>section>div{padding:8px 0}
+.hiro-transaction-page .hiro-market-form>section>div p{padding:12px;border:1px solid #e6edf5;border-radius:9px;background:#fff}
+.hiro-transaction-page .hiro-market-notice[role=status]{max-width:1130px;margin:18px auto}
+.hiro-transaction-page .hiro-market-form [role=status]{overflow-wrap:anywhere}
+.hiro-transaction-page .hiro-market-form>p b{color:#203b5d}
+.hiro-transaction-page .hiro-market-form>section:last-child{background:#f8fbff}
+.hiro-transaction-page .hiro-market-form textarea{min-height:90px;resize:vertical}
+.hiro-market-page:not(.hiro-transaction-page) .hiro-market-layout{grid-template-columns:minmax(0,1.5fr) minmax(260px,.8fr)}
+.hiro-market-page:not(.hiro-transaction-page) .hiro-market-form{box-shadow:0 12px 35px rgba(20,43,74,.045)}
+.hiro-market-page:not(.hiro-transaction-page) .hiro-market-form>label{gap:8px}
+.hiro-market-page:not(.hiro-transaction-page) .hiro-market-form input:focus,.hiro-market-page:not(.hiro-transaction-page) .hiro-market-form textarea:focus{border-color:#5b91cd;box-shadow:0 0 0 3px rgba(61,121,190,.1);outline:0}
+.hiro-market-page:not(.hiro-transaction-page) .hiro-market-form>div[style*="239,68,68"]{color:#a52d3a!important;background:#fff5f5!important;border:1px solid #f2b8bf!important}
+.hiro-market-page:not(.hiro-transaction-page) .hiro-market-form>div[style*="239,68,68"] p{color:#79313a!important;font-size:11px;line-height:1.7}
+.hiro-market-page:not(.hiro-transaction-page) .hiro-market-form>div[style*="239,68,68"] label{color:#9c2938!important}
+
+/* Admin dashboard: responsive operations workspace */
+.hiro-admin-shell{background:#f3f6fb;color:#18263c}
+.hiro-admin-sidebar{background:linear-gradient(180deg,#101d33,#142743);box-shadow:8px 0 30px rgba(16,29,51,.08);z-index:5}
+.hiro-admin-mark{background:#d7ff65;color:#17220a;box-shadow:0 5px 18px rgba(215,255,101,.13)}
+.hiro-admin-sidebar nav button{min-height:39px;transition:background .18s,color .18s,transform .18s}
+.hiro-admin-sidebar nav button:hover{transform:translateX(2px)}
+.hiro-admin-sidebar nav button.active{background:linear-gradient(90deg,#2c4d70,#203b61);box-shadow:inset 3px 0 #d7ff65;color:#eaffb7}
+.hiro-admin-top{position:sticky;top:0;z-index:4;box-shadow:0 3px 16px rgba(18,39,69,.04)}
+.hiro-admin-top-actions{display:flex;align-items:center;gap:9px}
+.hiro-admin-top-actions button{min-height:36px}
+.hiro-admin-top-actions .hiro-admin-logout{color:#a33a49;border-color:#f0d4d8;background:#fff9fa}
+.hiro-admin-content{padding:clamp(18px,3vw,36px)}
+.hiro-admin-heading h1{font:700 clamp(25px,3vw,34px) var(--display);color:#182b46}
+.hiro-admin-panel{border-radius:14px;box-shadow:0 9px 28px rgba(25,45,76,.045);padding:clamp(15px,2vw,23px)}
+.hiro-admin-panel h2{font:700 16px var(--display);color:#1d3452}
+.hiro-admin-listing{border-color:#e0e8f2;border-radius:12px;padding:17px;background:linear-gradient(145deg,#fff,#fcfdff)}
+.hiro-admin-listing-top{align-items:flex-start}
+.hiro-admin-listing-top b{color:#1d3452}
+.hiro-admin-listing-top .hiro-admin-pill{white-space:nowrap;border-radius:999px;padding:6px 9px;background:#eef5ff;color:#2a67a8;font-weight:800}
+.hiro-admin-listing p{overflow-wrap:anywhere}
+.hiro-admin-summary-grid div{border:1px solid #edf1f6;background:#f8fafd}
+.hiro-admin-summary-grid span{font-weight:700;letter-spacing:.2px}
+.hiro-admin-form-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px;align-items:end}
+.hiro-admin-form-grid label{display:grid;gap:7px;color:#52647c;font-size:11px;font-weight:800}
+.hiro-admin-form-grid input,.hiro-admin-workspace input,.hiro-admin-workspace select{min-width:0;width:100%;padding:11px 12px;border:1px solid #dce5ef;border-radius:8px;background:#fff;color:#20334f;font:inherit;font-size:11px;outline:0}
+.hiro-admin-form-grid input:focus,.hiro-admin-workspace input:focus,.hiro-admin-workspace select:focus{border-color:#5d91ca;box-shadow:0 0 0 3px rgba(61,121,190,.1)}
+.hiro-admin-form-grid button{min-height:39px}
+.hiro-admin-workspace{display:grid;gap:17px;min-width:0}
+.hiro-admin-workspace .hiro-admin-panel{margin:0}
+.hiro-admin-workspace .hiro-admin-panel-head{flex-wrap:wrap}
+.hiro-admin-workspace .hiro-admin-listing{display:grid;gap:10px}
+.hiro-admin-workspace .hiro-admin-listing-top span{line-height:1.5}
+.hiro-admin-workspace .hiro-admin-listing>p{margin:4px 0;font-size:11px}
+.hiro-admin-workspace .hiro-admin-actions{align-items:center}
+.hiro-admin-workspace .hiro-admin-actions input{flex:1 1 220px;max-width:340px}
+.hiro-admin-workspace .hiro-admin-actions button{min-height:36px}
+.hiro-admin-workspace details{padding-top:9px;border-top:1px solid #edf1f6;color:#5b6d84;font-size:11px}
+.hiro-admin-workspace details summary{cursor:pointer;font-weight:800;color:#31577f}
+.hiro-admin-workspace details p{padding:9px 0;border-bottom:1px solid #edf1f6}
+.hiro-admin-workspace .hiro-admin-notice{margin:0}
+.hiro-admin-table-wrap{border:1px solid #e7edf4;border-radius:9px}
+.hiro-admin-table-wrap th{position:sticky;top:0}
+.hiro-admin-actions button.primary{background:#2868bd}
+.hiro-admin-auth>div{width:min(100%,440px);box-shadow:0 20px 55px rgba(22,43,71,.08)}
+.hiro-admin-button{border:0;cursor:pointer;text-decoration:none}
+
+/* Standalone environment-managed admin login */
+.hiro-admin-login-page{min-height:100vh;display:grid;place-items:center;padding:24px;background:radial-gradient(ellipse at 80% 10%,rgba(215,255,101,.11),transparent 35%),radial-gradient(ellipse at 10% 90%,rgba(67,117,184,.22),transparent 38%),#080d16;color:#f7f9fc}
+.hiro-admin-login-card{width:min(100%,450px);padding:clamp(25px,5vw,42px);border:1px solid rgba(255,255,255,.12);border-radius:18px;background:linear-gradient(145deg,rgba(23,34,52,.98),rgba(13,20,32,.98));box-shadow:0 28px 90px rgba(0,0,0,.42)}
+.hiro-admin-login-brand{display:flex;align-items:center;gap:11px;margin-bottom:36px;color:#fff;font:800 14px var(--display);letter-spacing:1.7px}
+.hiro-admin-login-brand span{width:38px;height:38px;display:grid;place-items:center;border-radius:11px;background:#d7ff65;color:#17220a;font-size:22px}
+.hiro-admin-login-card .hiro-admin-kicker{color:#d7ff65}
+.hiro-admin-login-card h1{margin:8px 0 10px;font:700 38px var(--display);letter-spacing:-1.7px}
+.hiro-admin-login-copy{margin:0 0 26px;color:#aab7c9;font-size:12px;line-height:1.8}
+.hiro-admin-login-card form{display:grid;gap:16px}
+.hiro-admin-login-card label{display:grid;gap:8px;color:#cbd5e2;font-size:11px;font-weight:800}
+.hiro-admin-login-card input{width:100%;padding:13px 14px;border:1px solid #35445a;border-radius:9px;background:#0b121e;color:#fff;font:inherit;font-size:13px;outline:0}
+.hiro-admin-login-card input:focus{border-color:#d7ff65;box-shadow:0 0 0 3px rgba(215,255,101,.1)}
+.hiro-admin-login-card form button{display:flex;justify-content:space-between;align-items:center;margin-top:5px;padding:14px 16px;border:0;border-radius:9px;background:#d7ff65;color:#15200a;font-size:12px;font-weight:900}
+.hiro-admin-login-card form button:disabled{opacity:.55;cursor:wait}
+.hiro-admin-login-error{margin:0;padding:11px 12px;border:1px solid rgba(255,109,128,.3);border-radius:8px;background:rgba(255,109,128,.1);color:#ffb6c0;font-size:11px;line-height:1.6}
+.hiro-admin-login-foot{margin:20px 0;color:#8291a7;font-size:10px;line-height:1.7}
+.hiro-admin-login-back{color:#d7ff65;font-size:10px}
+.admin-support-page{border:1px solid #e1e8f1;border-radius:14px;overflow:hidden;background:#fff}
+.admin-support-header{border-radius:0}
+.admin-support-titlebar{padding-top:32px}
+@media(max-width:900px){
+ .hiro-transaction-page .hiro-market-layout{grid-template-columns:minmax(220px,.7fr) minmax(0,1.3fr)}
+ .hiro-admin-form-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:680px){
+ .hiro-transaction-page>header{height:auto;min-height:64px;padding:12px 14px;align-items:flex-start;gap:12px}
+ .hiro-transaction-page>header nav{justify-content:flex-end;flex-wrap:wrap;gap:4px;font-size:10px}
+ .hiro-transaction-page>header nav a{padding:7px}
+ .hiro-transaction-page .hiro-market-hero{padding:35px 16px 22px}
+ .hiro-transaction-page .hiro-market-layout{grid-template-columns:1fr;padding:0 13px;gap:13px}
+ .hiro-transaction-page .hiro-market-aside{position:static;padding:14px}
+ .hiro-transaction-page .hiro-market-aside h2{padding-bottom:9px}
+ .hiro-transaction-page .hiro-market-form{padding:16px}
+ .hiro-transaction-page .hiro-market-form>section{padding:14px}
+ .hiro-transaction-page .hiro-market-form form{padding:14px}
+ .hiro-market-page:not(.hiro-transaction-page) .hiro-market-layout{grid-template-columns:1fr}
+ .hiro-market-page:not(.hiro-transaction-page) .hiro-market-aside{order:2}
+ .hiro-admin-top{height:auto;min-height:64px;padding:12px 14px;gap:10px}
+ .hiro-admin-top-actions{gap:6px}
+ .hiro-admin-top-actions button{padding:8px 9px;font-size:10px}
+ .hiro-admin-form-grid{grid-template-columns:1fr}
+ .hiro-admin-workspace .hiro-admin-listing-top{flex-direction:column}
+ .hiro-admin-workspace .hiro-admin-actions input{max-width:none;flex-basis:100%}
+ .hiro-admin-sidebar nav{max-height:240px;overflow:auto}
+ .admin-support-page{margin:0 -4px}
+}
