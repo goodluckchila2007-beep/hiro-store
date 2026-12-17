@@ -298,3 +298,18 @@ Keep credentials in the untracked root `.env`. Never commit `.env`, Nexus Shop t
 - Safety: only the read-only production catalogue endpoint was used. No production order, balance read, checkout, setting change, merge or deployment was performed.
 
 **Immediate next step:** obtain the report's opening summary/counts and full MLBB category/product-family coverage, then verify currency and regional eligibility before importing or pricing products.
+
+
+## Production catalogue findings — confirmed by user (2026-12-17)
+
+- User confirmed that Nexus production catalogue prices are **USD**, based on confirmation from the Nexus developer who provided access. Treat USD as the supplier currency for catalogue analysis; the inspector's fallback currency string is not a supplier response field.
+- Production inspection report timestamp: `2026-12-17T12:35:49.099Z`.
+- Overall production catalogue counts: **7,262 games**, **8,959 categories**, **20,006 products**.
+- MLBB-filtered counts: **2 games**, **33 categories**, **340 products**.
+- The two separate game records are `mlbb` (Mobile Legends: Bang Bang) and `ml-adventure` (Mobile Legends: Adventure). Keep these catalogues separate; do not mix Adventure products into MLBB top-ups.
+- The 33 MLBB category IDs/names in the user's report cover Diamonds (default/global and regional variants, including Brazil, Indonesia, Malaysia, Philippines, Russia, SGMY, Singapore, Turkey, United States and Vietnam), Diamonds via code (including RU via code), Pass (default/global and regional variants), Packs (Indonesia, Philippines, SGMY, Turkey), Pass & Membership (Philippines, Turkey, Indonesia, SGMY), and Other (Indonesia, Philippines). The full exact category list is in the user's conversation report; do not infer product availability from category presence alone.
+- Product examples show required delivery inputs `player_id` (User ID) and `server` (Server ID) for direct top-ups. Some via-code products have empty `deliveryData`; those require a distinct fulfillment/input flow and must not be forced into the direct-top-up form.
+- In the inspected product records, `categoryId`, `countryPolicy`, `regionRestriction`, `available`, and `metadata` appeared null. Determine category/region from the exact product ID prefix and authoritative Nexus documentation/developer confirmation where needed; do not invent availability or regional eligibility.
+- The user ran the production inspector in read-only mode. No production order, checkout, balance read, settings change, merge or deployment was performed.
+
+**Next catalogue task:** produce a compact summary of all 340 MLBB products grouped by product family and region, including exact product ID, display name, USD supplier price, amountType, and required delivery fields. Separately identify via-code products and any products with non-standard amount rules. Then confirm region eligibility before storefront publication.
