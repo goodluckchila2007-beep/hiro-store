@@ -171,7 +171,7 @@ export default function AdminSupportPage() {
   return <main className="admin-support-page">
     <header className="admin-support-header">
       <div className="admin-support-brand"><span className="admin-support-mark">H</span><div><b>HIRO STORE</b><small>SUPPORT OPERATIONS</small></div></div>
-      <div className="admin-support-header-right"><span>Signed in as {adminName}</span><Link href="/">View storefront ↗</Link></div>
+      <div className="admin-support-header-right"><span>Signed in as {adminName}</span><Link href="/admin">Dashboard</Link><Link href="/">View storefront ↗</Link></div>
     </header>
     <section className="admin-support-titlebar"><div><p className="admin-support-eyebrow">CUSTOMER CARE / INBOX</p><h1>Support inbox</h1><p>Reply to customer questions, follow order issues and close resolved conversations.</p></div><div className="admin-support-open-count"><b>{openCount}</b><span>OPEN CONVERSATIONS</span></div></section>
     {notice && <p className="admin-support-notice" role="status">{notice}</p>}
