@@ -402,7 +402,7 @@ Keep credentials in the untracked root `.env`. Never commit `.env`, Nexus Shop t
 - Added a dedicated customer transaction-centre visual system for `/account/game-account-transactions`: clearer transaction list and detail hierarchy, transfer/payment information panels, fee split, private room, form controls, status messaging and responsive single-column mobile layout.
 - Refined the seller listing form at `/sell-account`, including a prominent red 10% seller-fee notice, acceptance checkbox, private bank-detail form styling, focus states and responsive layout.
 - Refined the admin operations shell and transaction/payout workspace: sidebar states, top bar, sign-out action, bank settings form, transaction cards, fee summary, private party/bank information, audit history, action buttons, tables and responsive stacking.
-- Kept the existing Support inbox available as an Admin dashboard section, while retaining the standalone `/admin/support` route. Customer support remains available at `/support`; the customer support workflow and records are not removed by this styling pass.
+- Kept the existing Support inbox available as an Admin dashboard section, with no separate `/admin/support` route. Customer support remains available at `/support`; the customer support workflow and records are not removed by this styling pass.
 - Added a dedicated dark HIRO STORE admin login design. The admin console and customer marketplace operations screens retain their light operational surfaces for legibility, while the sign-in page uses the dark navy/lime brand palette.
 - CSS and component changes are implemented, but a human desktop/mobile browser visual review is still required. Responsive CSS is not a substitute for device testing.
 
@@ -410,7 +410,7 @@ Keep credentials in the untracked root `.env`. Never commit `.env`, Nexus Shop t
 
 - Customer registration, login, email verification and password-reset routes with hashed, expiring, single-use tokens.
 - Admin dashboard sections for overview, catalogue/pricing, orders, game-account listing review, buyer enquiries, account-sale transactions/payouts, customers, promotions/rewards, support, reports and read-only store settings.
-- Customer support at `/support`; protected staff inbox inside `/admin` and direct route `/admin/support`.
+- Customer support at `/support`; protected staff inbox inside `/admin` only inside the protected `/admin` dashboard.
 - Customer game-account listing submission and status history at `/sell-account`; approved-only public marketplace at `/accounts`.
 - Manual listing review gates for identity/KYC, ownership and official game transfer-policy evidence. This is a manual gate, not an integrated KYC provider.
 - Seller bank details are private and admin-only. The seller must explicitly accept the 10% fee; it is deducted from the sale price, not added to the buyer amount.
@@ -453,3 +453,17 @@ Keep credentials in the untracked root `.env`. Never commit `.env`, Nexus Shop t
 - This update records source changes on `feature/nexus-v3-sandbox` only.
 - The admin credential provisioning/login flow and new styling still require a fresh CI run and staging/browser verification. Do not treat earlier green Actions runs as verification of this latest commit.
 - No production database, customer account, company bank account, payment, supplier order, payout, production setting, deployment or merge was changed.
+
+
+### Clarification: exactly two product sides and manual bank controls
+
+- HIRO STORE has exactly two product sides: **Customer** and **Admin**. Sellers are customers using customer-side listing and transaction features; there is no seller portal or seller dashboard.
+- The separate /admin/support page route has been removed. The support inbox component now lives inside the protected /admin dashboard only. Customer support remains at /support; support APIs and stored conversations remain intact.
+- Company receiving-bank details are configured in the protected Admin → Account transactions & payouts section, not hardcoded in source code or committed environment files. The admin must tick an explicit confirmation after checking the Moniepoint business account details independently. Until that confirmation is saved, the purchase endpoint refuses to create new account-sale transactions.
+- Manual incoming-payment verification is the current approved approach: admin checks the actual Moniepoint account credit/statement, matches exact amount and transfer details, and records the bank-credit reference plus a verification note before the system opens the private room. A buyer screenshot, SMS or receipt reference alone cannot confirm payment.
+- Seller listing review remains manual for now. Admin must review identity, ownership evidence and official game-transfer policy before approval. There is no integrated KYC provider, automated identity check or secure identity-document vault. Listings should remain pending if evidence cannot be checked safely.
+- Receipt-file upload is still not implemented. The current form accepts reference text only. Before accepting real uploads, choose private object storage (for example, a private S3-compatible bucket), issue short-lived signed upload URLs from the backend, restrict file types and sizes, scan files for malware, encrypt at rest, keep objects private, and authorise downloads only for the transaction participants and admins. Store only opaque object keys and audit metadata in SQLite; never use public file URLs. Do not accept identity documents through the receipt field.
+- Manual payout remains admin-controlled: after seller handover, buyer confirmation and final admin review, the admin makes the bank transfer and records the outgoing bank reference. This is a manual record, not an automatic Moniepoint payout integration.
+- New transaction schema fields store the independently checked bank-credit reference and admin verification note. The admin verification action requires both fields and writes an audit event.
+- No company account number has been hardcoded in GitHub, source files or README. Enter and confirm it only through the protected admin bank settings in the local/staging database.
+
