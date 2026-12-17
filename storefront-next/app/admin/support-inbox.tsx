@@ -58,7 +58,6 @@ export default function AdminSupportPage() {
     }
   }, []);
 
-;
 
   useEffect(() => {
     if (authorized) loadConversations();
