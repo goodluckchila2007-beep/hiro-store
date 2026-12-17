@@ -1562,7 +1562,7 @@ app.post("/forgot-password", passwordResetLimiter, async (req, res) => {
                 to: user.email,
                 subject: "Reset your Hiro Store password",
 
-                text: `Hello ${user.name || ""},
+                text: `Hello ${escapeHtmlForEmail(user.name || "")},
 
 We received a request to reset your Hiro Store password.
 
