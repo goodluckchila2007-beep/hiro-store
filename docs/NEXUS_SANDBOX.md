@@ -39,3 +39,25 @@ Run npm test from the repository root after installing dependencies.
 - Generate `NEXUS_WEBHOOK_PATH_SECRET` locally with `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`. Keep it in the untracked `.env`; configure the matching full HTTPS webhook URL in the Nexus sandbox control panel when a reachable sandbox callback URL is available.
 
 This foundation does not yet submit Nexus orders from customer checkout. Supplier order creation remains gated until Monnify payment verification is integrated. Local execution and end-to-end webhook delivery tests are still required before this milestone can be marked verified.
+
+## Production catalogue inspection (read-only, separate credentials)
+
+The user approved production catalogue inspection only, to obtain the real MLBB catalogue and USD wholesale prices. This does not authorize production orders, checkout, fulfilment, settings changes or deployment.
+
+- The sandbox client and its hostname lock remain unchanged.
+- `lib/nexus-production-readonly.js` is a separate client pinned to the exact host `https://nexus.amadeustech.dev`.
+- It exposes only `getCatalog()`; it has no generic request method, order creation method, balance method or write operation.
+- It uses the separate environment variable `NEXUS_PRODUCTION_SHOP_TOKEN`. Never reuse the sandbox token or expose the production token to the frontend.
+- Run `npm run nexus:production:catalog:inspect` from the repository root after setting the production token in the local, untracked `.env`.
+- The script sends only `GET /api/v3/catalog?include=metadata` and prints an MLBB-focused report with catalogue counts, product IDs, names, prices, category IDs, delivery fields, restrictions and availability where returned.
+- The script does not save credentials or catalogue data to disk, create orders, inspect balance, or modify Nexus settings.
+- Do not run this command until the user has independently placed the production Shop token in the local `.env`. Never ask the user to paste the token into chat.
+- If the production API returns no MLBB products or a different response shape, stop and inspect the response safely. Do not guess IDs or substitute sandbox fixtures.
+
+Example local `.env` entry (value stays private on the user's machine):
+
+```env
+NEXUS_PRODUCTION_SHOP_TOKEN=
+```
+
+The production catalogue inspection has not yet been executed. Its first run and the returned catalogue still need to be reviewed with the user.
