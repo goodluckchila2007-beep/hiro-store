@@ -1757,6 +1757,8 @@ function requireAdmin(req, res, next) {
 }
 
 
+require("./lib/game-account-transaction-routes").mountGameAccountTransactionRoutes(app, db, requireAdmin);
+
 /* GAME ACCOUNT MARKETPLACE — seller, buyer and admin workflow */
 app.get("/api/game-account-listings", (req, res) => {
     try {
