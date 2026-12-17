@@ -2,7 +2,7 @@ const path = require("path");
 const { createRewardsLedger } = require("./lib/rewards-ledger");
 const { NexusClient, verifyNexusWebhook } = require("./lib/nexus-client");
 const { ensureSupportSchema } = require("./lib/support-store");
-const { createAuthToken, consumeAuthToken } = require("./lib/auth-token-utils");
+const { createAuthToken, hashAuthToken, consumeAuthToken } = require("./lib/auth-token-utils");
 const { normalizeEvidenceReference, evaluateListingApproval } = require("./lib/game-account-review");
 const { ensureGameAccountSchema, listPublicGameAccountListings, createGameAccountEnquiry } = require("./lib/game-account-store");
 const { getCategory, normalizePlayerFields } = require("./lib/game-categories");
@@ -1089,6 +1089,11 @@ app.post("/verify-email", authLimiter, async (req, res) => {
     try {
         const rawToken = String(req.body?.token || "").trim();
         if (!rawToken || rawToken.length > 256) return res.status(400).json({ success: false, message: "Missing or invalid verification token." });
+        const existingToken = db.prepare("SELECT user_id, used FROM email_verification_tokens WHERE token_hash = ?").get(hashAuthToken(rawToken));
+        if (existingToken && Number(existingToken.used) === 1) {
+            const verifiedUser = db.prepare("SELECT email_verified FROM users WHERE id = ?").get(existingToken.user_id);
+            if (Number(verifiedUser?.email_verified) === 1) return res.json({ success: true, message: "Your email is already verified. You can sign in." });
+        }
         const verified = consumeAuthToken(db, "email_verification_tokens", rawToken,
             record => db.prepare("UPDATE users SET email_verified = 1 WHERE id = ?").run(record.user_id));
         if (!verified) return res.status(400).json({ success: false, message: "This verification link is invalid or has expired." });
