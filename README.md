@@ -110,25 +110,21 @@ Standard direct top-ups observed in the catalogue use required `player_id` (User
 - Preserve SGMY, Singapore and Malaysia separately. Do not assume their eligibility is interchangeable.
 - Use supplier `countryPolicy`, `regionRestriction`, availability and metadata when populated and validated. Null fields do not prove global availability. Unknown eligibility means unverified and not purchasable until confirmed with Nexus.
 
-### 6. Product mapping pasted into chat — review status (2026-12-17)
+### 6. Production MLBB mapping snapshot and validation (2026-12-17)
 
-The user could not attach the generated `mlbb-products-mapping.json` and instead pasted product objects in chat.
+The complete read-only production catalogue mapping is committed as `mlbb-products-mapping.json`. It contains 340 records across 33 exact Nexus supplier categories.
 
-**Count reconciliation from the product batches available in the current conversation record:**
-- First recorded batch: 41 product objects.
-- Second recorded batch: 18 product objects (an earlier assistant acknowledgement incorrectly called this 20; 18 is the corrected count).
-- Latest recorded batch, beginning with `mlbb:diamonds-sgmy:1788` and ending with `mlbb:diamonds:9288`: 64 product objects.
-- **Total currently accounted for: 123 pasted product objects.**
-- Production catalogue target: 340 products.
-- **217 products are not accounted for in the available pasted batches.** Therefore the full 340-product mapping has NOT been reviewed in this chat. Do not describe the mapping as complete.
+Automated structural validation:
+- 340 records and 340 unique product IDs; no duplicate IDs.
+- All 340 supplier prices are positive finite USD values.
+- Every record retains the source keys: `id`, `name`, `priceUSD`, `categoryId`, `amountType`, `deliveryData`, `countryPolicy`, `regionRestriction`, `available` and `metadata`.
+- 324 records have the standard `player_id` and `server` delivery fields; 16 records have an empty `deliveryData` array and require a separate code/fulfilment workflow.
+- 338 records have unknown/missing release status; one is explicitly released and one explicitly not released.
+- All 340 records have unknown availability (`available: null`); none is confirmed available or unavailable by that field.
+- Only 11 records contain any region/policy evidence; null policy fields remain unknown and must not be treated as global.
+- Two code products use variable amount selection; the 14 Russian code products are fixed-amount but have no delivery fields.
 
-The 64-object latest batch is predominantly standard fixed-quantity diamond products. Most have `amountType.type = "one"`, required `player_id` and `server` delivery fields, and null `categoryId`, `countryPolicy`, `regionRestriction`, `available` and `metadata`. The batch includes:
-- SGMY diamond quantities including 1,788, 14,430, 1,801, 19,240, 2,162, 2,670, 2,976, 3,005, 3,074, 3,172, 3,601, 3,606, 3,832, 4,060, 4,562, 4,810, 5,432, 5,952, 6,012, 6,307, 6,822 and 7,502.
-- Indonesia diamond quantities including 284, 301, 340, 370, 436, 466, 493, 510, 536, 648, 704, 720, 789, 816, 903, 934, 960, 1,000, 1,045, 1,115, 1,136, 1,171, 1,283, 1,368, 1,453, 1,523, 1,691, 1,704, 1,750, 1,835, 2,625, 4,020 and 6,030.
-- Unqualified/default-category IDs such as `mlbb:diamonds:355`, `:716`, `:1084`, `:1446`, `:2010`, `:2976`, `:7502` and `:9288`. Their region eligibility is not established by the ID alone.
-- `mlbb:diamonds-global:9288` includes metadata `region.global = true` and `countryPolicyKind = "worldwide"`. Preserve this metadata, but still validate the actual supplier policy before sale.
-
-The pasted product records are not stored as a machine-readable file in the repository. Do not invent or reconstruct the 217 missing products. Next step is to obtain the remaining product records or the actual JSON file, then reconcile all 340 IDs against the production catalogue and check for duplicate/missing IDs. Treat all null policy/availability fields as unknown. Do not set retail prices yet.
+This is a structurally validated source snapshot, **not approval to publish all products**. Do not infer region eligibility from null fields or product IDs. Preserve exact supplier IDs and USD source prices. The 11 region destinations plus the separate locked Code Products and Region Unconfirmed destinations cover all 33 source supplier categories. New regional purchase activation remains blocked pending authoritative Nexus developer confirmation, product-level availability/release checks, fulfilment verification and approved NGN retail pricing.
 
 ### 7. Game-account marketplace
 
@@ -200,27 +196,25 @@ User previously reported:
 
 **Repository:** `goodluckchila2007-beep/hiro-store`  
 **Branch:** `feature/nexus-v3-sandbox`  
-**Local Windows path:** `C:\Users\DELL\Downloads\hiro-store`
+**Local Windows path:** `C:\\Users\\DELL\\Downloads\\hiro-store`
 
 Completed:
-- Nexus sandbox client, lifecycle tests and order persistence/webhook code.
-- Dedicated production read-only catalogue inspector; user reported its 5 targeted tests passed.
-- Production catalogue inspection confirmed 340 MLBB products across 33 categories and USD supplier pricing (USD confirmed by Nexus developer).
-- MLBB region-card and server-side region validation requirements decided.
-- 123 product objects are accounted for from the pasted batches recorded in this conversation, but this is only a partial review of the 340-product catalogue.
+- Nexus v3 sandbox API client, sandbox hostname lock, order/webhook persistence, HMAC verification, duplicate/stale event handling and admin reconciliation endpoints.
+- Production catalogue inspection using the dedicated read-only client. It requested only the production catalogue endpoint; no production order, balance request or setting mutation was performed.
+- Complete 340-product / 33-category MLBB mapping committed and structurally validated. All 340 records remain unverified for availability; policy nulls are not eligibility.
+- Storefront has 13 MLBB destinations. Global and Philippines retain their existing enabled UI status; all additional regions are setup-only; code and unconfirmed-region groups are locked.
+- First visual storefront refresh pushed: premium navy/lime styling, improved card hierarchy, responsive grid refinements and revised shopping copy. Existing customer interactions and purchase gating were preserved.
 
-Next, in order:
-1. Reconcile the remaining 217 product records (or obtain the JSON file) and compare all 340 unique product IDs against the production report.
-2. Create a normalized catalogue snapshot in the repo only after the complete dataset is available; retain exact USD precision, product IDs, amountType, deliveryData, metadata and policy fields.
-3. Resolve region eligibility for default/unqualified and region-specific products with authoritative Nexus policy data. Unknown/null policy means not saleable until verified.
-4. Confirm code-product fulfilment requirements with Nexus.
-5. Agree USD/NGN FX source/update cadence, gateway costs, platform margin and rounding rules before retail pricing.
-6. Complete Nexus webhook end-to-end verification.
-7. Integrate Monnify sandbox with server-side verification and idempotent webhooks.
-8. Gate Nexus order creation on verified customer payment; implement customer order tracking.
-9. Build the full region-aware MLBB storefront, account marketplace and admin tools.
-10. Audit legacy FZR/rewards failures without deleting historical data; run the full test suite and production build.
-11. Obtain explicit user approval before any production order, production checkout, merge or deployment.
+Current next steps:
+1. Finish visual QA and run the Next.js production build plus existing test suite. Do not deploy.
+2. Build a backend-only, auditable Nexus catalogue snapshot/import layer that preserves exact supplier IDs, USD prices, amountType, deliveryData and policy metadata without making unknown products purchasable.
+3. Await Nexus developer confirmation for the additional regions requested by the user. Verify exact product-level region eligibility, release status, availability and code fulfilment before activation.
+4. Agree USD/NGN FX source and refresh cadence, gateway costs, margin and rounding before setting retail prices.
+5. Complete reachable sandbox webhook end-to-end verification.
+6. Integrate Monnify sandbox payment verification and idempotent webhooks; only then consider supplier order creation after verified payment.
+7. Add server-side region/account compatibility enforcement before enabling any newly verified region.
+8. Audit the existing legacy rewards/FZR failures without deleting historical records; run the complete tests and build.
+9. Obtain separate explicit approval before production checkout/orders, merge or deployment.
 
 ## Local development commands
 
