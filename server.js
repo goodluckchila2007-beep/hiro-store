@@ -1,5 +1,6 @@
 const path = require("path");
 const { createRewardsLedger } = require("./lib/rewards-ledger");
+const { NexusClient } = require("./lib/nexus-client");
 
 require("dotenv").config({
     path: path.join(__dirname, ".env")
@@ -103,7 +104,16 @@ app.use(express.static(path.join(__dirname, "public"), {
     }
 }));
 
-app.use(express.json({ limit: "100kb" }));
+app.use(express.json({
+    limit: "100kb",
+    // Nexus signs the exact incoming bytes. Preserve them before JSON parsing
+    // so the webhook route can authenticate the original payload.
+    verify: (req, res, buffer) => {
+        if (req.originalUrl.startsWith("/api/webhooks/nexus/")) {
+            req.rawBody = Buffer.from(buffer);
+        }
+    }
+}));
 
 // express-session's default MemoryStore leaks memory and drops every session
 // on restart. Persist sessions in SQLite so logins survive deploys.
@@ -1826,6 +1836,42 @@ function requireAdmin(req, res, next) {
     req.session.userRole = user.role;
     next();
 }
+
+/* =========================================================
+   ADMIN — NEXUS SANDBOX CONNECTION
+========================================================= */
+
+// Read-only diagnostics first: catalogue and balance can be checked without
+// changing local retail prices or submitting a supplier order.
+app.get("/api/admin/nexus/catalog", requireAdmin, async (req, res) => {
+    try {
+        const nexus = new NexusClient();
+        const catalog = await nexus.getCatalog({ includeMetadata: true, language: "en" });
+        return res.json({ success: true, catalog });
+    } catch (error) {
+        logger.error("Nexus catalogue request failed:", error.errorCode || error.status || error.name);
+        return res.status(error.status && error.status >= 400 && error.status < 500 ? 502 : 503).json({
+            success: false,
+            errorCode: error.errorCode || "NEXUS_UNAVAILABLE",
+            message: "Unable to retrieve the Nexus sandbox catalogue. Check the server-side Nexus configuration."
+        });
+    }
+});
+
+app.get("/api/admin/nexus/balance", requireAdmin, async (req, res) => {
+    try {
+        const nexus = new NexusClient();
+        const balance = await nexus.getBalance();
+        return res.json({ success: true, balance });
+    } catch (error) {
+        logger.error("Nexus balance request failed:", error.errorCode || error.status || error.name);
+        return res.status(error.status && error.status >= 400 && error.status < 500 ? 502 : 503).json({
+            success: false,
+            errorCode: error.errorCode || "NEXUS_UNAVAILABLE",
+            message: "Unable to retrieve the Nexus sandbox balance. Check the server-side Nexus configuration."
+        });
+    }
+});
 
 /* =========================================================
    CUSTOMER SUBMIT COMPLAINT
