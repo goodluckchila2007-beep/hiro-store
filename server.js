@@ -669,6 +669,12 @@ db.exec(`
     );
     CREATE INDEX IF NOT EXISTS idx_game_account_listings_status ON game_account_listings(status, created_at DESC);
     CREATE INDEX IF NOT EXISTS idx_game_account_listings_seller ON game_account_listings(seller_user_id, created_at DESC);
+    CREATE TABLE IF NOT EXISTS game_account_enquiries (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, listing_id INTEGER NOT NULL, buyer_user_id INTEGER NOT NULL,
+        message TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'new', created_at TEXT NOT NULL, updated_at TEXT NOT NULL,
+        FOREIGN KEY(listing_id) REFERENCES game_account_listings(id), FOREIGN KEY(buyer_user_id) REFERENCES users(id)
+    );
+    CREATE INDEX IF NOT EXISTS idx_game_account_enquiries_status ON game_account_enquiries(status, created_at DESC);
     CREATE TABLE IF NOT EXISTS game_account_listing_events (
         id INTEGER PRIMARY KEY AUTOINCREMENT, listing_id INTEGER NOT NULL,
         actor_user_id INTEGER, actor_role TEXT NOT NULL, action TEXT NOT NULL,
@@ -676,6 +682,11 @@ db.exec(`
         FOREIGN KEY(listing_id) REFERENCES game_account_listings(id)
     );
 `);
+const gameAccountColumns = db.prepare("PRAGMA table_info(game_account_listings)").all().map(column => column.name);
+for (const [column, definition] of [["identity_evidence_ref", "TEXT"], ["ownership_evidence_ref", "TEXT"], ["transfer_policy_evidence_ref", "TEXT"]]) {
+    if (!gameAccountColumns.includes(column)) db.exec("ALTER TABLE game_account_listings ADD COLUMN " + column + " " + definition);
+}
+
 
 
 /* =========================================================
