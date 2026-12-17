@@ -14,7 +14,7 @@ function setup() {
     db.prepare(`INSERT INTO game_account_listings
       (public_ref, seller_user_id, game, title, description, asking_price_ngn, seller_phone, ownership_evidence,
        seller_declaration, seller_bank_name, seller_bank_account_name, seller_bank_account_number, status, created_at, updated_at)
-      VALUES ('HIRO-ACC-000001', 1, 'Game X', 'Rare account', 'Details', 100000, '+2348000000000,
+      VALUES ('HIRO-ACC-000001', 1, 'Game X', 'Rare account', 'Details', 100000, '+2348000000000',
        'Ownership evidence', 1, 'Example Bank', 'Seller', '0123456789', 'approved', ?, ?)`).run("2026-12-17T12:00:00.000Z", "2026-12-17T12:00:00.000Z");
     return db;
 }
