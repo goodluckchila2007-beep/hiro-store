@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import type { FormEvent } from 'react';
 import { apiFetch } from '@/lib/api-client';
 
 type Tx = {id:number;publicRef:string;listingTitle:string;game:string;salePriceNgn:number;platformFeeNgn:number;sellerPayoutNgn:number;status:string;transferReference?:string;receiptEvidenceRef?:string;sellerBank:{bankName:string;accountName:string;accountNumber:string};companyBank:{bankName:string;accountName:string;accountNumber:string};buyer:{name:string;email:string;phone:string};seller:{name:string;email:string;phone:string};disputeReason?:string;payoutReference?:string;events:any[]};
@@ -22,7 +23,7 @@ export default function GameAccountTransactionsPanel(){
   setNotice('');const r=await apiFetch('/api/admin/game-account-transactions/'+id,{method:'PATCH',credentials:'include',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,...extra})}),d=await r.json().catch(()=>({}));
   if(!r.ok||!d.success){setNotice(d.message||'Action failed.');return;}setNotice(d.message||'Transaction updated.');await load();
  }
- async function saveBank(e:React.FormEvent){e.preventDefault();const r=await apiFetch('/api/admin/game-account-bank-settings',{method:'PUT',credentials:'include',headers:{'Content-Type':'application/json'},body:JSON.stringify(bank)}),d=await r.json().catch(()=>({}));setNotice(d.message|| (r.ok?'Saved.':'Could not save.'));if(r.ok)load();}
+ async function saveBank(e:FormEvent<HTMLFormElement>){e.preventDefault();const r=await apiFetch('/api/admin/game-account-bank-settings',{method:'PUT',credentials:'include',headers:{'Content-Type':'application/json'},body:JSON.stringify(bank)}),d=await r.json().catch(()=>({}));setNotice(d.message|| (r.ok?'Saved.':'Could not save.'));if(r.ok)load();}
  const shown=rows.filter(t=>filter==='all'||t.status===filter);
  return <div className="hiro-admin-workspace">
   <div className="hiro-admin-panel"><h2>HIRO STORE company bank details</h2><p className="hiro-admin-muted">These details are displayed to buyers when they start a purchase. Keep disabled until the account is confirmed as an official HIRO STORE company account.</p><form onSubmit={saveBank} className="hiro-admin-form-grid"><label>Bank name<input required value={bank.bankName} onChange={e=>setBank({...bank,bankName:e.target.value})}/></label><label>Account name<input required value={bank.accountName} onChange={e=>setBank({...bank,accountName:e.target.value})}/></label><label>Account number<input required inputMode="numeric" value={bank.accountNumber} onChange={e=>setBank({...bank,accountNumber:e.target.value})}/></label><button className="hiro-admin-button" disabled={busy}>Save company bank details</button></form></div>
