@@ -575,6 +575,31 @@ try {
     }
 }
 
+// Environment-managed administrator account. Only a bcrypt hash is persisted.
+const configuredAdminUsername = String(process.env.ADMIN_USERNAME || "").trim();
+const configuredAdminPassword = String(process.env.ADMIN_PASSWORD || "");
+const configuredAdminName = String(process.env.ADMIN_NAME || "HIRO STORE Admin").trim().slice(0, 120);
+let configuredAdminEmail = "";
+if (configuredAdminUsername && configuredAdminPassword) {
+    if (!/^[a-zA-Z0-9._-]{3,64}$/.test(configuredAdminUsername) || configuredAdminPassword.length < 14) {
+        throw new Error("ADMIN_USERNAME must be 3-64 safe characters and ADMIN_PASSWORD must be at least 14 characters.");
+    }
+    configuredAdminEmail = `${configuredAdminUsername.toLowerCase()}@admin.hirostore.internal`;
+    const envAdmin = db.prepare("SELECT id, role FROM users WHERE email = ?").get(configuredAdminEmail);
+    if (envAdmin && envAdmin.role !== "admin") throw new Error("Configured admin username conflicts with a non-admin account.");
+    const passwordHash = bcrypt.hashSync(configuredAdminPassword, 12);
+    if (envAdmin) {
+        db.prepare("UPDATE users SET name = ?, password_hash = ?, email_verified = 1 WHERE id = ?")
+            .run(configuredAdminName || "HIRO STORE Admin", passwordHash, envAdmin.id);
+    } else {
+        db.prepare("INSERT INTO users (name, email, password_hash, role, created_at, email_verified) VALUES (?, ?, ?, 'admin', ?, 1)")
+            .run(configuredAdminName || "HIRO STORE Admin", configuredAdminEmail, passwordHash, new Date().toISOString());
+    }
+    console.log("Environment-managed HIRO STORE admin account is ready.");
+} else {
+    console.warn("ADMIN_USERNAME / ADMIN_PASSWORD are not configured; dedicated admin login is disabled.");
+}
+
 /* =========================================================
    PASSWORD RESET TOKENS
 ========================================================= */
@@ -1755,6 +1780,45 @@ function requireAdmin(req, res, next) {
     req.session.userRole = user.role;
     next();
 }
+
+// Dedicated administrator sign-in using server-only environment credentials.
+app.post("/api/admin/login", authLimiter, async (req, res) => {
+    try {
+        if (!configuredAdminUsername || !configuredAdminPassword || !configuredAdminEmail) {
+            return res.status(503).json({ success: false, message: "Administrator login is not configured on the server." });
+        }
+        const username = String(req.body?.username || "").trim().toLowerCase();
+        const password = String(req.body?.password || "");
+        if (!username || !password || username !== configuredAdminUsername.toLowerCase()) {
+            return res.status(401).json({ success: false, message: "Invalid administrator username or password." });
+        }
+        const user = db.prepare("SELECT id, name, email, role, password_hash FROM users WHERE email = ?")
+            .get(configuredAdminEmail);
+        if (!user || user.role !== "admin" || !(await bcrypt.compare(password, user.password_hash))) {
+            return res.status(401).json({ success: false, message: "Invalid administrator username or password." });
+        }
+        await new Promise((resolve, reject) => req.session.regenerate(error => error ? reject(error) : resolve()));
+        req.session.userId = user.id;
+        req.session.userRole = "admin";
+        await new Promise((resolve, reject) => req.session.save(error => error ? reject(error) : resolve()));
+        try {
+            db.prepare("INSERT INTO admin_activity_log(admin_id, admin_email, action, method, path, created_at) VALUES (?, ?, ?, ?, ?, ?)")
+                .run(user.id, user.email, "Environment admin login", "POST", "/api/admin/login", new Date().toISOString());
+        } catch (auditError) { console.error("Admin login audit write failed:", auditError.message); }
+        return res.json({ success: true, user: { name: user.name, role: "admin" } });
+    } catch (error) {
+        console.error("Admin login error:", error.message);
+        return res.status(500).json({ success: false, message: "Unable to sign in to the admin dashboard." });
+    }
+});
+
+app.post("/api/admin/logout", requireAdmin, (req, res) => {
+    req.session.destroy(error => {
+        if (error) return res.status(500).json({ success: false, message: "Unable to end administrator session." });
+        res.clearCookie("connect.sid", { httpOnly: true, secure: isProduction, sameSite: isProduction ? "strict" : "lax" });
+        return res.json({ success: true });
+    });
+});
 
 
 require("./lib/game-account-transaction-routes").mountGameAccountTransactionRoutes(app, db, requireAdmin);
