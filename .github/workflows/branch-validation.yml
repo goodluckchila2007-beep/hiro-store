@@ -21,7 +21,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: node --test tests/nexus-client.test.js tests/nexus-order-store.test.js tests/nexus-catalogue-mapping.test.js tests/support-store.test.js
+      - run: node --test tests/nexus-client.test.js tests/nexus-order-store.test.js tests/nexus-catalogue-mapping.test.js tests/support-store.test.js tests/game-categories.test.js
       - run: npm run nexus:catalogue:validate
 
   storefront-build:
