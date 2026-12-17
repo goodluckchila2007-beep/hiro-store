@@ -60,17 +60,16 @@ export default function AdminSupportPage() {
 
 
   useEffect(() => {
-    if (authorized) loadConversations();
-  }, [authorized, loadConversations]);
+    loadConversations();
+  }, [loadConversations]);
 
   useEffect(() => {
-    if (!authorized) return;
     const timer = window.setInterval(() => { loadConversations(); }, 30000);
     return () => window.clearInterval(timer);
-  }, [authorized, loadConversations]);
+  }, [loadConversations]);
 
   useEffect(() => {
-    if (!authorized || !selectedId) { setMessages([]); return; }
+    if (!selectedId) { setMessages([]); return; }
     let cancelled = false;
     setLoadingMessages(true);
     fetch(`${API}/api/admin/support/conversations/${selectedId}/messages`, { credentials: 'include', headers: { Accept: 'application/json' } })
@@ -82,10 +81,10 @@ export default function AdminSupportPage() {
       .catch(error => { if (!cancelled) setNotice(error instanceof Error ? error.message : 'Unable to load messages.'); })
       .finally(() => { if (!cancelled) setLoadingMessages(false); });
     return () => { cancelled = true; };
-  }, [authorized, selectedId]);
+  }, [selectedId]);
 
   useEffect(() => {
-    if (!authorized || !selectedId) return;
+    if (!selectedId) return;
     const timer = window.setInterval(async () => {
       try {
         const response = await fetch(`${API}/api/admin/support/conversations/${selectedId}/messages`, { credentials: 'include', headers: { Accept: 'application/json' } });
