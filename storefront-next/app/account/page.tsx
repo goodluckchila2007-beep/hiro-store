@@ -59,7 +59,7 @@ export default function AccountPage() {
       const data = await response.json();
       if (!response.ok || !data.success) throw new Error(data.message || 'Unable to continue.');
       setNotice(data.message || 'Success.');
-      if (mode === 'login') { await loadAccount(); if (new URLSearchParams(window.location.search).get('next') === 'checkout') window.location.href = '/?checkout=1'; }
+      if (mode === 'login') { await loadAccount(); const next = new URLSearchParams(window.location.search).get('next'); if (next === 'checkout') window.location.href = '/?checkout=1'; else if (next === 'admin') window.location.href = '/admin'; }
     } catch (error) { setNotice(error instanceof Error ? error.message : 'Unable to continue.'); }
     finally { setBusy(false); }
   }
