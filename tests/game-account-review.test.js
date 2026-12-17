@@ -24,12 +24,12 @@ test("approval passes only when every check has a non-trivial evidence reference
         transferPolicyConfirmed: true,
         identityEvidenceRef: "KYC-CASE-2026-100",
         ownershipEvidenceRef: "OWN-REVIEW-100",
-        transferPolicyEvidenceRef: "GAME-POLICY-URL-100"
+        transferPolicyEvidenceRef: "https://official-game-policy.example/transfer-rules"
     });
     assert.deepEqual(result, { allowed: true, missing: [] });
 });
 
 test("evidence references are normalized and cannot be whitespace-only", () => {
     assert.equal(normalizeEvidenceReference("  CASE\n  123  "), "CASE 123");
-    assert.equal(evaluateListingApproval({ identityVerified: true, ownershipVerified: true, transferPolicyConfirmed: true, identityEvidenceRef: "   ", ownershipEvidenceRef: "OWN-123", transferPolicyEvidenceRef: "POLICY-123" }).allowed, false);
+    assert.equal(evaluateListingApproval({ identityVerified: true, ownershipVerified: true, transferPolicyConfirmed: true, identityEvidenceRef: "   ", ownershipEvidenceRef: "OWN-123", transferPolicyEvidenceRef: "https://official-game-policy.example/transfer-rules" }).allowed, false);
 });
