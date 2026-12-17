@@ -308,3 +308,11 @@ Keep credentials in the untracked root `.env`. Never commit `.env`, Nexus Shop t
 - The admin sign-in link returns to /admin after successful account login using the next=admin redirect.
 - Admin catalogue and reports views are read-only. Retail pricing and region availability remain unchanged because pricing/eligibility decisions are not authorised by this work.
 - This CI result is not a full end-to-end test: authenticated browser flows, a staging database migration, seller review workflow, WhatsApp handoff and real identity verification provider remain unverified/not integrated. The full legacy npm test suite has not been rerun; previously documented FZR/rewards failures remain separate work.
+
+
+### Customer support access correction
+
+- Customer support is customer-facing again at `/support`, linked from the storefront navigation and the signed-in player account sidebar.
+- Customers must sign in to create and view their private support conversation. Messages use the existing `/api/support/conversation` endpoints and are handled in the protected admin inbox at `/admin/support`.
+- The storefront floating chat widget remains removed; support is a dedicated page rather than a floating overlay. Existing support records are preserved.
+- The customer support page and navigation have been added to the `feature/nexus-v3-sandbox` branch. CI is running for these changes; no production deployment was made.
