@@ -2542,11 +2542,12 @@ app.get("/api/store/public-settings", (req, res) => {
 });
 
 
-/* Public MLBB catalogue: only Global and Philippines are exposed. */
+/* Public MLBB catalogue: allowlisted region destinations. Only active, priced DB offers are returned. */
+const PUBLIC_MLBB_CATEGORIES = new Set(["mobile_legends_global","mobile_legends_philippines","mobile_legends_indonesia","mobile_legends_malaysia","mobile_legends_sgmy","mobile_legends_singapore","mobile_legends_brazil","mobile_legends_russia","mobile_legends_turkey","mobile_legends_united_states","mobile_legends_vietnam","mobile_legends_code_products","mobile_legends_unassigned"]);
 app.get("/api/products", (req, res) => {
     try {
         const category = String(req.query.category || "mobile_legends_global").trim();
-        if (!["mobile_legends_global", "mobile_legends_philippines"].includes(category)) {
+        if (!PUBLIC_MLBB_CATEGORIES.has(category)) {
             return res.status(400).json({ success: false, message: "Unknown or unavailable game region." });
         }
         const products = db.prepare(`
