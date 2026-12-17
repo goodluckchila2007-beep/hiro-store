@@ -2,6 +2,8 @@ const path = require("path");
 const { createRewardsLedger } = require("./lib/rewards-ledger");
 const { NexusClient, verifyNexusWebhook } = require("./lib/nexus-client");
 const { ensureSupportSchema } = require("./lib/support-store");
+const { createAuthToken, hashAuthToken, isAuthTokenUsable } = require("./lib/auth-token-utils");
+const { normalizeEvidenceReference, evaluateListingApproval } = require("./lib/game-account-review");
 const { getCategory, normalizePlayerFields } = require("./lib/game-categories");
 const { ensureNexusOrderSchema, recordNexusWebhook, applyNexusOrderSnapshot } = require("./lib/nexus-order-store");
 
@@ -1066,7 +1068,7 @@ app.post("/signup", authLimiter, async (req, res) => {
             VALUES (?, ?, ?, ?)
         `).run(result.lastInsertRowid, tokenHash, expiresAt, createdAt);
 
-        const verifyUrl = `${FRONTEND_ORIGIN}/verify-email.html?token=${rawToken}`;
+        const verifyUrl = `${FRONTEND_ORIGIN}/verify-email?token=${encodeURIComponent(rawToken)}`
 
         try {
             await mailTransporter.sendMail({
@@ -1584,7 +1586,7 @@ app.post("/forgot-password", passwordResetLimiter, async (req, res) => {
          * This is the URL the customer will eventually receive.
          */
         const resetUrl =
-            `${FRONTEND_ORIGIN}/reset-password.html?token=${rawToken}`;
+            `${FRONTEND_ORIGIN}/reset-password?token=${encodeURIComponent(rawToken)}`
 
         try {
             await mailTransporter.sendMail({
