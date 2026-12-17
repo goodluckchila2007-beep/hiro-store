@@ -371,3 +371,10 @@ Keep credentials in the untracked root `.env`. Never commit `.env`, Nexus Shop t
 - Seller payout bank details are included in the protected admin listing-review response and shown in the manual KYC review workspace. They are not part of the public listing projection or the seller's public-facing listing response.
 - Seller submission audit history explicitly records acceptance of the 10% fee (1,000 basis points). The listing also stores the accepted fee basis and timestamp. Admin must still compare the bank account name with independently verified identity evidence; matching the customer profile name alone is insufficient.
 - Latest UI/API refinements after the earlier green workflow run have not yet been independently validated by a completed CI run.
+
+
+### Final development-branch handover note
+
+- Transaction creation and listing reservation now execute in one SQLite transaction, so a failed reservation rolls back the transaction record instead of leaving an inconsistent partial state.
+- Buyer cancellation, dispute cancellation and successful payout each release or close the listing reservation through their corresponding audited state transition.
+- The latest reservation, cancellation, seller bank-review and atomicity refinements were committed after the previously observed successful CI run. A fresh CI run for the latest head has not yet been observed; the earlier green run does not certify these later commits.
