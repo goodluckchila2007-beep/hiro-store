@@ -2006,6 +2006,20 @@ app.patch("/api/admin/game-account-listings/:id", requireAdmin, (req, res) => {
 });
 
 
+
+app.get("/api/admin/catalogue", requireAdmin, (req, res) => {
+    try {
+        const products = db.prepare(`SELECT id, category_id AS categoryId, offer_id AS offerId, title,
+            supplier_price_usd AS supplierPriceUsd, retail_price_ngn AS retailPriceNgn,
+            available, supplier_note AS supplierNote, region_restriction AS regionRestriction
+            FROM products ORDER BY category_id ASC, id ASC LIMIT 1000`).all();
+        return res.json({ success: true, products });
+    } catch (error) {
+        logger.error("Admin catalogue lookup error:", error.message);
+        return res.status(500).json({ success: false, message: "Unable to load catalogue." });
+    }
+});
+
 function createNexusSandboxClient() {
     const nexus = new NexusClient();
     if (new URL(nexus.baseUrl).hostname !== "nexus-sandbox.amadeustech.dev") {
