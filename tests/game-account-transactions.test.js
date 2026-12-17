@@ -56,6 +56,16 @@ test("purchase cannot start until official company bank details are configured",
     db.close();
 });
 
+test("transaction schema includes additive fields for manual bank-credit verification", () => {
+    const db = setup();
+    const columns = db.prepare("PRAGMA table_info(game_account_transactions)").all().map(row => row.name);
+    assert.ok(columns.includes("bank_credit_reference"));
+    assert.ok(columns.includes("payment_verification_note"));
+    // Re-running the schema initializer is safe for an existing database.
+    ensureGameAccountTransactionSchema(db);
+    db.close();
+});
+
 test("legacy listings gain private bank and accepted-fee snapshot columns additively", () => {
     const db = setup();
     const columns = db.prepare("PRAGMA table_info(game_account_listings)").all().map(row => row.name);
