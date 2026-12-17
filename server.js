@@ -1,6 +1,7 @@
 const path = require("path");
 const { createRewardsLedger } = require("./lib/rewards-ledger");
 const { NexusClient, verifyNexusWebhook } = require("./lib/nexus-client");
+const { ensureSupportSchema } = require("./lib/support-store");
 const { ensureNexusOrderSchema, recordNexusWebhook, applyNexusOrderSnapshot } = require("./lib/nexus-order-store");
 
 require("dotenv").config({
@@ -257,6 +258,20 @@ const apiLimiter = rateLimit({
         message: "Too many requests. Please slow down."
     }
 });
+
+const supportMessageLimiter = rateLimit({
+    windowMs: 10 * 60 * 1000,
+    max: 12,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: {
+        success: false,
+        message: "You have sent several support messages. Please wait a few minutes before trying again."
+    }
+});
+
+// The general API limiter was previously declared but never mounted.
+app.use("/api", apiLimiter);
 
 const mailTransporter = nodemailer.createTransport({
     host: process.env.SMTP_HOST,
@@ -630,6 +645,11 @@ db.exec(`
 `);
 
 console.log("Complaint messages table ready.");
+
+// Additive support schema: older databases may not have these tables yet.
+// Existing complaint, order and customer records are left untouched.
+ensureSupportSchema(db);
+console.log("Customer support conversations and messages ready.");
 
 /* =========================================================
    SETTING TABLE
@@ -2101,8 +2121,8 @@ app.get("/api/support/conversation", requireLogin, requireCustomerFeature("suppo
         const conversation = db.prepare(`
             SELECT id, order_id, status, refund_status, created_at
             FROM support_conversations
-            WHERE user_id = ? AND status = 'Open'
-            ORDER BY created_at DESC
+            WHERE user_id = ?
+            ORDER BY updated_at DESC, created_at DESC
             LIMIT 1
         `).get(req.session.userId);
 
@@ -2137,7 +2157,7 @@ app.get("/api/support/conversation", requireLogin, requireCustomerFeature("suppo
    SUPPORT CHAT — SEND MESSAGE (customer)
 ========================================================= */
 
-app.post("/api/support/conversation", requireLogin, requireCustomerFeature("support"), (req, res) => {
+app.post("/api/support/conversation", requireLogin, requireCustomerFeature("support"), supportMessageLimiter, (req, res) => {
     try {
         const cleanMessage = String(req.body?.message || "").trim();
         const orderId = req.body?.orderId ? String(req.body.orderId).trim() : null;
@@ -2427,12 +2447,17 @@ app.get("/api/admin/support/conversations", requireAdmin, (req, res) => {
 app.get("/api/admin/support/conversations/:id/messages", requireAdmin, (req, res) => {
     try {
         const conversationId = Number(req.params.id);
+        if (!Number.isSafeInteger(conversationId) || conversationId < 1) {
+            return res.status(400).json({ success: false, message: "Invalid conversation ID." });
+        }
+        const conversation = db.prepare("SELECT id FROM support_conversations WHERE id = ?").get(conversationId);
+        if (!conversation) return res.status(404).json({ success: false, message: "Conversation not found." });
 
         const messages = db.prepare(`
             SELECT sender_role, sender_name, message, created_at
             FROM support_messages
             WHERE conversation_id = ?
-            ORDER BY created_at ASC
+            ORDER BY created_at ASC, id ASC
         `).all(conversationId);
 
         return res.json({ success: true, messages });
@@ -2446,13 +2471,19 @@ app.get("/api/admin/support/conversations/:id/messages", requireAdmin, (req, res
    ADMIN — SUPPORT CHAT: SEND REPLY
 ========================================================= */
 
-app.post("/api/admin/support/conversations/:id/messages", requireAdmin, (req, res) => {
+app.post("/api/admin/support/conversations/:id/messages", requireAdmin, supportMessageLimiter, (req, res) => {
     try {
         const conversationId = Number(req.params.id);
         const cleanMessage = String(req.body?.message || "").trim();
 
+        if (!Number.isSafeInteger(conversationId) || conversationId < 1) {
+            return res.status(400).json({ success: false, message: "Invalid conversation ID." });
+        }
         if (!cleanMessage) {
             return res.status(400).json({ success: false, message: "Message cannot be empty." });
+        }
+        if (cleanMessage.length > 3000) {
+            return res.status(400).json({ success: false, message: "Message must be 3,000 characters or fewer." });
         }
 
         const conversation = db.prepare(`SELECT id FROM support_conversations WHERE id = ?`).get(conversationId);
@@ -2467,7 +2498,7 @@ app.post("/api/admin/support/conversations/:id/messages", requireAdmin, (req, re
             VALUES (?, 'admin', 'Hiro Store Support', ?, ?)
         `).run(conversationId, cleanMessage, now);
 
-        db.prepare(`UPDATE support_conversations SET updated_at = ? WHERE id = ?`).run(now, conversationId);
+        db.prepare(`UPDATE support_conversations SET status = 'Open', updated_at = ? WHERE id = ?`).run(now, conversationId);
 
         return res.json({ success: true, message: "Reply sent." });
     } catch (error) {
