@@ -1059,8 +1059,8 @@ app.post("/signup", authLimiter, async (req, res) => {
             created_at: createdAt
         });
 
-        const rawToken = crypto.randomBytes(32).toString("hex");
-        const tokenHash = crypto.createHash("sha256").update(rawToken).digest("hex");
+        db.prepare("DELETE FROM email_verification_tokens WHERE user_id = ? AND used = 0").run(user.id);
+        const { rawToken, tokenHash } = createAuthToken();
         const expiresAt = new Date(Date.now() + 60 * 60 * 1000).toISOString();
 
         db.prepare(`
@@ -1109,21 +1109,17 @@ app.post("/signup", authLimiter, async (req, res) => {
 app.post("/verify-email", async (req, res) => {
     try {
         const rawToken = String(req.body?.token || "").trim();
-        if (!rawToken) return res.status(400).json({ success: false, message: "Missing verification token." });
-
-        const tokenHash = crypto.createHash("sha256").update(rawToken).digest("hex");
-
-        const tokenRecord = db.prepare(`
-            SELECT * FROM email_verification_tokens WHERE token_hash = ?
-        `).get(tokenHash);
-
-        if (!tokenRecord || tokenRecord.used || new Date(tokenRecord.expires_at) < new Date()) {
-            return res.status(400).json({ success: false, message: "This verification link is invalid or has expired." });
-        }
-
-        db.prepare(`UPDATE users SET email_verified = 1 WHERE id = ?`).run(tokenRecord.user_id);
-        db.prepare(`UPDATE email_verification_tokens SET used = 1 WHERE id = ?`).run(tokenRecord.id);
-
+        if (!rawToken || rawToken.length > 256) return res.status(400).json({ success: false, message: "Missing or invalid verification token." });
+        const tokenHash = hashAuthToken(rawToken);
+        const tokenRecord = db.prepare("SELECT id, user_id, expires_at, used FROM email_verification_tokens WHERE token_hash = ?").get(tokenHash);
+        if (!isAuthTokenUsable(tokenRecord)) return res.status(400).json({ success: false, message: "This verification link is invalid or has expired." });
+        const verifyEmail = db.transaction(() => {
+            const consumed = db.prepare("UPDATE email_verification_tokens SET used = 1 WHERE id = ? AND used = 0 AND expires_at > ?").run(tokenRecord.id, new Date().toISOString());
+            if (consumed.changes !== 1) return false;
+            db.prepare("UPDATE users SET email_verified = 1 WHERE id = ?").run(tokenRecord.user_id);
+            return true;
+        });
+        if (!verifyEmail()) return res.status(400).json({ success: false, message: "This verification link is invalid or has expired." });
         return res.json({ success: true, message: "Email verified. You can now log in." });
     } catch (error) {
         console.error("Email verification error:", error);
@@ -1148,8 +1144,7 @@ app.post("/resend-verification", authLimiter, async (req, res) => {
             return res.json({ success: true, message: "If that account needs verification, a new email has been sent." });
         }
 
-        const rawToken = crypto.randomBytes(32).toString("hex");
-        const tokenHash = crypto.createHash("sha256").update(rawToken).digest("hex");
+        const { rawToken, tokenHash } = createAuthToken();
         const expiresAt = new Date(Date.now() + 60 * 60 * 1000).toISOString();
 
         db.prepare(`
@@ -1157,7 +1152,7 @@ app.post("/resend-verification", authLimiter, async (req, res) => {
             VALUES (?, ?, ?, ?)
         `).run(user.id, tokenHash, expiresAt, new Date().toISOString());
 
-        const verifyUrl = `${FRONTEND_ORIGIN}/verify-email.html?token=${rawToken}`;
+        const verifyUrl = `${FRONTEND_ORIGIN}/verify-email?token=${encodeURIComponent(rawToken)}`
 
         await mailTransporter.sendMail({
             from: `"Hiro Store" <${process.env.SMTP_USER}>`,
@@ -4876,8 +4871,7 @@ app.post("/api/admin/customers/:userId/send-verification", requireAdmin, async (
             return res.status(400).json({ success: false, message: "This email is already verified." });
         }
 
-        const rawToken = crypto.randomBytes(32).toString("hex");
-        const tokenHash = crypto.createHash("sha256").update(rawToken).digest("hex");
+        const { rawToken, tokenHash } = createAuthToken();
         const createdAt = new Date().toISOString();
         const expiresAt = new Date(Date.now() + 60 * 60 * 1000).toISOString();
 
@@ -4886,7 +4880,7 @@ app.post("/api/admin/customers/:userId/send-verification", requireAdmin, async (
             VALUES (?, ?, ?, ?)
         `).run(customer.id, tokenHash, expiresAt, createdAt);
 
-        const verifyUrl = `${FRONTEND_ORIGIN}/verify-email.html?token=${encodeURIComponent(rawToken)}`;
+        const verifyUrl = `${FRONTEND_ORIGIN}/verify-email?token=${encodeURIComponent(rawToken)}`
 
         await mailTransporter.sendMail({
             from: `"Hiro Store" <${process.env.SMTP_USER}>`,
@@ -4912,8 +4906,7 @@ app.post("/api/admin/customers/:userId/send-password-reset", requireAdmin, async
         const customer = hiroAdminCustomerId(req, res);
         if (!customer) return;
 
-        const rawToken = crypto.randomBytes(32).toString("hex");
-        const tokenHash = crypto.createHash("sha256").update(rawToken).digest("hex");
+        const { rawToken, tokenHash } = createAuthToken();
         const createdAt = new Date().toISOString();
         const expiresAt = new Date(Date.now() + 30 * 60 * 1000).toISOString();
 
