@@ -1059,7 +1059,6 @@ app.post("/signup", authLimiter, async (req, res) => {
             created_at: createdAt
         });
 
-        db.prepare("DELETE FROM email_verification_tokens WHERE user_id = ? AND used = 0").run(user.id);
         const { rawToken, tokenHash } = createAuthToken();
         const expiresAt = new Date(Date.now() + 60 * 60 * 1000).toISOString();
 
@@ -1070,29 +1069,29 @@ app.post("/signup", authLimiter, async (req, res) => {
 
         const verifyUrl = `${FRONTEND_ORIGIN}/verify-email?token=${encodeURIComponent(rawToken)}`
 
+        let verificationEmailSent = true;
         try {
             await mailTransporter.sendMail({
                 from: `"Hiro Store" <${process.env.SMTP_USER}>`,
                 to: cleanEmail,
                 subject: "Verify your Hiro Store account",
-                html: `
-                    <p>Hi ${cleanName},</p>
-                    <p>Thanks for signing up at Hiro Store. Please verify your email to activate your account:</p>
-                    <p><a href="${verifyUrl}">${verifyUrl}</a></p>
-                    <p>This link expires in 1 hour.</p>
-                    <p>Don't see this email? Check your Spam or Junk folder.</p>
-                `
+                html: "<p>Hi " + escapeHtmlForEmail(cleanName) + ",</p>" +
+                    "<p>Thanks for signing up at Hiro Store. Please verify your email to activate your account:</p>" +
+                    "<p><a href=\"" + verifyUrl + "\">Verify your email address</a></p>" +
+                    "<p>This link expires in 1 hour. Check your Spam or Junk folder if you cannot see it.</p>"
             });
         } catch (mailError) {
-            console.error("Verification email failed to send:", mailError);
+            verificationEmailSent = false;
+            console.error("Verification email failed to send:", mailError.message);
         }
 
         console.log(`New customer account created (pending verification): ${cleanEmail}`);
 
         return res.status(201).json({
             success: true,
-            message: "Account created. Please check your email to verify your account before logging in.",
-            requiresVerification: true
+            message: verificationEmailSent ? "Account created. Please check your email to verify your account before logging in." : "Your account was created, but the verification email could not be sent. Use Resend verification email below.",
+            requiresVerification: true,
+            verificationEmailSent
         });
     } catch (error) {
         console.error("Signup error:", error);
@@ -1144,6 +1143,7 @@ app.post("/resend-verification", authLimiter, async (req, res) => {
             return res.json({ success: true, message: "If that account needs verification, a new email has been sent." });
         }
 
+        db.prepare("DELETE FROM email_verification_tokens WHERE user_id = ? AND used = 0").run(user.id);
         const { rawToken, tokenHash } = createAuthToken();
         const expiresAt = new Date(Date.now() + 60 * 60 * 1000).toISOString();
 
