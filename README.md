@@ -56,7 +56,9 @@ Important implementation implications:
 - Nexus admin requests and reconciliation now fail closed unless the configured hostname is the Nexus sandbox hostname. Production Nexus calls are disabled in this phase.
 - Added `tests/nexus-order-store.test.js` for persistence, duplicate delivery, out-of-order status protection, unmatched events, response-shape normalization and polling updates.
 
-**Important:** these changes are committed to the feature branch but have not yet been pulled, run or verified locally. The app still does not submit supplier orders from customer checkout. That will remain gated until Monnify payment verification is implemented.
+**Local test feedback (17 Dec 2026):** the first full run reported four failures in the newly added webhook-store tests. Inspection identified an extra `event` wrapper in the test fixture; the fixture has now been corrected in commit `7208ace2372b0e269aaefdbc0fff991f0414335f`. The user still needs to pull that correction and rerun the Nexus tests. The full suite also reported the two previously known unrelated rewards/FZR failures (`fzr-catalogue` missing and rewards schema block assertion). The user’s intentional deletion of `docs/IMPLEMENTATION_STATUS.md` remains preserved.
+
+**Important:** these changes are committed to the feature branch but have not yet been fully verified locally. The app still does not submit supplier orders from customer checkout. That will remain gated until Monnify payment verification is implemented.
 
 #### Remaining Nexus sandbox verification
 
