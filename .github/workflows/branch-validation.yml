@@ -1,0 +1,39 @@
+name: Branch validation
+
+on:
+  push:
+    branches:
+      - feature/nexus-v3-sandbox
+  pull_request:
+    branches:
+      - feature/nexus-v3-sandbox
+
+permissions:
+  contents: read
+
+jobs:
+  nexus-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: node --test tests/nexus-client.test.js tests/nexus-order-store.test.js tests/nexus-catalogue-mapping.test.js
+      - run: npm run nexus:catalogue:validate
+
+  storefront-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: storefront-next/package-lock.json
+      - run: npm ci
+        working-directory: storefront-next
+      - run: npm run build
+        working-directory: storefront-next
