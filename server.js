@@ -1725,122 +1725,27 @@ Hiro Store`,
 
 app.post("/reset-password", passwordResetLimiter, async (req, res) => {
     try {
-        const token = String(
-            req.body?.token || ""
-        ).trim();
-
-        const newPassword = String(
-            req.body?.password || ""
-        );
-
-        if (!token) {
-            return res.status(400).json({
-                success: false,
-                message: "Reset token is required."
-            });
-        }
-
-        if (newPassword.length < 8) {
-            return res.status(400).json({
-                success: false,
-                message:
-                    "Password must be at least 8 characters."
-            });
-        }
-
-        const tokenHash =
-            crypto
-                .createHash("sha256")
-                .update(token)
-                .digest("hex");
-
-        const resetRecord = db.prepare(`
-            SELECT
-                id,
-                user_id,
-                expires_at,
-                used
-            FROM password_reset_tokens
-            WHERE token_hash = ?
-            LIMIT 1
-        `).get(tokenHash);
-
-        if (!resetRecord) {
-            return res.status(400).json({
-                success: false,
-                message:
-                    "This password reset link is invalid."
-            });
-        }
-
-        if (resetRecord.used) {
-            return res.status(400).json({
-                success: false,
-                message:
-                    "This password reset link has already been used."
-            });
-        }
-
-        if (
-            new Date(resetRecord.expires_at)
-                .getTime() < Date.now()
-        ) {
-            return res.status(400).json({
-                success: false,
-                message:
-                    "This password reset link has expired."
-            });
-        }
-
-        const passwordHash =
-            await bcrypt.hash(
-                newPassword,
-                12
-            );
-
-        const updatePassword =
-            db.transaction(() => {
-
-                db.prepare(`
-                    UPDATE users
-                    SET password_hash = ?
-                    WHERE id = ?
-                `).run(
-                    passwordHash,
-                    resetRecord.user_id
-                );
-
-                db.prepare(`
-                    UPDATE password_reset_tokens
-                    SET used = 1
-                    WHERE id = ?
-                `).run(
-                    resetRecord.id
-                );
-            });
-
-        updatePassword();
-
-        return res.json({
-            success: true,
-            message:
-                "Your password has been reset successfully."
+        const token = String(req.body?.token || "").trim();
+        const newPassword = String(req.body?.password || "");
+        if (!token || token.length > 256) return res.status(400).json({ success: false, message: "Reset token is required." });
+        if (newPassword.length < 8) return res.status(400).json({ success: false, message: "Password must be at least 8 characters." });
+        const tokenHash = hashAuthToken(token);
+        const resetRecord = db.prepare("SELECT id, user_id, expires_at, used FROM password_reset_tokens WHERE token_hash = ? LIMIT 1").get(tokenHash);
+        if (!isAuthTokenUsable(resetRecord)) return res.status(400).json({ success: false, message: "This password reset link is invalid, expired or already used." });
+        const passwordHash = await bcrypt.hash(newPassword, 12);
+        const updatePassword = db.transaction(() => {
+            const consumed = db.prepare("UPDATE password_reset_tokens SET used = 1 WHERE id = ? AND used = 0 AND expires_at > ?").run(resetRecord.id, new Date().toISOString());
+            if (consumed.changes !== 1) return false;
+            db.prepare("UPDATE users SET password_hash = ? WHERE id = ?").run(passwordHash, resetRecord.user_id);
+            return true;
         });
-
+        if (!updatePassword()) return res.status(400).json({ success: false, message: "This password reset link is invalid, expired or already used." });
+        return res.json({ success: true, message: "Your password has been reset successfully." });
     } catch (error) {
-        console.error(
-            "Reset password error:",
-            error
-        );
-
-        return res.status(500).json({
-            success: false,
-            message:
-                "Unable to reset password."
-        });
+        console.error("Reset password error:", error);
+        return res.status(500).json({ success: false, message: "Unable to reset password." });
     }
 });
-
 
 /* =========================================================
    REQUIRE ADMIN
