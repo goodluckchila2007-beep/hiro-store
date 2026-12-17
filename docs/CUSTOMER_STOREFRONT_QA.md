@@ -16,11 +16,11 @@ This is the current customer-side working copy. The existing Express/SQLite back
 
 ## Still required before calling the customer storefront complete
 
-- Verify support conversation creation, message persistence, customer ownership checks, admin replies, resolve/reopen and rate limiting against a restored staging database.
+- Verify support conversation creation, message persistence, customer ownership checks, admin replies, resolve/reopen and rate limiting against a restored staging database. CI support schema tests pass, but staging database/browser workflows remain outstanding.
 
-1. Install the root and `storefront-next` dependencies in a network-enabled environment.
-2. Run the complete SQLite-backed test suite and resolve any failures.
-3. Run `npm run lint` and `npm run build` in `storefront-next`.
+1. CI has successfully installed root and `storefront-next` dependencies and run `npm run build` in `storefront-next`.
+2. Run the complete SQLite-backed test suite and resolve any legacy failures not included in the focused Nexus/support CI job.
+3. Run `npm run lint` in `storefront-next`.
 4. Start the backend against a restored staging database and run the Next.js storefront against it.
 5. Verify account creation, email verification, login/logout, saved game accounts, wishlist, coupons and order history.
 6. Verify all 10 categories against live staging catalogue data; never invent prices or availability.
