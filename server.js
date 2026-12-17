@@ -1814,6 +1814,28 @@ app.get("/api/game-account-listings", (req, res) => {
     }
 });
 
+app.post("/api/game-account-listings/:id/enquiries", (req, res) => {
+    try {
+        const buyerId = Number(req.session?.userId || 0);
+        if (!buyerId) return res.status(401).json({ success: false, message: "Sign in to send a buyer enquiry." });
+        const buyer = db.prepare("SELECT id, email_verified FROM users WHERE id = ? AND role = 'customer'").get(buyerId);
+        if (!buyer || Number(buyer.email_verified) !== 1) return res.status(403).json({ success: false, message: "A verified customer account is required to enquire." });
+        const listingId = Number(req.params.id);
+        const listing = Number.isSafeInteger(listingId) && listingId > 0 ? db.prepare("SELECT id, seller_user_id, status FROM game_account_listings WHERE id = ?").get(listingId) : null;
+        if (!listing || listing.status !== "approved") return res.status(404).json({ success: false, message: "This listing is not available for enquiries." });
+        if (Number(listing.seller_user_id) === buyerId) return res.status(409).json({ success: false, message: "You cannot enquire about your own listing." });
+        const message = String(req.body?.message || "").trim().slice(0, 2000);
+        if (message.length < 5) return res.status(400).json({ success: false, message: "Please enter an enquiry of at least 5 characters." });
+        const now = new Date().toISOString();
+        const result = db.prepare("INSERT INTO game_account_enquiries (listing_id, buyer_user_id, message, status, created_at, updated_at) VALUES (?, ?, ?, 'new', ?, ?)").run(listingId, buyerId, message, now, now);
+        db.prepare("INSERT INTO game_account_listing_events (listing_id, actor_user_id, actor_role, action, reason, created_at) VALUES (?, ?, 'buyer', 'enquiry_received', ?, ?)").run(listingId, buyerId, "Enquiry #" + result.lastInsertRowid, now);
+        return res.status(201).json({ success: true, enquiryId: Number(result.lastInsertRowid), message: "Your enquiry has been sent to HIRO STORE for follow-up." });
+    } catch (error) {
+        logger.error("Game account enquiry submission error:", error.message);
+        return res.status(500).json({ success: false, message: "Unable to send this enquiry." });
+    }
+});
+
 app.post("/api/game-account-listings", (req, res) => {
     try {
         const userId = Number(req.session?.userId || 0);
@@ -1921,6 +1943,29 @@ app.patch("/api/admin/game-account-listings/:id", requireAdmin, (req, res) => {
 });
 
 
+app.get("/api/admin/game-account-enquiries", requireAdmin, (req, res) => {
+    try {
+        const enquiries = db.prepare("SELECT e.id, e.listing_id AS listingId, e.message, e.status, e.created_at AS createdAt, l.public_ref AS publicRef, l.title AS listingTitle, l.game, b.name AS buyerName, b.email AS buyerEmail FROM game_account_enquiries e JOIN game_account_listings l ON l.id = e.listing_id JOIN users b ON b.id = e.buyer_user_id ORDER BY e.created_at DESC LIMIT 300").all();
+        return res.json({ success: true, enquiries });
+    } catch (error) {
+        logger.error("Admin game account enquiries error:", error.message);
+        return res.status(500).json({ success: false, message: "Unable to load buyer enquiries." });
+    }
+});
+
+app.patch("/api/admin/game-account-enquiries/:id", requireAdmin, (req, res) => {
+    try {
+        const id = Number(req.params.id), status = String(req.body?.status || "").trim().toLowerCase();
+        if (!Number.isSafeInteger(id) || id < 1) return res.status(400).json({ success: false, message: "Invalid enquiry ID." });
+        if (!["new", "contacted", "closed"].includes(status)) return res.status(400).json({ success: false, message: "Invalid enquiry status." });
+        const updated = db.prepare("UPDATE game_account_enquiries SET status = ?, updated_at = ? WHERE id = ?").run(status, new Date().toISOString(), id);
+        if (!updated.changes) return res.status(404).json({ success: false, message: "Enquiry not found." });
+        return res.json({ success: true, message: "Enquiry updated." });
+    } catch (error) {
+        logger.error("Admin buyer enquiry update error:", error.message);
+        return res.status(500).json({ success: false, message: "Unable to update enquiry." });
+    }
+});
 
 app.get("/api/admin/catalogue", requireAdmin, (req, res) => {
     try {
