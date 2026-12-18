@@ -23,7 +23,7 @@ jobs:
       - run: npm ci
       - name: Check Express API syntax
         run: node --check server.js
-      - run: node --test tests/nexus-client.test.js tests/nexus-order-store.test.js tests/nexus-catalogue-mapping.test.js tests/support-store.test.js tests/game-categories.test.js tests/auth-token-utils.test.js tests/customer-auth-workflow.test.js tests/game-account-review.test.js tests/game-account-store.test.js tests/game-account-transactions.test.js tests/monnify-client.test.js
+      - run: node --test tests/nexus-client.test.js tests/nexus-order-store.test.js tests/nexus-catalogue-mapping.test.js tests/nexus-admin-catalogue.test.js tests/support-store.test.js tests/game-categories.test.js tests/auth-token-utils.test.js tests/customer-auth-workflow.test.js tests/game-account-review.test.js tests/game-account-store.test.js tests/game-account-transactions.test.js tests/monnify-client.test.js
       - run: npm run nexus:catalogue:validate
 
   storefront-build:
