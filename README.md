@@ -476,3 +476,14 @@ Keep credentials in the untracked root `.env`. Never commit `.env`, Nexus Shop t
 - The development bypass applies to newly registered accounts only. Existing pending accounts are not silently verified. The normal customer login, seller listing, buyer transaction, admin listing review and transaction state controls remain in place.
 - Updated the public game-account marketplace, seller submission and account-sale transaction-centre screens to use the storefront's navy, lime and cyan brand palette rather than the previous light blue/white operations palette. The seller fee remains visibly highlighted as a fee disclosure.
 - Test locally with a separate customer account. Do not enable this switch in a deployed environment. No production customer records, bank details, payments, supplier orders, settings or deployments were changed.
+
+
+
+### Monnify sandbox client foundation
+
+- Added a server-side Monnify API client locked to `https://sandbox.monnify.com`; it rejects live Monnify hosts and requires private `MONNIFY_API_KEY`, `MONNIFY_SECRET_KEY` and `MONNIFY_CONTRACT_CODE` values.
+- The client supports Basic-auth token acquisition/caching, hosted checkout transaction initialization, server-side transaction lookup by payment or transaction reference, NGN paid-amount validation, and a constant-time SHA-512 HMAC webhook-signature helper.
+- Added isolated mocked-fetch tests for sandbox host lock, credential handling, token caching, transaction initialization, verification, exact amount/status checks and webhook HMAC validation.
+- **Not wired to storefront checkout yet:** cart checkout remains disabled. No payment initialization endpoint, payment webhook route, paid-order transition or Nexus fulfilment trigger has been enabled. This is intentional until pricing, order/payment persistence, and the full payment-to-fulfilment sequence are reviewed and tested.
+- Monnify documents the sandbox host, API-first auth/initialization flow and server-side verification; never treat the browser redirect as proof of payment. Webhook signatures are absent in sandbox, so sandbox events must be reconciled with the verification API. Production signatures must be validated before processing.
+- Next integration work: add durable payment-attempt records and idempotent payment webhook/reconciliation routes, wire the storefront to a server-calculated order total, then gate Nexus sandbox order creation strictly on server-verified Monnify payment. Do not enable production checkout or production Nexus orders.
