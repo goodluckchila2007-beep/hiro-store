@@ -13,7 +13,7 @@ This README is the project's handover log. Update it after every meaningful impl
 - **API:** Node.js and Express in `server.js`.
 - **Data:** SQLite.
 - **Current integration approach:** Nexus sandbox for order-flow development and testing; production Nexus may be inspected read-only for the real catalogue and wholesale prices, subject to the safety limits below.
-- **Payments:** Monnify sandbox integration is pending.
+- **Payments:** Monnify sandbox API client foundation is implemented; checkout/payment-attempt persistence and webhook routes remain pending.
 - **Deployment:** Not approved; no deployment has been performed as part of this work.
 
 ## Product scope and decisions
