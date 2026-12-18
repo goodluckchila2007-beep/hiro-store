@@ -504,3 +504,13 @@ Keep credentials in the untracked root `.env`. Never commit `.env`, Nexus Shop t
 - **Verification pending:** fresh GitHub Actions run and browser QA. Do not mark the implementation production-ready until CI, local database migration/recovery, admin browser workflow and storefront gating are verified.
 
 **Current safety state:** this code only imports the committed read-only production snapshot into HIRO STORE's local product catalogue when an administrator clicks Import. It does not call the production Nexus API, submit an order, modify Nexus settings, initialize Monnify checkout or deploy the application.
+
+
+
+### CI verification — Nexus Admin catalogue milestone (2026-12-18)
+
+- GitHub Actions run [#50236523631](https://github.com/goodluckchila2007-beep/hiro-store/actions/runs/50236523631) completed successfully on commit `f5d5e17afe1f1d80a66a0cf781f3fcf82106fbee`.
+- Passed: Express `server.js` syntax check; focused Nexus, mapping, Admin importer, support, authentication, game-account and Monnify client tests; 340-product catalogue structural validation; Next.js production build and TypeScript checking.
+- The new Admin importer tests passed, including idempotent supplier refresh, retail-price/availability preservation, disabled-by-default imports, evidence-note requirements, explicit unreleased-product blocking and audit records.
+- Still required before using the local Admin import button: verify the additive SQLite migration against a copy of the user's existing local database, sign in and inspect the Admin catalogue in a browser, then perform desktop/mobile visual QA. Do not deploy or activate newly imported products as part of this verification.
+- The full historical `npm test` suite has not been certified by this focused workflow; previously documented FZR/rewards legacy failures remain separately unresolved.
