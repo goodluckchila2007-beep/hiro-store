@@ -123,6 +123,26 @@ test("region policy changes reset region approval, clear evidence and disable th
   db.close();
 });
 
+test("country policy changes also reset region approval and disable the product", () => {
+  const db = createDb();
+  importNexusSnapshot(db, products);
+  const source = products.find(item => item.metadata?.isReleased === true);
+  approveForRefreshTest(db, source.id);
+
+  const refreshed = products.map(item => item.id === source.id
+    ? { ...item, countryPolicy: { allowedCountries: ["NG"], __refreshTest: true } }
+    : item);
+  importNexusSnapshot(db, refreshed);
+
+  const afterRefresh = db.prepare("SELECT * FROM products WHERE nexus_product_id = ?").get(source.id);
+  assert.equal(afterRefresh.available, 0);
+  assert.equal(afterRefresh.nexus_region_confirmed, 0);
+  assert.equal(afterRefresh.nexus_fulfilment_confirmed, 1);
+  assert.equal(afterRefresh.nexus_release_confirmed, 1);
+  assert.equal(afterRefresh.nexus_confirmation_note, null);
+  db.close();
+});
+
 test("delivery requirement changes reset fulfilment approval, clear evidence and disable the product", () => {
   const db = createDb();
   importNexusSnapshot(db, products);
