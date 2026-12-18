@@ -1051,18 +1051,33 @@ app.post("/signup", authLimiter, async (req, res) => {
 
         const passwordHash = await bcrypt.hash(cleanPassword, 12);
         const createdAt = new Date().toISOString();
+        // Explicit local-development switch only. Production can never auto-verify new accounts.
+        const autoVerifyTestAccount =
+            process.env.NODE_ENV === "development" &&
+            process.env.DEV_AUTO_VERIFY_ACCOUNTS === "true";
 
         const result = db.prepare(`
             INSERT INTO users (name, email, phone, password_hash, role, created_at, email_verified)
-            VALUES (@name, @email, @phone, @password_hash, @role, @created_at, 0)
+            VALUES (@name, @email, @phone, @password_hash, @role, @created_at, @email_verified)
         `).run({
             name: cleanName,
             email: cleanEmail,
             phone: cleanPhone,
             password_hash: passwordHash,
             role: "customer",
-            created_at: createdAt
+            created_at: createdAt,
+            email_verified: autoVerifyTestAccount ? 1 : 0
         });
+
+        if (autoVerifyTestAccount) {
+            console.log("Development-only auto-verification enabled for a new customer test account.");
+            return res.status(201).json({
+                success: true,
+                message: "Local test account created. Email verification is bypassed only on this development server.",
+                requiresVerification: false,
+                verificationEmailSent: false
+            });
+        }
 
         const { rawToken, tokenHash } = createAuthToken();
         const expiresAt = new Date(Date.now() + 60 * 60 * 1000).toISOString();
