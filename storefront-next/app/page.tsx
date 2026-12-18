@@ -59,7 +59,7 @@ export default function HomePage() {
         const query = params.toString();
         window.history.replaceState({}, '', window.location.pathname + (query ? `?${query}` : ''));
       }
-    } catch { /* Ignore an invalid local cart and start with an empty bag. */ }
+    } catch { /* Ignore an invalid local cart and start with an empty cart. */ }
     setCartLoaded(true);
   }, []);
 
@@ -156,7 +156,7 @@ export default function HomePage() {
       <header className="topbar">
         <Link className="brand" href="/" aria-label="Hiro Store home"><span className="brand-mark">H</span><span>hiro<span className="brand-light">store</span><small>YOUR GAME. YOUR WORLD.</small></span></Link>
         <nav className="main-nav"><a href="#games">Games</a><a href="#regions">Regions</a><a href="/accounts">Game Accounts</a><a href="/sell-account">Sell an Account</a><a href="/support">Customer Support</a><a href="#why-hiro">Why Hiro</a></nav>
-        <div className="top-actions"><span className="currency-pill">₦ NGN</span><button className="cart-link" onClick={() => setCartOpen(true)}>Bag <b>{cart.reduce((sum, line) => sum + line.qty, 0)}</b></button><Link className="account-link" href="/account"><span className="account-icon">◉</span><span>{authenticated ? 'My account' : 'Sign in'}</span></Link></div>
+        <div className="top-actions"><span className="currency-pill">₦ NGN</span><button className="cart-link" onClick={() => setCartOpen(true)} >Cart <b>{cart.reduce((sum, line) => sum + line.qty, 0)}</b></button><Link className="account-link" href="/account"><span className="account-icon">◉</span><span>{authenticated ? 'My account' : 'Sign in'}</span></Link></div>
       </header>
 
       <main>
@@ -202,7 +202,7 @@ export default function HomePage() {
           <div className="offers-grid">
             {loadingProducts && <div className="empty-state">Loading available offers…</div>}
             {!loadingProducts && products.filter(product => active.purchaseEnabled && product.available && Number(product.retailPriceNgn) > 0).map(product => <article className="offer-card" key={`${product.categoryId}-${product.offerId}`}>
-              <div className="offer-card-top"><span className="offer-tag">{active.region} REGION</span><span className="offer-spark">✦</span></div><h3>{product.title}</h3><p className="offer-restriction">{product.regionRestriction || product.supplierNote || active.restriction}</p><div className="offer-price">{money(Number(product.retailPriceNgn))}</div><div className="offer-actions"><button className="wishlist-btn" aria-label="Save to wishlist" aria-pressed={wishlistItems.some(item => item.categoryId === active.id && item.offerId === product.offerId)} onClick={() => toggleWishlist(product)}>{wishlistItems.some(item => item.categoryId === active.id && item.offerId === product.offerId) ? '♥' : '♡'}</button><button className="buy-btn" onClick={() => openCheckout(product)}>Add to bag <span>↗</span></button></div>
+              <div className="offer-card-top"><span className="offer-tag">{active.region} REGION</span><span className="offer-spark">✦</span></div><h3>{product.title}</h3><p className="offer-restriction">{product.regionRestriction || product.supplierNote || active.restriction}</p><div className="offer-price">{money(Number(product.retailPriceNgn))}</div><div className="offer-actions"><button className="wishlist-btn" aria-label="Save to wishlist" aria-pressed={wishlistItems.some(item => item.categoryId === active.id && item.offerId === product.offerId)} onClick={() => toggleWishlist(product)}>{wishlistItems.some(item => item.categoryId === active.id && item.offerId === product.offerId) ? '♥' : '♡'}</button><button className="buy-btn" onClick={() => openCheckout(product)}>Add to cart <span>↗</span></button></div>
             </article>)}
             {!loadingProducts && products.filter(product => active.purchaseEnabled && product.available && Number(product.retailPriceNgn) > 0).length === 0 && <div className="empty-state wide">Offers for this region will appear here as they are activated and priced. Choose another region above to explore.</div>}
           </div>
@@ -224,8 +224,8 @@ export default function HomePage() {
     <footer className="footer"><Link className="brand footer-brand" href="/"><span className="brand-mark">H</span><span>hiro<span className="brand-light">store</span><small>YOUR GAME. YOUR WORLD.</small></span></Link><span>© {new Date().getFullYear()} Hiro Store. Built for players.</span><div><Link href="/account">Account</Link><a href="/privacy-policy.html">Privacy</a><a href="/terms.html">Terms</a></div></footer>
     </div>
 
-    {cartOpen && <div className="modal-backdrop" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) setCartOpen(false); }}><section className="checkout-modal cart-modal" role="dialog" aria-modal="true" aria-labelledby="checkout-title"><button className="modal-close" onClick={() => setCartOpen(false)} aria-label="Close">×</button><div className="section-kicker">YOUR BAG / SECURE CHECKOUT</div><h2 id="checkout-title">Ready when you are.</h2>
-      {cart.length === 0 ? <div className="empty-state">Your bag is empty. Choose a game offer to get started.</div> : <form onSubmit={checkout}>
+    {cartOpen && <div className="modal-backdrop" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) setCartOpen(false); }}><section className="checkout-modal cart-modal" role="dialog" aria-modal="true" aria-labelledby="checkout-title"><button className="modal-close" onClick={() => setCartOpen(false)} aria-label="Close">×</button><div className="section-kicker">YOUR CART / SECURE CHECKOUT</div><h2 id="checkout-title">Ready when you are.</h2>
+      {cart.length === 0 ? <div className="empty-state">Your cart is empty. Choose a game offer to get started.</div> : <form onSubmit={checkout}>
       {cart.map(line => <div className="cart-line" key={line.key}><div className="cart-line-heading"><div><b>{line.product.title}</b><small>{line.category.name} · {line.category.restriction}</small><small className="cart-restriction">{line.product.regionRestriction || line.product.supplierNote || line.category.restriction}</small></div><button type="button" onClick={() => removeCartLine(line.key)}>Remove</button></div>
         {savedGameAccounts.some(account => account.categoryId === line.category.id) && <label className="form-field saved-account-select">Use a saved game account<select defaultValue="" onChange={event => applySavedGameAccount(line.key, event.target.value)}><option value="">Enter details manually</option>{savedGameAccounts.filter(account => account.categoryId === line.category.id).map(account => <option key={account.id} value={account.id}>{account.label}</option>)}</select></label>}
         {line.category.fields.map(field => <label className="form-field" key={`${line.key}-${field.key}`}>{field.label}{field.required && <i>*</i>}{field.type === 'select' ? <select required={field.required} value={cartFields[line.key]?.[field.key] || ''} onChange={event => updateCartField(line.key, field.key, event.target.value)}><option value="">Choose {field.label}</option>{field.options?.map(option => <option key={option} value={option}>{option}</option>)}</select> : <input required={field.required} value={cartFields[line.key]?.[field.key] || ''} onChange={event => updateCartField(line.key, field.key, event.target.value)} placeholder={`Enter ${field.label}`} />}</label>)}
