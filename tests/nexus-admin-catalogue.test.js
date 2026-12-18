@@ -192,54 +192,34 @@ test("source release status changes reset release approval and disable the produ
   db.close();
 });
 
-test("a Nexus product cannot activate until every approval and pricing gate passes", () => {
-  const base = {
-    retail_price_ngn: 500,
-    nexus_supplier_availability_confirmed: 1,
-    nexus_is_released: null,
-    nexus_release_confirmed: 1,
-    nexus_region_confirmed: 1,
-    nexus_fulfilment_confirmed: 1
-  };
+test("a Nexus product activates with a saved retail price and supplier availability", () => {
+  const base = { retail_price_ngn: 500, nexus_supplier_availability_confirmed: 1, nexus_is_released: null, nexus_release_confirmed: 0, nexus_region_confirmed: 0, nexus_fulfilment_confirmed: 0 };
   assert.equal(canActivateProduct(base), true);
-  assert.equal(canActivateProduct({ ...base, nexus_region_confirmed: 0 }), false);
-  assert.equal(canActivateProduct({ ...base, nexus_fulfilment_confirmed: 0 }), false);
-  assert.equal(canActivateProduct({ ...base, nexus_release_confirmed: 0 }), false);
   assert.equal(canActivateProduct({ ...base, nexus_is_released: 0 }), false);
+  assert.equal(canActivateProduct({ ...base, nexus_supplier_availability_confirmed: 0 }), false);
   assert.equal(canActivateProduct({ ...base, retail_price_ngn: 0 }), false);
 });
 
-test("admin confirmations require an evidence note and activation is audited", () => {
+test("Admin can save retail price and activate without repetitive product checklists", () => {
   const db = createDb();
   importNexusSnapshot(db, products);
-  const product = db.prepare("SELECT * FROM products WHERE nexus_product_id = ?").get("mlbb:diamonds-indonesia:3");
-  const missingNote = updateNexusProduct(db, {
-    id: product.id, actorUserId: 7, retailPriceNgn: 500,
-    regionConfirmed: true, fulfilmentConfirmed: true, releaseConfirmed: true
-  });
-  assert.equal(missingNote.status, 400);
-
-  const updated = updateNexusProduct(db, {
-    id: product.id, actorUserId: 7, retailPriceNgn: 500,
-    regionConfirmed: true, fulfilmentConfirmed: true, releaseConfirmed: true,
-    confirmationNote: "Confirmed with Nexus support for this exact offer."
-  });
-  assert.equal(updated.product.available, 0);
-  const activated = updateNexusProduct(db, { id: product.id, actorUserId: 7, enabled: true });
-  assert.equal(activated.product.available, 1);
-  assert.equal(db.prepare("SELECT COUNT(*) AS count FROM nexus_catalogue_audit WHERE product_row_id = ?").get(product.id).count, 2);
+  const source = products.find(item => item.metadata?.isReleased === true);
+  const product = db.prepare("SELECT * FROM products WHERE nexus_product_id = ?").get(source.id);
+  const updated = updateNexusProduct(db, { id: product.id, actorUserId: 7, retailPriceNgn: 1550, enabled: true });
+  assert.equal(updated.product.available, 1);
+  assert.equal(updated.product.retail_price_ngn, 1550);
+  assert.equal(updated.product.nexus_region_confirmed, 0);
+  assert.equal(updated.product.nexus_fulfilment_confirmed, 0);
+  assert.equal(db.prepare("SELECT COUNT(*) AS count FROM nexus_catalogue_audit WHERE product_row_id = ?").get(product.id).count, 1);
   db.close();
 });
 
-test("Nexus explicitly unreleased products cannot be manually overridden", () => {
+test("Nexus explicitly unreleased products remain blocked from activation", () => {
   const db = createDb();
   importNexusSnapshot(db, products);
   const source = products.find(item => item.metadata?.isReleased === false);
   const product = db.prepare("SELECT * FROM products WHERE nexus_product_id = ?").get(source.id);
-  const result = updateNexusProduct(db, {
-    id: product.id, actorUserId: 7, releaseConfirmed: true,
-    confirmationNote: "Attempted override of explicit source block."
-  });
+  const result = updateNexusProduct(db, { id: product.id, actorUserId: 7, retailPriceNgn: 500, enabled: true });
   assert.equal(result.status, 409);
   db.close();
 });

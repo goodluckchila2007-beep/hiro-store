@@ -576,3 +576,61 @@ body { background: #070a12; color: var(--white); }
 .hiro-nexus-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:13px}.hiro-nexus-actions button:disabled{opacity:.45;cursor:not-allowed}.hiro-admin-danger{border:1px solid #f1d5d5;background:#fff7f7;color:#a33b3b;border-radius:8px;padding:9px 12px;font-size:11px;font-weight:800;cursor:pointer}
 .hiro-nexus-pagination{display:flex;align-items:center;justify-content:flex-end;gap:8px;margin-top:15px;color:#78869a;font-size:10px}.hiro-nexus-pagination span{margin-right:auto}.hiro-nexus-pagination button{border:1px solid #dce4ee;background:#fff;border-radius:7px;padding:7px 10px;color:#34516f;font-size:10px;font-weight:700}.hiro-nexus-pagination button:disabled{opacity:.4;cursor:not-allowed}
 @media(max-width:760px){.hiro-nexus-price-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.hiro-nexus-filters{flex-direction:column}.hiro-nexus-filters select{min-width:0}.hiro-nexus-product{padding:12px}.hiro-nexus-product-head{flex-direction:column}.hiro-nexus-pagination{justify-content:space-between}.hiro-nexus-fx label{width:100%}}
+
+/* HIRO ADMIN refresh: calm midnight workspace, compact catalogue and clear motion */
+.hiro-admin-shell{min-height:100vh;background:#090f19;color:#e8eff8;font-family:var(--font,'Manrope',sans-serif)}
+.hiro-admin-sidebar{background:linear-gradient(180deg,#0d1929 0%,#101f34 100%);border-right:1px solid rgba(149,190,231,.12);box-shadow:12px 0 38px rgba(0,0,0,.22)}
+.hiro-admin-brand{color:#f2f7ff}.hiro-admin-sidebar nav button{color:#b9c8da;border:1px solid transparent;border-radius:9px;transition:background .22s,border-color .22s,transform .22s,box-shadow .22s}
+.hiro-admin-sidebar nav button:hover{background:rgba(112,177,232,.11);border-color:rgba(112,177,232,.16);transform:translateX(4px)}
+.hiro-admin-sidebar nav button.active{background:linear-gradient(105deg,rgba(55,132,204,.27),rgba(39,76,116,.28));border-color:rgba(110,180,239,.24);box-shadow:inset 3px 0 #7edcf0,0 7px 20px rgba(0,0,0,.12);color:#f2fbff}
+.hiro-admin-sidebar-bottom{border-color:rgba(180,207,237,.14)}.hiro-admin-sidebar-bottom span{color:#8fa4bc}.hiro-admin-sidebar-bottom b{color:#e8f1fb}
+.hiro-admin-main{min-width:0;background:radial-gradient(ellipse at 80% 0%,rgba(49,111,172,.12),transparent 36%),#0a111d}
+.hiro-admin-top{background:rgba(13,23,37,.92);border-color:rgba(167,196,226,.12);color:#eef5ff;backdrop-filter:blur(16px)}
+.hiro-admin-top span{color:#8ea5c0}.hiro-admin-top b{color:#eaf2fc}
+.hiro-admin-top button,.hiro-admin-outline,.hiro-admin-small-action{background:#14243a;border-color:#304963;color:#c9e1f8;transition:transform .2s,background .2s,border-color .2s,box-shadow .2s}
+.hiro-admin-top button:hover,.hiro-admin-outline:hover,.hiro-admin-small-action:hover{transform:translateY(-2px);background:#1b3451;border-color:#5c91bd;box-shadow:0 8px 22px rgba(0,0,0,.2)}
+.hiro-admin-top-actions .hiro-admin-logout{background:rgba(182,72,87,.1);border-color:rgba(220,116,128,.28);color:#ffb4bd}
+.hiro-admin-content{animation:hiro-admin-enter .38s cubic-bezier(.2,.75,.25,1) both}
+.hiro-admin-heading h1{color:#f1f6fd}.hiro-admin-heading p:not(.hiro-admin-kicker){color:#9badc2}
+.hiro-admin-panel,.hiro-admin-stat-grid article{background:linear-gradient(145deg,#142237,#101b2b);border:1px solid rgba(153,187,222,.14);box-shadow:0 15px 36px rgba(0,0,0,.16);color:#e8f0fa;transition:border-color .22s,transform .22s,box-shadow .22s}
+.hiro-admin-panel:hover,.hiro-admin-stat-grid article:hover{border-color:rgba(111,185,232,.28);box-shadow:0 18px 42px rgba(0,0,0,.22)}
+.hiro-admin-panel h2,.hiro-admin-stat-grid article b{color:#edf5ff}.hiro-admin-stat-grid small,.hiro-admin-panel-head span{color:#9aadc3}
+.hiro-admin-muted{color:#9aadc3}.hiro-admin-summary-grid div{background:#101c2c;border:1px solid rgba(156,187,220,.1)}
+.hiro-admin-summary-grid span{color:#9aadc3}.hiro-admin-summary-grid b{color:#eaf3ff}
+.hiro-admin-notice{background:rgba(75,157,211,.12);border:1px solid rgba(108,190,236,.22);color:#c9edff}
+.hiro-admin-table-wrap{border-color:rgba(153,187,222,.12)}.hiro-admin-table-wrap th{background:#17283d;color:#a9bdd3}.hiro-admin-table-wrap td{border-color:rgba(153,187,222,.1);color:#dce7f4}.hiro-admin-table-wrap td small{color:#92a6bd}
+.hiro-admin-button{background:linear-gradient(110deg,#72d8e8,#91bfff);color:#071522;border-radius:9px;padding:10px 15px;font-weight:900;box-shadow:0 7px 20px rgba(82,178,218,.13);transition:transform .2s,filter .2s,box-shadow .2s}
+.hiro-admin-button:hover:not(:disabled){transform:translateY(-2px);filter:brightness(1.07);box-shadow:0 12px 27px rgba(82,178,218,.22)}
+.hiro-admin-button:active:not(:disabled),.hiro-admin-top button:active,.hiro-admin-sidebar nav button:active{transform:scale(.97)}
+.hiro-admin-button:disabled{opacity:.42;cursor:not-allowed;box-shadow:none}
+.hiro-nexus-fx label{color:#b4c7dc;display:flex;align-items:center;gap:9px;min-width:0}
+.hiro-nexus-fx input,.hiro-nexus-filters input,.hiro-nexus-filters select,.hiro-nexus-product input:not([type=checkbox]){background:#0b1523;border:1px solid #30445c;color:#edf5ff;border-radius:9px;min-height:39px;transition:border-color .2s,box-shadow .2s}
+.hiro-nexus-fx input:focus,.hiro-nexus-filters input:focus,.hiro-nexus-filters select:focus,.hiro-nexus-product input:focus{outline:0;border-color:#74cfe3;box-shadow:0 0 0 3px rgba(103,202,226,.12)}
+.hiro-nexus-fx input{width:150px;padding:10px 12px}
+.hiro-nexus-filters{margin:14px 0}.hiro-nexus-filters input::placeholder{color:#758ba4}
+.hiro-nexus-product-list{gap:8px}
+.hiro-nexus-product{display:grid;grid-template-columns:minmax(190px,1.1fr) minmax(0,2.6fr);align-items:center;gap:12px;padding:12px 14px;border-radius:12px;background:linear-gradient(110deg,#14243a,#101b2a);border:1px solid rgba(149,187,224,.14);box-shadow:0 7px 18px rgba(0,0,0,.1);animation:hiro-admin-enter .32s ease both;transition:transform .2s,border-color .2s,box-shadow .2s}
+.hiro-nexus-product:hover{transform:translateY(-2px);border-color:rgba(110,197,232,.35);box-shadow:0 13px 27px rgba(0,0,0,.2)}
+.hiro-nexus-product-head{display:grid;gap:4px}.hiro-nexus-product-head b{color:#edf5ff;font-size:12px;line-height:1.45}.hiro-nexus-product-head small{color:#8fa5be;font-size:9px}
+.hiro-nexus-status{background:#202f43;color:#aebed0}.hiro-nexus-status.active{background:rgba(72,190,143,.13);color:#8de5bd;border:1px solid rgba(92,212,166,.22)}
+.nexus-product-controls{display:grid;grid-template-columns:minmax(105px,.9fr) minmax(130px,1fr) minmax(100px,.8fr) auto auto;align-items:end;gap:10px;min-width:0}
+.nexus-product-controls small{display:block;margin-bottom:6px;color:#8ea5bf;font-size:9px;font-weight:800;letter-spacing:.5px;text-transform:uppercase}
+.nexus-cost,.nexus-margin,.nexus-retail-field{min-width:0}.nexus-cost b,.nexus-margin b{display:block;color:#e7f1fd;font-size:11px}.nexus-cost span{display:block;margin-top:3px;color:#9eb4cb;font-size:10px}
+.nexus-retail-field input{width:100%;padding:8px 10px;font-size:11px}
+.nexus-active-switch{display:flex;align-items:center;gap:7px;min-height:38px;color:#c9d9ea;font-size:10px;font-weight:800;white-space:nowrap;cursor:pointer}
+.nexus-active-switch input{position:absolute;opacity:0;width:1px;height:1px}
+.nexus-switch-track{position:relative;width:34px;height:19px;flex:none;border-radius:99px;background:#34465b;transition:background .2s,box-shadow .2s}
+.nexus-switch-track:after{content:'';position:absolute;top:3px;left:3px;width:13px;height:13px;border-radius:50%;background:#d5e1ed;transition:transform .2s,background .2s}
+.nexus-active-switch input:checked+.nexus-switch-track{background:#278c82;box-shadow:0 0 0 3px rgba(39,140,130,.13)}
+.nexus-active-switch input:checked+.nexus-switch-track:after{transform:translateX(15px);background:#fff}
+.nexus-active-switch input:focus-visible+.nexus-switch-track{outline:2px solid #8de5f1;outline-offset:3px}
+.nexus-save-button{min-width:76px;min-height:37px;padding:8px 13px;font-size:10px}
+.nexus-source-warning{grid-column:1/-1;margin:0;color:#ffcc8b;font-size:10px}
+.nexus-count-pill,.nexus-catalogue-count{padding:8px 12px;border:1px solid rgba(117,192,229,.18);border-radius:10px;background:rgba(79,157,200,.09);color:#bceaff;font-size:10px}
+.nexus-catalogue-count{display:flex;align-items:center;gap:6px}.nexus-catalogue-count b{font-size:17px;color:#8ee3ef}.nexus-catalogue-count span{color:#a9bdd1}
+.hiro-nexus-pagination{color:#9eb1c7}.hiro-nexus-pagination button{background:#14243a;border-color:#30455d;color:#cfe0f2;transition:background .2s,transform .2s}.hiro-nexus-pagination button:hover:not(:disabled){background:#1d3855;transform:translateY(-1px)}
+.hiro-admin-danger{background:rgba(190,69,86,.12);border-color:rgba(223,118,130,.28);color:#ffb2bc}
+@keyframes hiro-admin-enter{from{opacity:0;transform:translateY(9px)}to{opacity:1;transform:translateY(0)}}
+@media(max-width:1050px){.hiro-nexus-product{grid-template-columns:1fr}.nexus-product-controls{grid-template-columns:repeat(3,minmax(0,1fr))}.nexus-active-switch{grid-column:1}.nexus-save-button{grid-column:3;grid-row:2;justify-self:end}}
+@media(max-width:680px){.hiro-nexus-fx label{width:auto;flex-wrap:wrap}.hiro-nexus-fx input{width:125px}.nexus-product-controls{grid-template-columns:repeat(2,minmax(0,1fr))}.nexus-active-switch{grid-column:1}.nexus-save-button{grid-column:2;grid-row:3}.hiro-nexus-product{padding:12px}.hiro-admin-panel-head{align-items:flex-start}}
+@media(prefers-reduced-motion:reduce){.hiro-admin-content,.hiro-nexus-product{animation:none!important;transition:none!important}.hiro-admin-shell *{scroll-behavior:auto!important}}
