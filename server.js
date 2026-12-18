@@ -1789,12 +1789,31 @@ app.post("/api/admin/login", authLimiter, async (req, res) => {
         }
         const username = String(req.body?.username || "").trim().toLowerCase();
         const password = String(req.body?.password || "");
-        if (!username || !password || username !== configuredAdminUsername.toLowerCase()) {
+        const usernameMatches = Boolean(username) && username === configuredAdminUsername.toLowerCase();
+
+        if (!usernameMatches || !password) {
+            logger.warn("[ADMIN LOGIN DIAGNOSTIC] Credential gate failed.", {
+                usernameProvided: Boolean(username),
+                passwordProvided: Boolean(password),
+                usernameMatches
+            });
             return res.status(401).json({ success: false, message: "Invalid administrator username or password." });
         }
+
         const user = db.prepare("SELECT id, name, email, role, password_hash FROM users WHERE email = ?")
             .get(configuredAdminEmail);
-        if (!user || user.role !== "admin" || !(await bcrypt.compare(password, user.password_hash))) {
+        const userFound = Boolean(user);
+        const roleMatches = Boolean(user && user.role === "admin");
+        const passwordMatches = Boolean(user && user.password_hash
+            ? await bcrypt.compare(password, user.password_hash)
+            : false);
+
+        if (!userFound || !roleMatches || !passwordMatches) {
+            logger.warn("[ADMIN LOGIN DIAGNOSTIC] Account verification failed.", {
+                userFound,
+                roleMatches,
+                passwordMatches
+            });
             return res.status(401).json({ success: false, message: "Invalid administrator username or password." });
         }
         await new Promise((resolve, reject) => req.session.regenerate(error => error ? reject(error) : resolve()));
