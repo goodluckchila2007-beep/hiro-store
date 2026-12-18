@@ -561,3 +561,18 @@ body { background: #070a12; color: var(--white); }
   .hiro-market-page>header{padding:0 18px}
   .hiro-market-page>header nav{gap:10px;font-size:10px}
 }
+
+
+/* Nexus catalogue and pricing workspace */
+.hiro-admin-catalogue{display:grid;gap:16px}.hiro-admin-catalogue .hiro-admin-panel{margin-top:0}
+.hiro-nexus-fx{display:flex;align-items:end;gap:12px;flex-wrap:wrap}.hiro-nexus-fx label{display:grid;gap:7px;min-width:220px;font-size:11px;color:#60718a;font-weight:700}
+.hiro-nexus-fx input,.hiro-nexus-filters input,.hiro-nexus-filters select,.hiro-nexus-product input:not([type=checkbox]){border:1px solid #dce4ee;border-radius:8px;padding:10px 12px;background:#fff;color:#23344d;font:inherit;min-width:0}
+.hiro-nexus-filters{display:flex;gap:10px;margin:12px 0 16px}.hiro-nexus-filters input{flex:1}.hiro-nexus-filters select{min-width:220px}
+.hiro-nexus-product-list{display:grid;gap:12px}.hiro-nexus-product{border:1px solid #e2e9f2;border-radius:11px;padding:15px;background:#fff;min-width:0}
+.hiro-nexus-product-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}.hiro-nexus-product-head>div{display:grid;gap:4px;min-width:0}.hiro-nexus-product-head b{font-size:13px;color:#20324b}.hiro-nexus-product-head small{font-size:10px;color:#7c899c;overflow-wrap:anywhere}
+.hiro-nexus-status{flex:none;border-radius:999px;padding:5px 9px;background:#f1f4f8;color:#66758b;font-size:10px;font-weight:800}.hiro-nexus-status.active{background:#e7f7ef;color:#167348}
+.hiro-nexus-price-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:14px 0}.hiro-nexus-price-grid>div{display:grid;gap:6px;min-width:0}.hiro-nexus-price-grid small{font-size:9px;color:#8190a4;text-transform:uppercase;letter-spacing:.4px}.hiro-nexus-price-grid b{font-size:12px;color:#243650;overflow-wrap:anywhere}.hiro-nexus-price-grid input{width:100%;font-size:12px}
+.hiro-nexus-approval{border-top:1px solid #edf1f6;padding-top:10px}.hiro-nexus-approval summary{cursor:pointer;color:#315f9c;font-size:11px;font-weight:800}.hiro-nexus-checks{display:flex;gap:16px;flex-wrap:wrap;margin:12px 0}.hiro-nexus-checks label{display:flex;align-items:center;gap:6px;font-size:11px;color:#43536a}.hiro-nexus-note{display:grid;gap:6px;font-size:10px;color:#65758c}.hiro-nexus-note input{width:100%}
+.hiro-nexus-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:13px}.hiro-nexus-actions button:disabled{opacity:.45;cursor:not-allowed}.hiro-admin-danger{border:1px solid #f1d5d5;background:#fff7f7;color:#a33b3b;border-radius:8px;padding:9px 12px;font-size:11px;font-weight:800;cursor:pointer}
+.hiro-nexus-pagination{display:flex;align-items:center;justify-content:flex-end;gap:8px;margin-top:15px;color:#78869a;font-size:10px}.hiro-nexus-pagination span{margin-right:auto}.hiro-nexus-pagination button{border:1px solid #dce4ee;background:#fff;border-radius:7px;padding:7px 10px;color:#34516f;font-size:10px;font-weight:700}.hiro-nexus-pagination button:disabled{opacity:.4;cursor:not-allowed}
+@media(max-width:760px){.hiro-nexus-price-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.hiro-nexus-filters{flex-direction:column}.hiro-nexus-filters select{min-width:0}.hiro-nexus-product{padding:12px}.hiro-nexus-product-head{flex-direction:column}.hiro-nexus-pagination{justify-content:space-between}.hiro-nexus-fx label{width:100%}}
