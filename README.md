@@ -514,3 +514,67 @@ Keep credentials in the untracked root `.env`. Never commit `.env`, Nexus Shop t
 - The new Admin importer tests passed, including idempotent supplier refresh, retail-price/availability preservation, disabled-by-default imports, evidence-note requirements, explicit unreleased-product blocking and audit records.
 - Still required before using the local Admin import button: verify the additive SQLite migration against a copy of the user's existing local database, sign in and inspect the Admin catalogue in a browser, then perform desktop/mobile visual QA. Do not deploy or activate newly imported products as part of this verification.
 - The full historical `npm test` suite has not been certified by this focused workflow; previously documented FZR/rewards legacy failures remain separately unresolved.
+
+## Local verification and database preflight (2026-12-18 to 2026-12-19)
+
+This section records the user's local verification work. These checks were performed against the local Windows checkout and local SQLite files; they are not GitHub Actions results and do not mean the application is production-ready.
+
+#### Repository and dependency state
+
+- The GitHub branch head was checked against commit `12f76051879c8ed00505a50f81949cdb0e0edec3`; the branch and that commit were identical at the time of this review.
+- The local root `npm ci` completed successfully and reported zero vulnerabilities.
+- The local storefront dependency install completed. The storefront initially reported two moderate audit findings; the user updated Next.js locally from `15.5.28` to `15.5.31`, after which `npm audit` reported zero vulnerabilities.
+- The local storefront production build on Next.js `15.5.31` completed successfully, including TypeScript checks and generation of 14 static pages/routes. The user also set `outputFileTracingRoot` in the local `storefront-next/next.config.ts` to remove Next.js's incorrect workspace-root warning.
+- **Local-only changes not yet committed to GitHub:** `storefront-next/package.json`, `storefront-next/package-lock.json` and `storefront-next/next.config.ts`. The GitHub branch still contains Next.js `15.5.28` and its existing Next config. Do not describe the local dependency/configuration changes as part of the GitHub branch until they are reviewed and committed.
+- The local working tree also contains the untracked `nexus-production-catalog-report.txt` and `admin-login-local.patch`. The login patch appears redundant with the show/hide password control already present in the current login page; do not apply it blindly. The stash created before the Nexus sync remains a recovery backup and must not be dropped until local work is reconciled.
+
+#### MLBB mapping preflight
+
+The user ran `npm run nexus:catalogue:validate` locally. Structural preflight passed with:
+
+- 340 products and 340 unique IDs; no duplicates.
+- 340 positive USD supplier prices.
+- 33 source categories mapped to 13 HIRO STORE destinations; no unmapped product IDs or categories.
+- 324 standard Player ID + Server ID delivery products and 16 separate-fulfilment/code products.
+- Amount types: 338 fixed-one and 2 variable/multiple.
+- Source availability is unknown for all 340 records (`available: null`).
+- Release metadata: 1 explicitly released, 1 explicitly unreleased and 338 unknown.
+- 11 products contain policy evidence; missing policy data must remain unknown.
+
+This is a structural preflight only. It is not supplier eligibility approval, a database import, or permission to publish products.
+
+#### Local SQLite backup and read-only inspection
+
+Before any database migration or import, the user created a cold-copy backup under:
+
+`backups/pre-nexus-20261218/`
+
+- `hiro-store.db`: 4,096 bytes.
+- `hiro-sessions.db`: 12,288 bytes.
+- Both copies passed Windows `fc /b` byte-for-byte comparison against their source files.
+- Read-only SQLite `integrity_check` returned `ok` for both databases.
+- The main database contains the existing `products`, `store_settings`, `users`, `orders`, game-account, support, wallet and other tables. The sessions database contains `sessions`.
+- Existing main-database row counts observed: `products` 0, `users` 2, `orders` 0 and `store_settings` 17. No customer data or credentials were copied into this README.
+- The existing `products` table has a unique constraint/index on `(category_id, offer_id)`, matching the Nexus importer's `ON CONFLICT(category_id, offer_id)` key.
+- These checks were read-only. The Nexus catalogue migration and 340-product import have **not** been run against the user's real database. The backup directory is local-only and must never be committed.
+
+#### Nexus importer review — outstanding before first import
+
+The current committed `lib/nexus-admin-catalogue.js` was reviewed alongside `tests/nexus-admin-catalogue.test.js` and the local database schema.
+
+- The migration adds Nexus-specific columns to the existing `products` table and creates `nexus_catalogue_audit`; it does not replace the table. The import uses a transaction and the existing unique key.
+- The importer sets new products to `available = 0` and `retail_price_ngn = 0`. Supplier availability confirmation is stored separately from the source API's unknown `available` field.
+- **Approval issue identified for correction:** the current importer derives `nexus_release_confirmed` as true when source metadata says `isReleased === true`. This conflates supplier release metadata with the separate explicit Admin confirmation required by the project's approval policy. New imports should leave Admin release confirmation pending until an Admin records it.
+- **Refresh review still required:** region and fulfilment confirmations can remain set when source policy or delivery requirements change. Before relying on refresh, add logic and tests to invalidate the relevant confirmation when its underlying source fields change, while preserving manually entered retail prices and keeping products disabled unless current approval remains valid.
+- The existing tests cover structural validation, disabled-by-default import, preservation of retail price/availability during refresh, activation gates, evidence notes, audit records and explicit unreleased-product blocking. The new refresh-invalidation behaviour has not yet been implemented or tested.
+- The local database schema and unique index have been inspected, but a migration/import test against a temporary copy of the user's real database is still pending. Do not run the import against the live local database until that test passes and the approval issues are addressed.
+
+#### Current safe handover point
+
+1. Keep GitHub as the source of truth; do not make untracked local code edits to the Nexus importer.
+2. Correct the Admin release-confirmation default and source-change invalidation in a reviewed GitHub commit, with regression tests.
+3. Test the additive migration and full 340-product import against a disposable copy of the verified database backup.
+4. Only after that test passes, plan a controlled local Admin catalogue review. Keep all imported products disabled, FX unset until configured, and retail prices manually controlled.
+5. Do not enable Monnify checkout, Nexus supplier orders, production fulfilment or deployment as part of this catalogue verification.
+
+No production Nexus order, production setting, live payment, customer record, payout, merge to the main branch or deployment was changed during these local checks.
