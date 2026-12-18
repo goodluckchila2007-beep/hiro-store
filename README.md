@@ -558,23 +558,28 @@ Before any database migration or import, the user created a cold-copy backup und
 - The existing `products` table has a unique constraint/index on `(category_id, offer_id)`, matching the Nexus importer's `ON CONFLICT(category_id, offer_id)` key.
 - These checks were read-only. The Nexus catalogue migration and 340-product import have **not** been run against the user's real database. The backup directory is local-only and must never be committed.
 
-#### Nexus importer review — outstanding before first import
+#### Nexus importer approval safeguards — implemented on GitHub
 
-The current committed `lib/nexus-admin-catalogue.js` was reviewed alongside `tests/nexus-admin-catalogue.test.js` and the local database schema.
+The importer and focused regression tests have now been updated directly on `feature/nexus-v3-sandbox`.
 
-- The migration adds Nexus-specific columns to the existing `products` table and creates `nexus_catalogue_audit`; it does not replace the table. The import uses a transaction and the existing unique key.
-- The importer sets new products to `available = 0` and `retail_price_ngn = 0`. Supplier availability confirmation is stored separately from the source API's unknown `available` field.
-- **Approval issue identified for correction:** the current importer derives `nexus_release_confirmed` as true when source metadata says `isReleased === true`. This conflates supplier release metadata with the separate explicit Admin confirmation required by the project's approval policy. New imports should leave Admin release confirmation pending until an Admin records it.
-- **Refresh review still required:** region and fulfilment confirmations can remain set when source policy or delivery requirements change. Before relying on refresh, add logic and tests to invalidate the relevant confirmation when its underlying source fields change, while preserving manually entered retail prices and keeping products disabled unless current approval remains valid.
-- The existing tests cover structural validation, disabled-by-default import, preservation of retail price/availability during refresh, activation gates, evidence notes, audit records and explicit unreleased-product blocking. The new refresh-invalidation behaviour has not yet been implemented or tested.
-- The local database schema and unique index have been inspected, but a migration/import test against a temporary copy of the user's real database is still pending. Do not run the import against the live local database until that test passes and the approval issues are addressed.
+- Every newly imported product now starts with `nexus_release_confirmed = 0`, even when Nexus metadata reports `isReleased: true`. Supplier release metadata and explicit Admin approval remain separate.
+- On refresh, an existing release confirmation is retained only if the source release status is unchanged. If it changes, release confirmation is reset.
+- Region confirmation is reset when either the source country policy or region restriction changes.
+- Fulfilment confirmation is reset when the source amount type or delivery-data requirements change.
+- If any of those approval-driving source fields change, the previous evidence note is cleared and the product is disabled (`available = 0`) so it cannot remain published under stale approval.
+- An explicitly unreleased source product is disabled on refresh as an additional safeguard.
+- If the approval-driving source fields are unchanged, existing manual retail price, availability and valid confirmations are preserved during a supplier price refresh.
+- The import remains transactional and idempotent using the existing unique key `(category_id, offer_id)`. It does not enable products or assign NGN retail prices during import.
+- Regression coverage now includes new-import release approval pending, unchanged-source approval preservation, country/region policy invalidation, delivery requirement invalidation, release-status invalidation, activation gates, evidence notes, audit records and explicit unreleased-product blocking.
+- **Verification still pending:** the latest GitHub Actions run must pass, and the additive migration plus full 340-product import must be tested against a disposable copy of the user's verified database backup. The real local database has not been migrated or imported.
 
 #### Current safe handover point
 
-1. Keep GitHub as the source of truth; do not make untracked local code edits to the Nexus importer.
-2. Correct the Admin release-confirmation default and source-change invalidation in a reviewed GitHub commit, with regression tests.
-3. Test the additive migration and full 340-product import against a disposable copy of the verified database backup.
-4. Only after that test passes, plan a controlled local Admin catalogue review. Keep all imported products disabled, FX unset until configured, and retail prices manually controlled.
-5. Do not enable Monnify checkout, Nexus supplier orders, production fulfilment or deployment as part of this catalogue verification.
+1. Keep GitHub as the source of truth. The importer and regression-test changes are committed on `feature/nexus-v3-sandbox`; do not independently edit these files in the local checkout.
+2. Confirm the GitHub Actions result for the latest code commit. If a test fails, fix the source/tests on GitHub and rerun CI.
+3. Pull the reviewed GitHub commits into the local checkout only after the user is ready to sync; preserve the existing stash and untracked report/patch.
+4. Test the additive migration and complete 340-product import against a disposable copy of `backups/pre-nexus-20261218/`, never the live database first.
+5. Only after that test passes, inspect the Admin catalogue. Keep products disabled, FX unset until configured, and retail prices manually controlled.
+6. Do not enable Monnify checkout, Nexus supplier orders, production fulfilment or deployment as part of this catalogue verification.
 
-No production Nexus order, production setting, live payment, customer record, payout, merge to the main branch or deployment was changed during these local checks.
+No production Nexus order, production setting, live payment, customer record, payout, merge to the main branch or deployment was changed during these checks.
