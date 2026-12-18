@@ -467,3 +467,12 @@ Keep credentials in the untracked root `.env`. Never commit `.env`, Nexus Shop t
 - New transaction schema fields store the independently checked bank-credit reference and admin verification note. The admin verification action requires both fields and writes an audit event.
 - No company account number has been hardcoded in GitHub, source files or README. Enter and confirm it only through the protected admin bank settings in the local/staging database.
 
+
+
+
+### Local customer-account testing and marketplace brand alignment
+
+- Added an explicit development-only signup switch: set `NODE_ENV=development` and `DEV_AUTO_VERIFY_ACCOUNTS=true` in the untracked local root `.env` to create local customer test accounts without the email-verification step. The backend checks both values; production mode cannot enable the bypass. New accounts created with the switch off retain the existing verification requirement.
+- The development bypass applies to newly registered accounts only. Existing pending accounts are not silently verified. The normal customer login, seller listing, buyer transaction, admin listing review and transaction state controls remain in place.
+- Updated the public game-account marketplace, seller submission and account-sale transaction-centre screens to use the storefront's navy, lime and cyan brand palette rather than the previous light blue/white operations palette. The seller fee remains visibly highlighted as a fee disclosure.
+- Test locally with a separate customer account. Do not enable this switch in a deployed environment. No production customer records, bank details, payments, supplier orders, settings or deployments were changed.
