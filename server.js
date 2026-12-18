@@ -2080,13 +2080,22 @@ app.get("/api/admin/catalogue", requireAdmin, (req, res) => {
         return res.json({
             success: true,
             products,
-            usdNgnRate: Number(getSetting("usd_ngn_rate", "1400")),
+            usdNgnRate: getSetting("nexus_usd_ngn_rate", "") ? Number(getSetting("nexus_usd_ngn_rate", "")) : null,
             importCount: products.filter(product => product.nexusProductId).length
         });
     } catch (error) {
         logger.error("Admin catalogue lookup error:", error.message);
         return res.status(500).json({ success: false, message: "Unable to load catalogue." });
     }
+});
+
+app.patch("/api/admin/catalogue/settings", requireAdmin, (req, res) => {
+    const rate = Number(req.body?.usdNgnRate);
+    if (!Number.isFinite(rate) || rate <= 0 || rate > 100000) {
+        return res.status(400).json({ success: false, message: "Enter a valid Nexus USD/NGN exchange rate." });
+    }
+    setSetting("nexus_usd_ngn_rate", String(rate));
+    return res.json({ success: true, usdNgnRate: rate, message: "Nexus exchange rate saved. Existing retail prices were not changed." });
 });
 
 app.post("/api/admin/catalogue/import-nexus", requireAdmin, (req, res) => {
@@ -2115,6 +2124,9 @@ app.patch("/api/admin/catalogue/:id", requireAdmin, (req, res) => {
             return res.status(400).json({ success: false, message: "Invalid product reference." });
         }
         const body = req.body || {};
+        if (body.enabled === true && !getSetting("nexus_usd_ngn_rate", "")) {
+            return res.status(409).json({ success: false, message: "Set the Nexus USD/NGN exchange rate before activating products." });
+        }
         const booleanOrUndefined = value => typeof value === "boolean" ? value : undefined;
         const result = updateNexusProduct(db, {
             id,
