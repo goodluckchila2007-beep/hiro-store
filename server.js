@@ -7,6 +7,8 @@ const { normalizeEvidenceReference, evaluateListingApproval } = require("./lib/g
 const { ensureGameAccountSchema, listPublicGameAccountListings, createGameAccountEnquiry } = require("./lib/game-account-store");
 const { getCategory, normalizePlayerFields } = require("./lib/game-categories");
 const { ensureNexusOrderSchema, recordNexusWebhook, applyNexusOrderSnapshot } = require("./lib/nexus-order-store");
+const { ensureNexusCatalogueSchema, importNexusSnapshot, updateNexusProduct } = require("./lib/nexus-admin-catalogue");
+const nexusProductionMapping = require("./mlbb-products-mapping.json");
 
 require("dotenv").config({
     path: path.join(__dirname, ".env")
@@ -1027,6 +1029,9 @@ db.exec(`
     )
 `);
 
+// Additive Nexus catalogue columns; imported offers remain disabled until
+// retail price, release, region and fulfilment checks are explicitly approved.
+ensureNexusCatalogueSchema(db);
 
 
 /* =========================================================
@@ -2045,14 +2050,87 @@ app.patch("/api/admin/game-account-enquiries/:id", requireAdmin, (req, res) => {
 
 app.get("/api/admin/catalogue", requireAdmin, (req, res) => {
     try {
-        const products = db.prepare(`SELECT id, category_id AS categoryId, offer_id AS offerId, title,
+        const rows = db.prepare(`SELECT id, category_id AS categoryId, offer_id AS offerId, title,
             supplier_price_usd AS supplierPriceUsd, retail_price_ngn AS retailPriceNgn,
-            available, supplier_note AS supplierNote, region_restriction AS regionRestriction
-            FROM products ORDER BY category_id ASC, id ASC LIMIT 1000`).all();
-        return res.json({ success: true, products });
+            available, supplier_note AS supplierNote, region_restriction AS regionRestriction,
+            nexus_product_id AS nexusProductId, nexus_source_category_id AS sourceCategoryId,
+            nexus_amount_type_json AS amountTypeJson, nexus_delivery_data_json AS deliveryDataJson,
+            nexus_country_policy_json AS countryPolicyJson, nexus_region_restriction_json AS regionRestrictionJson,
+            nexus_available AS sourceAvailable, nexus_is_released AS sourceReleased,
+            nexus_supplier_availability_confirmed AS supplierAvailabilityConfirmed,
+            nexus_release_confirmed AS releaseConfirmed, nexus_region_confirmed AS regionConfirmed,
+            nexus_fulfilment_confirmed AS fulfilmentConfirmed, nexus_confirmation_note AS confirmationNote,
+            nexus_source_updated_at AS sourceUpdatedAt
+            FROM products ORDER BY category_id ASC, id ASC LIMIT 1500`).all();
+        const parse = value => { try { return value == null ? null : JSON.parse(value); } catch { return null; } };
+        const products = rows.map(row => ({
+            ...row,
+            available: Boolean(row.available),
+            sourceAvailable: row.sourceAvailable == null ? null : Boolean(row.sourceAvailable),
+            sourceReleased: row.sourceReleased == null ? null : Boolean(row.sourceReleased),
+            supplierAvailabilityConfirmed: Boolean(row.supplierAvailabilityConfirmed),
+            releaseConfirmed: Boolean(row.releaseConfirmed),
+            regionConfirmed: Boolean(row.regionConfirmed),
+            fulfilmentConfirmed: Boolean(row.fulfilmentConfirmed),
+            amountType: parse(row.amountTypeJson),
+            deliveryData: parse(row.deliveryDataJson),
+            countryPolicy: parse(row.countryPolicyJson),
+            sourceRegionRestriction: parse(row.regionRestrictionJson)
+        }));
+        return res.json({
+            success: true,
+            products,
+            usdNgnRate: Number(getSetting("usd_ngn_rate", "1400")),
+            importCount: products.filter(product => product.nexusProductId).length
+        });
     } catch (error) {
         logger.error("Admin catalogue lookup error:", error.message);
         return res.status(500).json({ success: false, message: "Unable to load catalogue." });
+    }
+});
+
+app.post("/api/admin/catalogue/import-nexus", requireAdmin, (req, res) => {
+    try {
+        const report = importNexusSnapshot(db, nexusProductionMapping);
+        logger.info("Admin imported Nexus catalogue snapshot.", {
+            actorUserId: req.session.userId,
+            imported: report.imported,
+            sourceCategories: report.sourceCategoryCount
+        });
+        return res.json({
+            success: true,
+            message: "Nexus snapshot imported. New products remain disabled until individually approved.",
+            report
+        });
+    } catch (error) {
+        logger.error("Nexus catalogue import failed:", error.message);
+        return res.status(400).json({ success: false, message: error.message || "Unable to import Nexus catalogue." });
+    }
+});
+
+app.patch("/api/admin/catalogue/:id", requireAdmin, (req, res) => {
+    try {
+        const id = Number(req.params.id);
+        if (!Number.isSafeInteger(id) || id <= 0) {
+            return res.status(400).json({ success: false, message: "Invalid product reference." });
+        }
+        const body = req.body || {};
+        const booleanOrUndefined = value => typeof value === "boolean" ? value : undefined;
+        const result = updateNexusProduct(db, {
+            id,
+            actorUserId: req.session.userId,
+            retailPriceNgn: body.retailPriceNgn,
+            enabled: booleanOrUndefined(body.enabled),
+            regionConfirmed: booleanOrUndefined(body.regionConfirmed),
+            fulfilmentConfirmed: booleanOrUndefined(body.fulfilmentConfirmed),
+            releaseConfirmed: booleanOrUndefined(body.releaseConfirmed),
+            confirmationNote: body.confirmationNote
+        });
+        if (result.error) return res.status(result.status).json({ success: false, message: result.error });
+        return res.json({ success: true, message: "Nexus product settings saved.", product: result.product });
+    } catch (error) {
+        logger.error("Nexus catalogue product update failed:", error.message);
+        return res.status(500).json({ success: false, message: "Unable to update Nexus product." });
     }
 });
 
