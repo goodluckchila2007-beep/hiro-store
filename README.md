@@ -909,3 +909,10 @@ Existing Admin navigation recorded in this README includes Overview, Catalogue &
 - Added regression assertions for the current 340-product availability/release counts and null country/region policy evidence, so a refreshed catalogue that changes those facts requires review.
 - GitHub Actions run **50482154095** passed on commit `7feff1494983aec7bfe2c2b711bd3790f1dba342`: storefront build, API syntax check, all focused Nexus/catalogue/support/account/payment tests, USD/NGN calculation tests, Player ID response mapping tests and the 340-product catalogue preflight all passed.
 - Live production credential entry and a real account check remain the only external verification blockers in this phase. Keep the credential only in the local ignored `.env`; do not add it to GitHub, Render, source code or chat.
+
+
+### Admin settings controls and CLI default correction (2026-12-19)
+
+- Made the existing Admin Store Settings screen editable using the existing protected `PATCH /api/admin/settings` endpoint: maintenance mode, automatic fulfilment, maximum quantity, pending-order expiry, store announcement, notification email and notification toggles. Inputs are validated in the UI and server-side validation remains authoritative.
+- Corrected the read-only production Player ID CLI prompt so its default product ID matches the selected released standard MLBB product (`mlbb:diamonds-global:5532`); previously the prompt displayed that ID but Enter selected an Indonesia product instead.
+- No production credentials or Player IDs were entered, no real Player ID request was made, and no supplier order/payment/fulfilment was triggered. CI for these two latest commits is pending.
