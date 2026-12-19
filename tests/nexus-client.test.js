@@ -41,6 +41,21 @@ test("sends Shop authorization and fetches the v3 catalogue", async () => {
     assert.equal(captured.options.headers.Authorization, "Shop shop-id:test-secret");
 });
 
+test("checks a player using the Nexus v3 utility endpoint", async () => {
+    let captured;
+    const client = new NexusClient({
+        shopToken: "shop-id:test-secret",
+        fetch: async (url, options) => {
+            captured = { url: String(url), body: JSON.parse(options.body) };
+            return new Response(JSON.stringify({ success: true, playerName: "Test Player" }), { status: 200 });
+        }
+    });
+    const result = await client.checkPlayer("mlbb:diamonds-indonesia:3", { player_id: "123456", server: "1234" });
+    assert.equal(captured.url, DEFAULT_BASE_URL + "/api/v3/utils/player/check");
+    assert.deepEqual(captured.body, { productId: "mlbb:diamonds-indonesia:3", deliveryData: { player_id: "123456", server: "1234" } });
+    assert.equal(result.playerName, "Test Player");
+});
+
 test("creates an order with split disabled and a price ceiling", async () => {
     let sent;
     const client = new NexusClient({
