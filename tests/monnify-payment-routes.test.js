@@ -102,6 +102,9 @@ test("initializes sandbox checkout from server-side product pricing and stores a
   assert.equal(data.success, true);
   assert.equal(data.amountNgn, 2500);
   assert.equal(data.checkoutUrl, "https://checkout.monnify.com/test-session");
+  const redirectUrl = new URL(h.initializedRedirectUrl);
+  assert.equal(redirectUrl.pathname, "/payment/return");
+  assert.equal(redirectUrl.search, "");
   const order = h.db.prepare("SELECT * FROM orders WHERE order_id = ?").get(data.orderId);
   assert.equal(order.status, "Pending");
   assert.equal(order.amount_charged, 0);
