@@ -684,3 +684,24 @@ body { background: #070a12; color: var(--white); }
 .account-auth-page .checkout-submit:disabled{opacity:.62;cursor:wait}
 @media(max-width:600px){.hiro-toast-stack{right:12px;bottom:12px;width:calc(100vw - 24px)}.category-card:hover{transform:translateY(-3px)}}
 @media(prefers-reduced-motion:reduce){.category-card,.offer-card,.hiro-toast,.account-auth-page .auth-card,.offers-section.catalogue-transitioning .section-heading,.offers-section.catalogue-transitioning .offers-grid{animation:none!important;transition:none!important}.verify-player-btn:disabled{animation:none!important}.buy-btn:after,.primary-btn:after,.checkout-submit:after,.verify-player-btn:after{display:none}}
+
+
+/* Compact region-scoped pack selection and responsive cart feedback */
+.cart-link { display: inline-flex; align-items: center; gap: 7px; }
+.cart-link-icon { font-size: 1.05em; }
+.selected-pack-summary { display:flex; align-items:center; justify-content:space-between; gap:16px; padding:16px; margin:16px 0; border:1px solid rgba(120,150,190,.22); border-radius:16px; background:rgba(120,150,190,.07); }
+.selected-pack-summary div { display:flex; flex-direction:column; gap:5px; min-width:0; }
+.selected-pack-summary small { opacity:.68; }
+.selected-pack-summary b { overflow-wrap:anywhere; }
+.selected-pack-summary strong { white-space:nowrap; }
+.form-hint { margin:10px 0 18px; line-height:1.6; opacity:.78; }
+.cart-flight { position:fixed; z-index:200; top:22px; right:clamp(24px, 7vw, 110px); pointer-events:none; font-size:30px; color:#8be4ff; text-shadow:0 0 18px rgba(90,190,255,.85); animation:hiro-cart-flight .8s cubic-bezier(.2,.75,.25,1) both; }
+@keyframes hiro-cart-flight { 0% { transform:translate(-42vw, 55vh) scale(.55) rotate(-25deg); opacity:0; } 18% { opacity:1; } 100% { transform:translate(0,0) scale(.4) rotate(160deg); opacity:0; } }
+@media (max-width: 680px) {
+  .cart-link { gap:4px; padding-inline:9px; }
+  .cart-link-icon { display:none; }
+  .selected-pack-summary { align-items:flex-start; }
+  .selected-pack-summary strong { font-size:.95rem; }
+  .cart-flight { right:24px; }
+}
+@media (prefers-reduced-motion: reduce) { .cart-flight { animation:none; opacity:0; } }
