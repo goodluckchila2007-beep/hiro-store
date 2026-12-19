@@ -39,3 +39,18 @@ jobs:
         working-directory: storefront-next
       - run: npm run build
         working-directory: storefront-next
+      - name: Install Playwright and Chromium
+        run: |
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium
+        working-directory: storefront-next
+      - name: Inspect admin dashboard at desktop, tablet and mobile widths
+        run: node scripts/admin-browser-smoke.cjs
+        working-directory: storefront-next
+      - name: Upload admin browser screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: admin-browser-screenshots
+          path: storefront-next/admin-browser-artifacts/*.png
+          if-no-files-found: ignore
