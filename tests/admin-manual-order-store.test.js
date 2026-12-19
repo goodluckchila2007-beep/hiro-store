@@ -20,6 +20,7 @@ test("manual admin orders use a separate ID namespace and retain an audit trail"
     assert.equal(row.orderId, intent.orderId);
     assert.equal(row.orderType, "admin_personal");
     assert.equal(row.nexusOrderId, "N-1");
-    assert.equal(row.deliveryData.player_id, "123");
+    assert.equal(row.deliveryData, undefined);
+    assert.equal(JSON.parse(db.prepare("SELECT delivery_data_json FROM admin_manual_orders WHERE order_id = ?").get(id).delivery_data_json).player_id, "123");
     db.close();
 });
