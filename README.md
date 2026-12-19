@@ -883,3 +883,22 @@ Existing Admin navigation recorded in this README includes Overview, Catalogue &
 5. Keep instructions beginner-friendly and step-by-step. When giving Windows CMD instructions, put only executable commands in code blocks. Do not prefix commands with Markdown bullets or explanatory hyphens; the user previously pasted explanatory bullet lines into CMD and received “'-' is not recognized”.
 6. After each meaningful implementation, test, or decision, update this README with the date, exact files/commits, what passed, what remains unverified and safety impact.
 7. Once Nexus catalogue/purchase flow is settled, proceed to the game-account marketplace, then guided Admin review starting at Overview, following the user's direction.
+
+
+## Admin dashboard visual redesign — 2026-12-19
+
+The user rejected the existing admin dashboard typography, colours and overall presentation and approved a full admin visual refresh with:
+- **Hybrid visual direction:** light main workspace with a calm blue/grey palette.
+- **Light sidebar:** white navigation surface, subtle divider, blue active state.
+- **Typography:** Inter with system fallbacks; remove the admin's Arial typography.
+- **Visual system:** consistent spacing, restrained borders and shadows, readable tables, clearer KPI hierarchy, polished catalogue controls, accessible focus states and responsive navigation.
+- **Scope:** visual-only refresh of the existing admin experience. Preserve the existing API calls, authentication/session checks, catalogue activation safeguards, account moderation checks, payments and operational workflows.
+
+Implementation started on a separate branch so the user's working branch and local files are not overwritten:
+- Branch: `design/admin-hybrid-refresh` (based on `feature/nexus-v3-sandbox`).
+- Added `storefront-next/app/admin/admin-theme.css` with the new admin-only design system and responsive overrides.
+- Imported the stylesheet from `storefront-next/app/admin/page.tsx`.
+- Existing admin page functionality and data flows were not intentionally changed.
+- This is a remote GitHub branch only. Nothing has been sent to or applied in the user's local Windows checkout. No merge, deployment, production API action or checkout action was performed.
+
+**Verification still required:** run `npm run build:storefront`, run the existing tests, and visually inspect the admin at desktop/tablet/mobile widths. The new stylesheet has not yet been browser-verified. Do not merge or instruct the user to sync the branch until build/test and visual QA are complete and the user approves.
