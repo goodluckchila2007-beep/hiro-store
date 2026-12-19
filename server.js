@@ -411,6 +411,24 @@ db.pragma("foreign_keys = ON");
 // Additive Nexus tables; existing customer and payment records remain untouched.
 ensureNexusOrderSchema(db);
 ensureAdminManualOrderSchema(db);
+db.exec(`
+    CREATE TABLE IF NOT EXISTS admin_order_recovery_locks (
+        order_item_id INTEGER PRIMARY KEY,
+        external_id TEXT NOT NULL UNIQUE,
+        created_at TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS admin_order_recovery_events (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        order_id TEXT NOT NULL,
+        order_item_id INTEGER NOT NULL,
+        external_id TEXT NOT NULL,
+        actor_user_id INTEGER NOT NULL,
+        action TEXT NOT NULL,
+        reason TEXT NOT NULL,
+        created_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_admin_order_recovery_events_order ON admin_order_recovery_events(order_id, order_item_id, created_at);
+`);
 
 /* =========================================================
    CREATE ORDERS TABLE
@@ -3575,6 +3593,108 @@ app.get("/api/admin/orders/:orderId", requireAdmin, (req, res) => {
     } catch (error) {
         logger.error("Admin order detail lookup failed:", error.message);
         return res.status(500).json({ success: false, message: "Unable to load this order's details." });
+    }
+});
+
+app.post("/api/admin/orders/:orderId/items/:itemId/recover", requireAdmin, async (req, res) => {
+    const orderId = String(req.params.orderId || "").trim().slice(0, 120);
+    const itemId = Number(req.params.itemId);
+    const reason = String(req.body?.reason || "").trim().slice(0, 500);
+    if (!orderId || !Number.isSafeInteger(itemId) || itemId < 1 || req.body?.confirmOriginalFailure !== true || reason.length < 10) {
+        return res.status(400).json({ success: false, message: "Confirm the original failure and enter a recovery reason of at least 10 characters." });
+    }
+    let externalId = null;
+    let lockCreated = false;
+    try {
+        const order = db.prepare("SELECT order_id, status, amount_charged, paid_at FROM orders WHERE order_id = ?").get(orderId);
+        if (!order) return res.status(404).json({ success: false, message: "Customer order not found." });
+        if (!order.paid_at || Number(order.amount_charged || 0) <= 0 || ["Refunded", "Cancelled", "Failed"].includes(order.status)) {
+            return res.status(409).json({ success: false, message: "Recovery is only allowed for a confirmed paid customer order that has not been refunded or cancelled." });
+        }
+        const item = db.prepare("SELECT id, order_id, offer_id, fulfillment_status, player_id, server_id, player_fields_json FROM order_items WHERE id = ? AND order_id = ?").get(itemId, orderId);
+        if (!item) return res.status(404).json({ success: false, message: "Order item not found." });
+        if (String(item.fulfillment_status || "").toLowerCase() !== "failed") {
+            return res.status(409).json({ success: false, message: "Only an item explicitly marked Failed can be recovered. Pending or unknown outcomes must be reconciled first." });
+        }
+        const previous = db.prepare("SELECT * FROM supplier_orders WHERE order_item_id = ? ORDER BY created_at DESC, id DESC LIMIT 1").get(itemId);
+        if (!previous || previous.supplier_status !== "failed") {
+            return res.status(409).json({ success: false, message: "The latest supplier attempt is not confirmed failed. Reconcile the existing attempt before recovery." });
+        }
+        let deliveryData = {};
+        try { deliveryData = JSON.parse(item.player_fields_json || "{}"); } catch {}
+        if (!deliveryData || typeof deliveryData !== "object" || Array.isArray(deliveryData) || !Object.keys(deliveryData).length) {
+            deliveryData = { player_id: item.player_id || "", server: item.server_id || "" };
+        }
+        if (!Object.values(deliveryData).some(value => String(value || "").trim())) {
+            return res.status(409).json({ success: false, message: "This item has no saved delivery details. Manual review is required; no supplier request was sent." });
+        }
+        externalId = "hiro-recovery-" + crypto.randomUUID();
+        const now = new Date().toISOString();
+        const lock = db.prepare("INSERT OR IGNORE INTO admin_order_recovery_locks (order_item_id, external_id, created_at) VALUES (?, ?, ?)").run(itemId, externalId, now);
+        if (!lock.changes) return res.status(409).json({ success: false, message: "A recovery attempt is already being submitted or awaiting supplier reconciliation." });
+        lockCreated = true;
+        const requestHash = crypto.createHash("sha256").update(JSON.stringify({
+            product: previous.product_id, externalId, amount: previous.amount, deliveryData, allowSplit: false
+        })).digest("hex");
+        recordSupplierOrder(db, {
+            internalOrderId: orderId, orderItemId: itemId, externalId,
+            productId: previous.product_id, amount: previous.amount,
+            requestPayloadHash: requestHash, status: "pending", createdAt: now
+        });
+        db.prepare("UPDATE order_items SET fulfillment_status = 'Processing', fulfillment_error = ? WHERE id = ?")
+            .run("Recovery attempt submitted; awaiting Nexus confirmation.", itemId);
+        db.prepare("INSERT INTO admin_order_recovery_events (order_id, order_item_id, external_id, actor_user_id, action, reason, created_at) VALUES (?, ?, ?, ?, 'recovery_submitted', ?, ?)")
+            .run(orderId, itemId, externalId, req.session.userId, reason, now);
+        const nexus = createNexusSandboxClient();
+        try {
+            const response = await nexus.createOrder({
+                product: previous.product_id, externalId, amount: previous.amount,
+                deliveryData, allowSplit: false
+            });
+            const supplier = response?.order && typeof response.order === "object" ? response.order : response;
+            const nexusOrderId = supplier?.id == null ? null : String(supplier.id);
+            const status = ["pending", "completed", "failed", "partially_completed"].includes(String(supplier?.status))
+                ? String(supplier.status) : "pending";
+            const updatedAt = supplier?.updatedAt || new Date().toISOString();
+            db.prepare("UPDATE supplier_orders SET nexus_order_id = ?, supplier_status = ?, error_code = ?, supplier_updated_at = ?, updated_at = ? WHERE external_id = ?")
+                .run(nexusOrderId, status, supplier?.errorCode || null, updatedAt, updatedAt, externalId);
+            const fulfillmentStatus = status === "completed" ? "Completed" : status === "failed" ? "Failed" : status === "partially_completed" ? "Partially Completed" : "Processing";
+            db.prepare("UPDATE order_items SET fulfillment_status = ?, fulfillment_error = ? WHERE id = ?")
+                .run(fulfillmentStatus, status === "failed" ? (supplier?.errorCode || "Supplier reported failure.") : status === "pending" ? "Recovery submitted; awaiting supplier confirmation." : null, itemId);
+            if (status !== "pending") db.prepare("DELETE FROM admin_order_recovery_locks WHERE order_item_id = ?").run(itemId);
+            db.prepare("INSERT INTO admin_order_recovery_events (order_id, order_item_id, external_id, actor_user_id, action, reason, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)")
+                .run(orderId, itemId, externalId, req.session.userId, "supplier_response_" + status, reason, new Date().toISOString());
+            return res.status(201).json({ success: true, orderId, externalId, nexusOrderId, supplierStatus: status,
+                message: status === "pending" ? "Recovery submitted. Do not submit again until the supplier status is reconciled." : "Recovery attempt received a supplier status: " + status + "." });
+        } catch (error) {
+            const uncertain = !error.status || error.details?.cause === "timeout" || error.details?.cause === "network";
+            const nowFailed = new Date().toISOString();
+            if (uncertain) {
+                db.prepare("UPDATE order_items SET fulfillment_status = 'Processing', fulfillment_error = ? WHERE id = ?")
+                    .run("Supplier submission outcome unknown. Reconcile this exact external ID before any further action.", itemId);
+                db.prepare("INSERT INTO admin_order_recovery_events (order_id, order_item_id, external_id, actor_user_id, action, reason, created_at) VALUES (?, ?, ?, ?, 'submission_outcome_unknown', ?, ?)")
+                    .run(orderId, itemId, externalId, req.session.userId, reason, nowFailed);
+            } else {
+                db.prepare("UPDATE supplier_orders SET supplier_status = 'failed', error_code = ?, updated_at = ? WHERE external_id = ?")
+                    .run(error.errorCode || "SUPPLIER_REJECTED", nowFailed, externalId);
+                db.prepare("UPDATE order_items SET fulfillment_status = 'Failed', fulfillment_error = ? WHERE id = ?")
+                    .run(error.errorCode || "Supplier rejected the recovery request.", itemId);
+                db.prepare("DELETE FROM admin_order_recovery_locks WHERE order_item_id = ?").run(itemId);
+                db.prepare("INSERT INTO admin_order_recovery_events (order_id, order_item_id, external_id, actor_user_id, action, reason, created_at) VALUES (?, ?, ?, ?, 'submission_rejected', ?, ?)")
+                    .run(orderId, itemId, externalId, req.session.userId, reason, nowFailed);
+            }
+            return res.status(502).json({ success: false, orderId, externalId, submissionUnknown: uncertain,
+                message: uncertain ? "Supplier outcome is unknown. Do not resend; reconcile this external ID first." : "Supplier rejected the recovery request. Review the error before another attempt." });
+        }
+    } catch (error) {
+        if (lockCreated && externalId) {
+            const supplier = db.prepare("SELECT supplier_status FROM supplier_orders WHERE external_id = ?").get(externalId);
+            if (!supplier || supplier.supplier_status !== "pending") {
+                db.prepare("DELETE FROM admin_order_recovery_locks WHERE order_item_id = (SELECT order_item_id FROM supplier_orders WHERE external_id = ?)").run(externalId);
+            }
+        }
+        logger.error("Admin order recovery failed:", error.errorCode || error.status || error.name || error.message);
+        return res.status(500).json({ success: false, message: "Unable to prepare the recovery attempt. Check the order and supplier history." });
     }
 });
 
