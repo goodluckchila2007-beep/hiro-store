@@ -83,6 +83,43 @@ test("rejects invalid amounts, duplicate-shaped references and unsafe redirect U
     assert.equal(calls, 0);
 });
 
+test("re-authenticates once and retries an API request after a 401", async () => {
+    const calls = [];
+    let loginCount = 0;
+    const client = new MonnifyClient({
+        ...credentials,
+        fetch: async (url, options) => {
+            const address = String(url);
+            calls.push({ address, authorization: options.headers.Authorization });
+            if (address.endsWith("/api/v1/auth/login")) {
+                loginCount++;
+                return new Response(JSON.stringify({ requestSuccessful: true, responseBody: { accessToken: "token-" + loginCount, expiresIn: 3600 } }), { status: 200 });
+            }
+            if (options.headers.Authorization === "Bearer token-1") {
+                return new Response(JSON.stringify({ requestSuccessful: false, responseCode: "401", responseMessage: "Unauthorized" }), { status: 401 });
+            }
+            return new Response(JSON.stringify({ requestSuccessful: true, responseBody: { paymentStatus: "PAID", amountPaid: 2500, currencyCode: "NGN" } }), { status: 200 });
+        }
+    });
+    const result = await client.verifyTransaction({ paymentReference: "HIRO-TEST-000001" });
+    assert.equal(result.paymentStatus, "PAID");
+    assert.equal(loginCount, 2);
+    assert.deepEqual(calls.map(call => call.authorization), [
+        "Basic " + Buffer.from(credentials.apiKey + ":" + credentials.secretKey).toString("base64"),
+        "Bearer token-1",
+        "Basic " + Buffer.from(credentials.apiKey + ":" + credentials.secretKey).toString("base64"),
+        "Bearer token-2"
+    ]);
+});
+
+test("rejects an authentication response without a documented positive expiresIn", async () => {
+    const client = new MonnifyClient({
+        ...credentials,
+        fetch: async () => new Response(JSON.stringify({ requestSuccessful: true, responseBody: { accessToken: "token" } }), { status: 200 })
+    });
+    await assert.rejects(client.getAccessToken(), /valid access token/);
+});
+
 test("verifies a payment by paymentReference and returns the authoritative response body", async () => {
     const calls = [];
     const client = new MonnifyClient({
@@ -114,7 +151,7 @@ test("only confirms exact NGN PAID amounts, never pending or partial payments", 
     assert.equal(isVerifiedMonnifyPayment({ paymentStatus: "PAID", amountPaid: 2500, currencyCode: "USD" }, 2500), false);
 });
 
-test("verifies Monnify's SHA-512 HMAC against the exact raw webhook bytes", () => {
+test("HMAC helper checks SHA-512 for supplied bytes; Monnify signing input remains unconfirmed", () => {
     const raw = Buffer.from('{"eventType":"SUCCESSFUL_TRANSACTION","eventData":{"paymentStatus":"PAID"}}');
     const signature = crypto.createHmac("sha512", credentials.secretKey).update(raw).digest("hex");
     assert.equal(verifyMonnifyWebhook(raw, signature, credentials.secretKey), true);
