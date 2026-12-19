@@ -171,3 +171,101 @@
 }
 @media(max-width:420px){.hiro-admin-stat-grid,.hiro-admin-summary-grid{grid-template-columns:1fr}.hiro-admin-top-actions{gap:5px}.hiro-admin-top button{padding:7px 9px}.hiro-admin-heading h1{font-size:26px}}
 @media(prefers-reduced-motion:reduce){.hiro-admin-shell *{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
+
+
+/* Complete the hybrid system across login, support and account-sale operations. */
+.hiro-admin-login-page{
+  background:radial-gradient(ellipse at 82% 8%,rgba(40,104,189,.09),transparent 34%),
+    radial-gradient(ellipse at 8% 92%,rgba(40,104,189,.06),transparent 36%),#f5f7fb;
+  color:#172b4d;font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif
+}
+.hiro-admin-login-card{
+  width:min(100%,460px);padding:clamp(25px,5vw,42px);border:1px solid #e4eaf2;
+  border-radius:16px;background:#fff;box-shadow:0 18px 55px rgba(23,43,77,.09)
+}
+.hiro-admin-login-brand{color:#172b4d;font:800 13px Inter,ui-sans-serif,sans-serif;letter-spacing:.08em}
+.hiro-admin-login-brand span{background:#eaf2ff;color:#2868bd}
+.hiro-admin-login-card .hiro-admin-kicker{color:#477bb9}
+.hiro-admin-login-card h1{margin:8px 0 10px;color:#172b4d;font:700 clamp(28px,5vw,34px)/1.15 Inter,ui-sans-serif,sans-serif;letter-spacing:-.045em}
+.hiro-admin-login-copy{color:#78879d;font-size:12px;line-height:1.75}
+.hiro-admin-login-card label{color:#52647d;font-size:11px;font-weight:700}
+.hiro-admin-login-card input{min-height:43px;padding:11px 12px;border:1px solid #dce4ee;border-radius:8px;background:#fff;color:#263c59;font:500 12px Inter,ui-sans-serif,sans-serif}
+.hiro-admin-login-card input:focus{border-color:#7ba7d8;box-shadow:0 0 0 3px rgba(40,104,189,.1)}
+.hiro-admin-login-card form button{min-height:43px;padding:12px 15px;border-radius:8px;background:#2868bd;color:#fff;font:700 12px Inter,ui-sans-serif,sans-serif}
+.hiro-admin-login-card form button:hover{background:#1e549e}
+.hiro-admin-login-error{border-color:#f1d9de;background:#fff5f6;color:#ad4653}
+.hiro-admin-login-foot{color:#8794a7}
+.hiro-admin-login-back{color:#2868bd;font-weight:650}
+
+/* Support inbox is embedded inside the same admin workspace, not a second dashboard. */
+.hiro-admin-shell .admin-support-page{
+  min-height:0;margin:0;padding:0 0 8px;border:0;border-radius:0;background:transparent;
+  color:var(--admin-ink);font-family:inherit
+}
+.hiro-admin-shell .admin-support-titlebar{
+  max-width:none;margin:0;padding:0 0 17px;align-items:center
+}
+.hiro-admin-shell .admin-support-titlebar h1{font:700 18px/1.35 Inter,ui-sans-serif,sans-serif;letter-spacing:-.02em;color:#203754}
+.hiro-admin-shell .admin-support-titlebar p:not(.admin-support-eyebrow){font-size:11px;color:#78879d}
+.hiro-admin-shell .admin-support-open-count b{font-size:23px;color:#2868bd}
+.hiro-admin-shell .admin-support-workspace{
+  max-width:none;padding:0;grid-template-columns:minmax(230px,.78fr) minmax(0,1.6fr);
+  gap:12px;min-height:540px
+}
+.hiro-admin-shell .admin-support-queue,.hiro-admin-shell .admin-support-detail{
+  min-height:540px;border:1px solid #e6ebf2;border-radius:11px;box-shadow:0 3px 14px rgba(23,43,77,.035)
+}
+.hiro-admin-shell .admin-support-queue-top{padding:15px}
+.hiro-admin-shell .admin-support-queue-top b{font:700 13px Inter,ui-sans-serif,sans-serif;color:#203754}
+.hiro-admin-shell .admin-support-filters{padding:0 12px 12px}
+.hiro-admin-shell .admin-support-filters button{font:600 10px Inter,ui-sans-serif,sans-serif}
+.hiro-admin-shell .admin-support-thread{padding:13px}
+.hiro-admin-shell .admin-support-thread-line b{font:650 11px Inter,ui-sans-serif,sans-serif}
+.hiro-admin-shell .admin-support-preview{font-size:10px}
+.hiro-admin-shell .admin-support-detail-head{padding:17px 19px}
+.hiro-admin-shell .admin-support-detail-head h2{font:700 15px Inter,ui-sans-serif,sans-serif;color:#203754}
+.hiro-admin-shell .admin-support-detail-head p:not(.admin-support-eyebrow){font-size:10px}
+.hiro-admin-shell .admin-support-detail-actions button{min-height:34px;padding:8px 11px;border-radius:8px;font:650 10px Inter,ui-sans-serif,sans-serif}
+.hiro-admin-shell .admin-support-messages{max-height:540px;padding:18px;background:#f8fafd}
+.hiro-admin-shell .admin-support-message{border-radius:10px}
+.hiro-admin-shell .admin-support-message p{font-size:11px}
+.hiro-admin-shell .admin-support-reply{padding:15px 17px}
+.hiro-admin-shell .admin-support-reply label{font-size:10px}
+.hiro-admin-shell .admin-support-reply textarea{font:500 11px/1.6 Inter,ui-sans-serif,sans-serif}
+.hiro-admin-shell .admin-support-reply button{min-height:36px;padding:9px 13px;border-radius:8px;font:700 10px Inter,ui-sans-serif,sans-serif}
+.hiro-admin-shell .admin-support-footer{max-width:none;margin:12px 0 0;padding:0;color:#8794a7;font-size:9px}
+
+/* Account-sale transaction controls share the same form and table language. */
+.hiro-admin-workspace{gap:14px}
+.hiro-admin-workspace .hiro-admin-panel{border-radius:12px}
+.hiro-admin-form-grid{gap:12px}
+.hiro-admin-form-grid label,.hiro-admin-workspace label{color:#52647d;font:650 10px/1.5 Inter,ui-sans-serif,sans-serif}
+.hiro-admin-form-grid input,.hiro-admin-workspace input,.hiro-admin-workspace select{
+  min-height:38px;border-color:#dce4ee;border-radius:8px;color:#263c59;font:500 11px Inter,ui-sans-serif,sans-serif
+}
+.hiro-admin-bank-confirm{display:flex!important;align-items:flex-start;gap:8px;line-height:1.6}
+.hiro-admin-bank-confirm input{width:auto!important;min-height:0!important;margin-top:2px;accent-color:#2868bd}
+.hiro-admin-bank-state{margin:12px 0 0;color:#9a6a2d;font-size:10px}
+.hiro-admin-bank-state.confirmed{color:#16845b}
+.hiro-admin-verification{display:grid;gap:9px;flex:1 1 100%;padding:13px;border:1px solid #e6ebf2;border-radius:9px;background:#f8fafd}
+.hiro-admin-verification small{color:#77869b;font-size:10px;line-height:1.6}
+.hiro-admin-workspace details{overflow-wrap:anywhere}
+.hiro-admin-shell .hiro-admin-panel-head h2{font:700 15px/1.35 Inter,ui-sans-serif,sans-serif}
+.hiro-admin-shell .hiro-admin-table-wrap{max-width:100%}
+.hiro-admin-shell .hiro-admin-table-wrap td,.hiro-admin-shell .hiro-admin-table-wrap th{font-family:Inter,ui-sans-serif,sans-serif}
+@media(max-width:900px){
+ .hiro-admin-shell .admin-support-workspace{grid-template-columns:minmax(210px,.8fr) minmax(0,1.4fr)}
+}
+@media(max-width:700px){
+ .hiro-admin-shell .admin-support-titlebar{padding:0 0 13px}
+ .hiro-admin-shell .admin-support-workspace{grid-template-columns:1fr;min-height:0}
+ .hiro-admin-shell .admin-support-queue{min-height:230px;max-height:300px}
+ .hiro-admin-shell .admin-support-list{max-height:205px}
+ .hiro-admin-shell .admin-support-detail{min-height:480px}
+ .hiro-admin-shell .admin-support-detail-head{padding:14px;flex-wrap:wrap}
+ .hiro-admin-shell .admin-support-detail-actions{flex-direction:row;align-items:center}
+ .hiro-admin-shell .admin-support-messages{min-height:250px;max-height:420px;padding:13px}
+ .hiro-admin-shell .admin-support-reply{padding:13px}
+ .hiro-admin-shell .admin-support-reply>div{align-items:flex-start;flex-direction:column}
+ .hiro-admin-form-grid{grid-template-columns:1fr}
+}
