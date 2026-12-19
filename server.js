@@ -2480,6 +2480,16 @@ app.post("/api/admin/nexus/orders/:externalId/reconcile", requireAdmin, async (r
         const response = await nexus.getOrderByExternalId(externalId);
         const result = applyNexusOrderSnapshot(db, externalId, response);
         if (!result.matched) return res.status(404).json({ success: false, message: "No matching Nexus order was returned." });
+        if (result.applied) {
+            const manual = db.prepare("SELECT order_id FROM admin_manual_orders WHERE external_id = ?").get(externalId);
+            if (manual) updateManualOrderSubmission(db, {
+                orderId: manual.order_id, actorUserId: req.session.userId,
+                nexusOrderId: String(result.order.id), status: result.order.status,
+                errorCode: result.order.errorCode || null,
+                action: "supplier_status_reconciled",
+                note: "Supplier status refreshed from the existing Nexus external ID."
+            });
+        }
         return res.json({ success: true, applied: result.applied, stale: Boolean(result.stale), order: {
             id: String(result.order.id), externalId: result.order.externalId,
             status: result.order.status, updatedAt: result.order.updatedAt,
