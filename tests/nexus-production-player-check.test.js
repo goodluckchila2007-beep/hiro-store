@@ -71,3 +71,15 @@ test("production player-check client surfaces unsupported-product responses with
         error => error.status === 422 && error.errorCode === "PLAYER_CHECK_UNSUPPORTED"
     );
 });
+
+
+test("production player-check client reports network unavailability without exposing credentials", async () => {
+    const client = createNexusProductionPlayerCheckClient({
+        shopToken: "production-shop-id:production-test-secret",
+        fetch: async () => { throw new TypeError("simulated network failure"); }
+    });
+    await assert.rejects(
+        client.checkPlayer("mlbb:diamonds-indonesia:3", { player_id: "123456", server: "1234" }),
+        error => error.details?.cause === "network" && !String(error.message).includes("production-test-secret")
+    );
+});
