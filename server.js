@@ -2406,6 +2406,9 @@ app.post("/api/admin/manual-nexus-orders", requireAdmin, async (req, res) => {
         const productId = String(req.body?.productId || "").trim().slice(0, 180);
         const amount = Number(req.body?.amount ?? 1);
         const deliveryData = req.body?.deliveryData;
+        const accountIdentity = req.body?.accountIdentity && typeof req.body.accountIdentity === "object" ? req.body.accountIdentity : {};
+        const accountNickname = String(accountIdentity.nickname || "").trim().slice(0, 100) || null;
+        const accountCountry = String(accountIdentity.accountCountry || "").trim().slice(0, 80) || null;
         if (!["admin_personal", "admin_customer_assisted"].includes(orderType)) {
             return res.status(400).json({ success: false, message: "Choose whether this is an admin personal order or a customer-assisted order." });
         }
@@ -2451,7 +2454,7 @@ app.post("/api/admin/manual-nexus-orders", requireAdmin, async (req, res) => {
         const createIntentAndSupplier = db.transaction(() => {
             const created = createManualOrderIntent(db, {
                 orderType, purpose, productId, amount, deliveryData: safeDeliveryData,
-                createdBy: req.session.userId, now
+                accountNickname, accountCountry, createdBy: req.session.userId, now
             });
             const requestHash = crypto.createHash("sha256").update(JSON.stringify({
                 product: productId, externalId: created.externalId, amount, deliveryData: safeDeliveryData, allowSplit: false
@@ -3625,6 +3628,7 @@ app.get("/api/admin/orders/:orderId", requireAdmin, (req, res) => {
                         id: 0, title: manual.product_id, offerId: manual.product_id, categoryId: "Nexus manual",
                         priceNgn: 0, quantity: manual.amount, playerFields: deliveryData,
                         playerId: deliveryData.player_id || null, serverId: deliveryData.server || deliveryData.server_id || null,
+                        playerName: manual.account_nickname || null, playerRegion: manual.account_country || null,
                         supplierPriceUsd: 0, supplierCostNgn: 0,
                         fulfilmentStatus: manual.supplier_status, fulfilmentError: manual.error_code || null
                     }],
