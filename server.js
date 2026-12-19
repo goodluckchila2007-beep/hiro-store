@@ -3285,7 +3285,7 @@ app.get("/api/admin/orders", requireAdmin, (req, res) => {
                 server_id,
                 player_fields_json,
                 fulfillment_status,
-                fulfillment_error,
+                fulfillment_error
             FROM order_items
             WHERE order_id = ?
             ORDER BY id ASC
@@ -3382,6 +3382,71 @@ app.get("/api/admin/orders", requireAdmin, (req, res) => {
 /* =========================================================
    ADMIN — UPDATE ORDER STATUS
 ========================================================= */
+
+app.get("/api/admin/orders/:orderId", requireAdmin, (req, res) => {
+    try {
+        const orderId = String(req.params.orderId || "").trim().slice(0, 120);
+        if (!orderId) return res.status(400).json({ success: false, message: "Enter an order ID." });
+        const order = db.prepare(`
+            SELECT o.*, u.name AS customer_name, u.email AS customer_email, u.phone AS customer_phone
+            FROM orders o LEFT JOIN users u ON o.user_id = u.id
+            WHERE o.order_id = ? LIMIT 1
+        `).get(orderId);
+        if (!order) return res.status(404).json({ success: false, message: "Order not found." });
+        const items = db.prepare(`
+            SELECT id, title, price, quantity, category_id, offer_id, supplier_price_usd,
+                supplier_cost_ngn, player_id, server_id, player_fields_json,
+                fulfillment_status, fulfillment_error, fzr_order_id, fzr_status, fzr_fail_reason
+            FROM order_items WHERE order_id = ? ORDER BY id ASC
+        `).all(orderId);
+        const supplierOrders = db.prepare(`
+            SELECT id, internal_order_id, order_item_id, provider, external_id, nexus_order_id,
+                product_id, amount, supplier_status, error_code, supplier_updated_at, created_at, updated_at
+            FROM supplier_orders
+            WHERE internal_order_id = ? OR order_item_id IN (SELECT id FROM order_items WHERE order_id = ?)
+            ORDER BY created_at ASC
+        `).all(orderId, orderId);
+        const supplierEvents = db.prepare(`
+            SELECT id, event_type, nexus_order_id, external_id, supplier_status, error_code,
+                supplier_updated_at, processing_status, received_at, processed_at
+            FROM supplier_webhook_events
+            WHERE external_id IN (SELECT external_id FROM supplier_orders WHERE internal_order_id = ?
+                OR order_item_id IN (SELECT id FROM order_items WHERE order_id = ?))
+            ORDER BY received_at DESC LIMIT 50
+        `).all(orderId, orderId);
+        const amountCharged = Number(order.amount_charged || 0);
+        return res.json({
+            success: true,
+            order: {
+                orderId: order.order_id,
+                reference: order.reference,
+                customer: { name: order.customer_name || "", email: order.customer_email || order.email || "", phone: order.customer_phone || order.phone || "" },
+                email: order.email || "",
+                phone: order.phone || "",
+                paymentStatus: order.status,
+                paymentAmountNgn: amountCharged / 100,
+                orderTotalNgn: Number(order.order_total || 0),
+                currency: order.currency || "NGN",
+                paidAt: order.paid_at || null,
+                createdAt: order.created_at,
+                displayStatus: computeOrderDisplayStatus(order, items),
+                items: items.map(item => ({
+                    id: item.id, title: item.title, offerId: item.offer_id, categoryId: item.category_id,
+                    priceNgn: Number(item.price || 0), quantity: Number(item.quantity || 1),
+                    playerFields: (() => { try { return JSON.parse(item.player_fields_json || "{}"); } catch { return {}; } })(),
+                    playerId: item.player_id || null, serverId: item.server_id || null,
+                    supplierPriceUsd: Number(item.supplier_price_usd || 0), supplierCostNgn: Number(item.supplier_cost_ngn || 0),
+                    fulfilmentStatus: item.fulfillment_status || "Pending", fulfilmentError: item.fulfillment_error || item.fzr_fail_reason || null
+                })),
+                supplierOrders,
+                supplierEvents
+            }
+        });
+    } catch (error) {
+        logger.error("Admin order detail lookup failed:", error.message);
+        return res.status(500).json({ success: false, message: "Unable to load this order's details." });
+    }
+});
 
 app.patch("/api/admin/orders/:orderId/status", requireAdmin, (req, res) => {
     try {
