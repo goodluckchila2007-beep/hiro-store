@@ -104,13 +104,18 @@ async function main() {
           ? page.locator('.admin-support-page')
           : page.getByText(content, { exact: false }).first();
         await contentLocator.waitFor({ state: 'visible' });
-        const metrics = await page.evaluate(() => ({
-          viewport: window.innerWidth,
-          document: document.documentElement.scrollWidth,
-          font: getComputedStyle(document.querySelector('.hiro-admin-shell')).fontFamily,
-          sidebar: getComputedStyle(document.querySelector('.hiro-admin-sidebar')).backgroundColor,
-          statText: getComputedStyle(document.querySelector('.hiro-admin-stat-grid article b') || document.querySelector('.hiro-admin-panel h2')).color
-        }));
+        const metrics = await page.evaluate(() => {
+          const shell = document.querySelector('.hiro-admin-shell');
+          const sidebar = document.querySelector('.hiro-admin-sidebar');
+          const stat = document.querySelector('.hiro-admin-stat-grid article b');
+          return {
+            viewport: window.innerWidth,
+            document: document.documentElement.scrollWidth,
+            font: shell ? getComputedStyle(shell).fontFamily : '',
+            sidebar: sidebar ? getComputedStyle(sidebar).backgroundColor : '',
+            statText: stat ? getComputedStyle(stat).color : null
+          };
+        });
         if (metrics.document > metrics.viewport + 1) {
           throw new Error('Horizontal page overflow in ' + section + ' at ' + width + 'px: document ' + metrics.document + 'px.');
         }
