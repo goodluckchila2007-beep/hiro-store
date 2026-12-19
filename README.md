@@ -583,3 +583,75 @@ The importer and focused regression tests have now been updated directly on `fea
 6. Do not enable Monnify checkout, Nexus supplier orders, production fulfilment or deployment as part of this catalogue verification.
 
 No production Nexus order, production setting, live payment, customer record, payout, merge to the main branch or deployment was changed during these checks.
+
+
+## Storefront interaction and Admin workspace handover (2026-12-19)
+
+### Customer storefront interaction pass
+
+- Added a shared ToastProvider in `storefront-next/components/ui/toast-provider.tsx`, mounted at the application root. It provides dismissible success, error and informational notifications.
+- Added initial toast coverage for customer registration/login, password reset and verification-email requests, profile changes, saved game accounts, wishlist changes, cart additions/removals and the current disabled-checkout state.
+- Added initial toast coverage for Admin login/logout, listing-review updates, Nexus exchange-rate saves and per-product catalogue saves. This is a first pass, not yet proof that every action in every Admin section has complete success/error feedback.
+- Added card hover/press effects, catalogue entrance transitions, add-to-cart button success feedback, button shine/press effects, toast entrance motion and reduced-motion support.
+- Selecting a storefront game/region card now selects that category and smoothly scrolls to the offers catalogue.
+- The cart's MLBB direct-top-up flow now offers a Verify Player ID action. It sends the selected Nexus product ID and the product's required delivery fields to the backend; it does not expose the Nexus Shop token to the browser.
+- The verification UI distinguishes confirmed, invalid, inconclusive and failed responses. It only displays a verified state when the backend receives an explicit positive verification result from Nexus. The account name is displayed only if Nexus returns one.
+- The verification endpoint is POST /api/nexus/player-check in server.js; the client call is NexusClient.checkPlayer() in lib/nexus-client.js, using the sandbox utility endpoint /api/v3/utils/player/check.
+- Player verification is a validation request only. It does not create a supplier order, charge a customer or enable checkout. Monnify checkout and Nexus order fulfilment remain disabled.
+
+### Current player-verification issue — not resolved yet
+
+The user tested the button locally and received:
+
+```text
+Player verification is temporarily unavailable. Please try again shortly.
+```
+
+This is the generic response returned when the backend verification request throws an error. It is not evidence that the entered Player ID is invalid. The current backend catches configuration, network, timeout and Nexus API errors and deliberately returns a generic customer-facing message.
+
+Check the local backend terminal immediately after clicking Verify Player ID. The server currently logs the error code, HTTP status or error class, but this may not be enough to identify a missing configuration value. Likely checks, without revealing any secret:
+- Confirm the backend process has loaded the root untracked .env.
+- Confirm NEXUS_SHOP_TOKEN is present in that backend process environment. Never paste or print the token.
+- Confirm NEXUS_BASE_URL is https://nexus-sandbox.amadeustech.dev, not the production host.
+- Confirm the local test database contains the selected product as active and has its nexus_delivery_data_json fields.
+- If credentials and product state are correct, inspect the backend error status/code and confirm the Nexus sandbox supports player checking for the selected product.
+
+Do not work around this by marking a player verified locally, hardcoding a success response, weakening the sandbox hostname lock, or calling the production Nexus endpoint. The next debugging step is to inspect the backend terminal output for one verification attempt, with credentials redacted.
+
+### Admin Console — agreed step-by-step operating plan
+
+The protected Admin Console currently exposes these workspace sections:
+
+1. Overview
+2. Catalogue & pricing
+3. Orders & fulfilment
+4. Game accounts
+5. Buyer enquiries
+6. Account transactions & payouts
+7. Customers
+8. Promotions & rewards
+9. Support inbox
+10. Reports
+11. Store settings
+
+The user wants to review and configure these areas one at a time. Do not bulk-change settings or assume a section is production-ready because it appears in the navigation. For each section: inspect what it currently does, explain the controls and risks in plain language, agree the intended behaviour, make one scoped change, test it locally, then record the result here before moving to the next section.
+
+Suggested starting point after Player ID verification is diagnosed: Overview, then Catalogue & pricing, then proceed through the remaining sections in the order the user chooses. No Admin settings should be changed without the user's explicit direction.
+
+### Latest local sync and test record
+
+- User successfully stashed local uncommitted work with git stash push -u -m "Backup before Nexus Admin catalogue update", fast-forwarded the branch to the simplified Nexus catalogue commit, and reapplied the stash without conflicts.
+- The re-applied local changes remained in storefront-next/next.config.ts, storefront-next/package.json, storefront-next/package-lock.json, plus untracked admin-login-local.patch and nexus-production-catalog-report.txt. Preserve these files and all stashes; do not reset, clean or drop them without explicit approval.
+- The user's focused local command node --test tests/nexus-admin-catalogue.test.js passed all 10 tests (0 failures).
+- GitHub Actions on the storefront-interaction milestone completed with both the Next.js production build and focused Nexus test job successful. This verifies the committed CI snapshot only; it does not verify local Nexus credentials, real sandbox player-check behaviour, browser animations or all Admin workflows.
+- No production Nexus order, live Monnify payment, production setting change, merge to the main branch or deployment was performed.
+
+### Immediate next steps
+
+1. Diagnose the local Nexus player-check error from the backend terminal and verify sandbox configuration without exposing secrets.
+2. Test the region-card transition, cart toast, customer auth toasts and player-check states in the local browser.
+3. Begin a guided review of the Admin Console, one workspace section at a time, starting with Overview unless the user chooses another section.
+4. Continue Monnify integration only after the customer top-up flow, server-side price calculation, payment persistence and sandbox verification boundaries are agreed and tested.
+5. Keep the README updated after each completed section, meaningful test run, architecture decision or scope change.
+
+**Current release boundary:** customer checkout is still unavailable; Nexus player verification is not yet confirmed working locally; supplier order creation, Monnify checkout, production Nexus writes and deployment remain disabled.
