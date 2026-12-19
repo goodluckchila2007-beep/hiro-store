@@ -164,7 +164,8 @@ export default function HomePage() {
   }
 
   function addSelectedToCart() {
-    if (!selectedProduct || !selectedCategory || !selectedKey || playerChecks[selectedKey]?.status !== 'verified') return;
+    if (!selectedProduct || !selectedCategory || !selectedKey) return;
+    if (selectedCategory.fields.some(field => field.key === 'player_id') && !['verified', 'not_verified', 'check_failed', 'unsupported'].includes(playerChecks[selectedKey]?.status || '')) return;
     const key = selectedKey;
     const line = { key, category: selectedCategory, product: selectedProduct, qty: 1 };
     setCart(current => {
