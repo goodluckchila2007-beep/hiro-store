@@ -2201,11 +2201,25 @@ app.post("/api/nexus/player-check", async (req, res) => {
                 "Nexus responded, but did not return a clear verification status. Please retry or contact support."
         });
     } catch (error) {
-        logger.warn("Nexus player verification failed:", error.errorCode || error.status || error.name);
+        // Log enough diagnostic context to identify local configuration/network/API failures.
+        // Never log request deliveryData, Shop tokens, or other customer secrets.
+        logger.warn("Nexus player verification failed:", {
+            errorCode: error.errorCode || null,
+            status: error.status || null,
+            name: error.name || "Error",
+            message: String(error.message || "Unknown error").slice(0, 240),
+            cause: error.details?.cause || null
+        });
+        const missingToken = String(error.message || "").includes("NEXUS_SHOP_TOKEN");
+        const unsafeBaseUrl = String(error.message || "").includes("sandbox-locked");
         return res.status(502).json({
             success: false,
-            errorCode: error.errorCode || "NEXUS_PLAYER_CHECK_FAILED",
-            message: "Player verification is temporarily unavailable. Please try again shortly."
+            errorCode: missingToken ? "NEXUS_CONFIG_MISSING" : unsafeBaseUrl ? "NEXUS_SANDBOX_URL_REQUIRED" : error.errorCode || "NEXUS_PLAYER_CHECK_FAILED",
+            message: missingToken
+                ? "Nexus sandbox credentials are not configured on the backend. Please contact support."
+                : unsafeBaseUrl
+                    ? "Player verification is restricted to the Nexus sandbox."
+                    : "Player verification is temporarily unavailable. Please try again shortly."
         });
     }
 });
