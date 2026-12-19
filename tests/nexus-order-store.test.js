@@ -136,6 +136,23 @@ test("an older supplier attempt cannot overwrite the latest attempt's item statu
     db.close();
 });
 
+test("late pending create response cannot overwrite a completed webhook", () => {
+    const { db } = setup();
+    const event = webhook("completed", "2026-12-17T10:00:00.000Z");
+    const payloadHash = crypto.createHash("sha256").update(JSON.stringify(event)).digest("hex");
+    recordNexusWebhook(db, { event, payloadHash });
+    const lateCreateResponse = {
+        id: "nexus-1", externalId: "hiro-100-item-1",
+        status: "pending", updatedAt: "2026-12-17T10:01:00.000Z"
+    };
+    const result = applyNexusOrderSnapshot(db, lateCreateResponse.externalId, lateCreateResponse);
+    assert.equal(result.applied, false);
+    assert.equal(result.stale, true);
+    assert.equal(db.prepare("SELECT supplier_status FROM supplier_orders").get().supplier_status, "completed");
+    assert.equal(db.prepare("SELECT fulfillment_status FROM order_items WHERE id = 1").get().fulfillment_status, "Completed");
+    db.close();
+});
+
 test("rejects malformed or unsupported webhook events", () => {
     const { db } = setup();
     const payloadHash = crypto.createHash("sha256").update("bad").digest("hex");
