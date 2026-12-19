@@ -711,7 +711,7 @@ Verification remains a validation request only. It does not create a Nexus order
 ## 1. Exact repository and local state
 
 - Repository: `goodluckchila2007-beep/hiro-store`
-- Active branch: `feature/nexus-v3-sandbox`
+- Active implementation branch: `feature/yanjiestore-admin-fulfilment` (draft PR #1 into `feature/nexus-v3-sandbox`; no merge to `main` has been performed).
 - Local Windows checkout: `C:\Users\DELL\Downloads\hiro-store`
 - Latest branch commit pulled by the user in this handover: `a5bf9220eaa74fb7d9ed6f28b9fb4b2fa0e05e7b` — “Document production Nexus player verification boundary”.
 - The user successfully ran `git pull --ff-only origin feature/nexus-v3-sandbox`. It fast-forwarded from `adbfb05` to `a5bf922`; the five files in the pull were `.env.example`, `README.md`, `lib/nexus-production-player-check.js`, `server.js` and `tests/nexus-production-player-check.test.js`.
@@ -823,7 +823,7 @@ The user wants the Nexus top-up catalogue and purchase flow completed before spe
 - Cart rows show the product/pack, region, quantity and price. Do not ask for buyer phone number or email as part of this cart flow.
 - Keep a single visible cart icon/count. The short item/diamond-to-cart animation is desired; respect reduced-motion preferences and maintain responsive desktop/tablet/mobile behaviour.
 - Do not duplicate User ID/Server ID fields on each product card.
-- Payment remains disabled. Cart is review-only; no Monnify transaction should start and no customer should be told that payment works.
+- Monnify sandbox checkout is now implemented on the feature branch. Live production payment remains disabled. A paid sandbox order is not automatically fulfilled; Nexus order creation remains a separate, unapproved production action.
 
 **Catalogue and product safety**
 - Production snapshot: 340 MLBB products across 33 supplier categories; supplier currency USD.
@@ -855,7 +855,7 @@ Existing Admin navigation recorded in this README includes Overview, Catalogue &
 
 - No production Nexus supplier order, cancellation, fulfilment, balance operation or setting mutation is approved.
 - The production Nexus client in use for the customer flow must remain limited to Player ID validation only.
-- No Monnify checkout/payment initialization, live payment, automatic payout or production payment flow is approved. The cart must remain disabled for payment.
+- Monnify sandbox checkout and Admin payment monitoring are explicitly approved for implementation and testing on the feature branch. The Monnify client remains pinned to https://sandbox.monnify.com; no live production charge, automatic payout or production payment flow is approved.
 - Do not deploy, merge to the main branch, or enable production services without separate explicit approval.
 - Never commit `.env`, Shop tokens, Monnify credentials, admin passwords, session secrets, customer delivery fields or private account data.
 - Do not log credentials, Player IDs, Server IDs, identity documents or private bank data.
@@ -866,12 +866,13 @@ Existing Admin navigation recorded in this README includes Overview, Catalogue &
 ## 7. Latest verification status and honest limits
 
 - The user has confirmed the fast-forward pull and the exact local `git status --short` shown in Section 1.
-- The latest known branch head is `a5bf9220eaa74fb7d9ed6f28b9fb4b2fa0e05e7b`.
+- The earlier Nexus handover base commit was `a5bf9220eaa74fb7d9ed6f28b9fb4b2fa0e05e7b`. Current Admin and Monnify work is tracked on `feature/yanjiestore-admin-fulfilment` in draft PR #1.
 - The GitHub Actions lookup performed for this exact latest commit did not return a workflow run. Do not claim CI passed for this latest head unless a new run is checked and its conclusion is `success`.
 - Earlier CI success recorded elsewhere in this README applies only to the exact earlier commit/run stated there. It does not certify the new production Player ID client or current local environment.
 - The new production player-check test file is committed, but the user has not yet reported a successful local production credential test in the browser.
 - The local environment, real Nexus credentials, browser UI, SMTP, disposable database selection and end-to-end supplier response remain unverified until tested.
-- The storefront purchase-flow work is committed but must still be browser-checked at desktop, tablet and mobile widths, including region-scoped session autofill, field-change invalidation, verification outcomes, cart animation and disabled checkout.
+- The storefront purchase-flow work is committed but still needs browser checks at desktop, tablet and mobile widths. Monnify sandbox checkout now has a server-side initialize/verify flow and payment return page; supplier fulfilment is not triggered by payment confirmation.
+- GitHub Actions run #276 passed the focused backend/integration tests, Nexus catalogue validation and storefront production build on commit `4824abf7315370bc1ecc8cc2d9fde72e07ed8ad6`. Later changes added the production webhook IP allowlist and changed Branch validation to run the complete `npm test` suite; those latest changes still need a fresh CI result.
 - No production order, Monnify transaction, payout, deployment or main-branch merge has been performed or approved as part of this handover.
 
 ## 8. Instructions for the next ChatGPT conversation
@@ -883,3 +884,63 @@ Existing Admin navigation recorded in this README includes Overview, Catalogue &
 5. Keep instructions beginner-friendly and step-by-step. When giving Windows CMD instructions, put only executable commands in code blocks. Do not prefix commands with Markdown bullets or explanatory hyphens; the user previously pasted explanatory bullet lines into CMD and received “'-' is not recognized”.
 6. After each meaningful implementation, test, or decision, update this README with the date, exact files/commits, what passed, what remains unverified and safety impact.
 7. Once Nexus catalogue/purchase flow is settled, proceed to the game-account marketplace, then guided Admin review starting at Overview, following the user's direction.
+
+
+## 9. Monnify sandbox checkout and Admin payments — 2026-12-19
+
+The user has now explicitly requested Monnify integration, Admin payment visibility and full testing. This supersedes the earlier instruction to keep the cart permanently review-only, but only for sandbox payment testing.
+
+**Implemented on feature/yanjiestore-admin-fulfilment**
+- Existing lib/monnify-client.js remains pinned to https://sandbox.monnify.com and uses server-only MONNIFY_API_KEY, MONNIFY_SECRET_KEY and MONNIFY_CONTRACT_CODE.
+- Added lib/monnify-payment-routes.js:
+  - POST /api/checkout/monnify/initialize requires a signed-in customer, reads prices from the server catalogue, validates product availability and all Nexus product approval flags, validates required delivery fields, calculates checkout rewards server-side, creates a pending order/payment record and returns the Monnify sandbox checkout URL.
+  - GET /api/payments/monnify/verify verifies with Monnify server-to-server and marks an order paid only when status is PAID, currency is NGN and the exact expected amount was received.
+  - POST /api/webhooks/monnify/:pathSecret accepts the configured secret path, verifies a supplied signature when present, and independently queries Monnify before applying a payment result. Unsigned sandbox webhooks are allowed only when MONNIFY_ALLOW_UNSIGNED_SANDBOX_WEBHOOKS=true and NODE_ENV is not production. Duplicate notifications are idempotent.
+  - GET /api/admin/payments returns payment history and summary counts to authorised Admins.
+  - Failed/expired attempts release reserved coupon/coin benefits; a verified reversal updates the order and reverses rewards. Checkout initialization is rate limited.
+- server.js mounts the routes and preserves raw webhook bytes for Monnify.
+- Storefront cart now initializes sandbox checkout and redirects to Monnify. The return page at storefront-next/app/payment/return/page.tsx checks the payment with the server; it never trusts the browser redirect as proof of payment.
+- Admin navigation now includes a Payments section with totals, paid/pending/attention counts and a payment history table.
+- Admin Catalogue now has evidence-backed release, region and fulfilment approval controls. Changing an approval requires a review note; withdrawing an approval automatically disables the product.
+- .env.example documents the Monnify sandbox webhook settings. No credentials were added to the repository.
+- Added tests/monnify-payment-routes.test.js covering server-side price authority, required delivery fields, exact amount verification, idempotent payment confirmation, webhook reconciliation and Admin payment visibility. Added this suite to Branch validation.
+
+**Important boundaries**
+- Only sandbox checkout is implemented. The Monnify client cannot call the production host.
+- A verified payment changes the order to Paid but does not create a Nexus supplier order or trigger fulfilment. Supplier ordering and live customer fulfilment remain separately gated.
+- Nexus products are accepted by checkout only when supplier availability, release, region and fulfilment approval flags are all confirmed. Code/voucher products without a supported delivery schema remain blocked.
+- Do not place a real-money transaction. Use Monnify test credentials only, stored privately in the local untracked .env. Never paste credentials into chat or commit them.
+- Sandbox webhooks do not include Monnify's signature according to current provider documentation. For local sandbox webhook testing only, set MONNIFY_ALLOW_UNSIGNED_SANDBOX_WEBHOOKS=true in the local .env; keep it false in production. The handler still verifies the payment directly with Monnify before changing an order.
+- The new API, browser flow, Admin Payments section and tests are not yet verified by a successful CI run or a live sandbox test. Do not claim they passed until the workflow result and browser/sandbox checks are inspected.
+- Current implementation commits include the new payment routes, API mount, checkout UI, payment return page, Admin payment view, environment example and test suite. Continue to use the feature branch and draft PR; do not merge to main, deploy, enable production payments or trigger supplier fulfilment without separate approval.
+
+
+## 10. Official Monnify agent guidance and integration audit — 2026-12-19
+
+**Official project instructions**
+- Added the Monnify-published `AGENTS.md` snippet at the repository root on `feature/yanjiestore-admin-fulfilment`.
+- Treat `AGENTS.md` as mandatory instructions for future work on Monnify code. It takes precedence over general payment-provider assumptions.
+- API contract checked against Monnify's official API reference, Collections Quickstart, Verify Transactions page and Webhooks page.
+
+**Code audit and changes**
+- `lib/monnify-client.js` continues to use only `https://sandbox.monnify.com` and documented endpoints:
+  - `POST /api/v1/auth/login`
+  - `POST /api/v1/merchant/transactions/init-transaction`
+  - `GET /api/v2/merchant/transactions/query`
+- API key, secret key and contract code are read from server environment variables `MONNIFY_API_KEY`, `MONNIFY_SECRET_KEY` and `MONNIFY_CONTRACT_CODE`. No sample contract code is hard-coded and the secret key is not sent to browser code.
+- Access tokens are cached only until shortly before their documented expiry. Missing/invalid `expiresIn` is rejected. On an API 401, the client obtains a new token using the documented login endpoint and retries once; no refresh endpoint is assumed.
+- Added tests for 401 re-authentication and malformed token expiry.
+- The documented Monnify webhook source IP `35.242.133.146` remains allowlisted in production.
+- **Webhook signing input is not confirmed:** Monnify's own AI guidance says it is still to be confirmed whether HMAC-SHA512 is computed over raw body bytes. The current helper implements HMAC-SHA512 over supplied bytes, but the route now refuses to process a signed webhook until `MONNIFY_WEBHOOK_RAW_BODY_HMAC_CONFIRMED=true`. Keep this variable false. Do not enable it until Monnify support confirms the exact signing input. Sandbox unsigned webhooks remain development-only and still trigger server-side transaction verification before an order can be marked Paid.
+- Updated `.env.example` with `MONNIFY_WEBHOOK_RAW_BODY_HMAC_CONFIRMED=false` and an explicit warning.
+- No refund, transfer, bulk transfer, reserved-account or live payment API has been added.
+
+**Latest automated verification**
+- GitHub Actions Branch validation run #288, commit `b81b0d43035935ff964b01b67b0e404dc280fa8f`: both jobs completed successfully.
+- Complete backend `npm test`: **104 passed, 0 failed**.
+- Express/API syntax checks: passed.
+- New integration module syntax checks: passed.
+- Nexus catalogue structural preflight: passed; this does not approve any product for sale.
+- Storefront production build: passed.
+- No real Monnify sandbox payment was initiated. No live payment, transfer, refund, production webhook processing, deployment or merge to main was performed.
+- A real sandbox checkout/browser walkthrough remains outstanding and requires the merchant's private sandbox credentials in the local untracked `.env`. Never share or commit those credentials.
