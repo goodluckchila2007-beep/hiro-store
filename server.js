@@ -1833,6 +1833,7 @@ createMonnifyPaymentRoutes({
     requireAdmin,
     evaluateCheckoutRewards,
     commitCheckoutRewards,
+    reverseCheckoutRewards: reverseOrderRewards,
     frontendOrigin: FRONTEND_ORIGIN
 });
 
