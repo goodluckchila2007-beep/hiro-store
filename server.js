@@ -2392,10 +2392,14 @@ app.post("/api/admin/manual-nexus-orders", requireAdmin, async (req, res) => {
             return res.status(400).json({ success: false, message: "Enter a purpose, product, valid quantity and delivery details." });
         }
         const product = db.prepare(`
-            SELECT nexus_product_id, nexus_amount_type_json, nexus_delivery_data_json
+            SELECT nexus_product_id, nexus_amount_type_json, nexus_delivery_data_json,
+                nexus_available, nexus_is_released
             FROM products WHERE nexus_product_id = ? LIMIT 1
         `).get(productId);
         if (!product) return res.status(404).json({ success: false, message: "This Nexus product is not in the inspected catalogue." });
+        if (Number(product.nexus_available) !== 1 || Number(product.nexus_is_released) !== 1) {
+            return res.status(409).json({ success: false, message: "This Nexus product is not confirmed available and released. Refresh the catalogue before ordering." });
+        }
         let fields = [], amountType = {};
         try { fields = JSON.parse(product.nexus_delivery_data_json || "[]"); } catch {}
         try { amountType = JSON.parse(product.nexus_amount_type_json || "{}"); } catch {}
