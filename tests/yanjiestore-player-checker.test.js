@@ -9,6 +9,11 @@ test("parses nickname and account-created country from Yanjiestore HTML", () => 
     assert.deepEqual(result, { status: "found", nickname: "Test Player", accountCountry: "Indonesia" });
 });
 
+test("does not parse labels hidden in scripts or HTML comments", () => {
+    const html = "<script>Nickname: Fake Player</script><!-- Akun Dibuat Negara: Fake Country --><p>Service unavailable</p>";
+    assert.equal(parseYanjiestoreResponse(html).status, "unavailable");
+});
+
 test("normalizes a not-found response", () => {
     assert.equal(parseYanjiestoreResponse("<p>Player not found</p>").status, "not_found");
 });
