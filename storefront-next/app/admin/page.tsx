@@ -1,6 +1,6 @@
 'use client';
 import Link from 'next/link';
-import {useCallback,useEffect,useState} from 'react';
+import {useCallback,useEffect,useRef,useState} from 'react';
 import {apiFetch} from '@/lib/api-client';
 import {useToast} from '@/components/ui/toast-provider';
 import GameAccountTransactionsPanel from './game-account-transactions-panel';
@@ -20,6 +20,7 @@ export default function AdminDashboardPage(){
  const [manualOrders,setManualOrders]=useState<any[]>([]),[manualOrderType,setManualOrderType]=useState('admin_personal'),[manualProductId,setManualProductId]=useState(''),[manualAmount,setManualAmount]=useState('1'),[manualPurpose,setManualPurpose]=useState(''),[manualDeliveryData,setManualDeliveryData]=useState<Record<string,string>>({}),[manualSubmitting,setManualSubmitting]=useState(false);
  const [recoveryReasons,setRecoveryReasons]=useState<Record<number,string>>({});
  const [manualIdentityCheck,setManualIdentityCheck]=useState<{status:'idle'|'checking'|'found'|'not_found'|'unavailable'|'error';message:string;nickname?:string|null;accountCountry?:string|null}>({status:'idle',message:''});
+ const manualIdentityVersion=useRef(0);
  const [checks,setChecks]=useState<Record<number,{identityVerified:boolean;ownershipVerified:boolean;transferPolicyConfirmed:boolean;identityEvidenceRef:string;ownershipEvidenceRef:string;transferPolicyEvidenceRef:string}>>({});
  const [usdNgnRate,setUsdNgnRate]=useState(''),[catalogueQuery,setCatalogueQuery]=useState(''),[catalogueCategory,setCatalogueCategory]=useState('all'),[cataloguePage,setCataloguePage]=useState(0),[catalogueEdits,setCatalogueEdits]=useState<Record<number,{retailPriceNgn:string;enabled:boolean}>>({}),[catalogueImporting,setCatalogueImporting]=useState(false),[fxSaving,setFxSaving]=useState(false),[savingProduct,setSavingProduct]=useState<number|null>(null);
  const load=useCallback(async(target:Section)=>{
@@ -51,13 +52,15 @@ export default function AdminDashboardPage(){
   finally{setOrderDetailLoading(false);}
  }
  async function checkManualIdentity(){
+  const version=++manualIdentityVersion.current;
   const playerId=manualDeliveryData.player_id||'',serverId=manualDeliveryData.server||manualDeliveryData.server_id||'';
   setManualIdentityCheck({status:'checking',message:'Looking up nickname and account-created country…'});
   try{
    const r=await apiFetch('/api/yanjiestore/player-check',{method:'POST',credentials:'include',headers:{'Content-Type':'application/json'},body:JSON.stringify({playerId,serverId})}),d=await r.json().catch(()=>({}));
+   if(version!==manualIdentityVersion.current)return;
    if(!r.ok||!d.success)throw new Error(d.message||'Identity lookup is unavailable.');
    setManualIdentityCheck({status:d.checkStatus==='found'?'found':d.checkStatus==='not_found'?'not_found':'unavailable',message:String(d.message||'Account lookup complete.'),nickname:typeof d.nickname==='string'?d.nickname:null,accountCountry:typeof d.accountCountry==='string'?d.accountCountry:null});
-  }catch(e){setManualIdentityCheck({status:'error',message:e instanceof Error?e.message:'Identity lookup is unavailable.'});}
+  }catch(e){if(version!==manualIdentityVersion.current)return;setManualIdentityCheck({status:'error',message:e instanceof Error?e.message:'Identity lookup is unavailable.'});}
  }
  async function review(l:Listing,status:string){const c=checks[l.id]||{identityVerified:l.identityVerified,ownershipVerified:l.ownershipVerified,transferPolicyConfirmed:l.transferPolicyConfirmed,identityEvidenceRef:l.identityEvidenceRef||'',ownershipEvidenceRef:l.ownershipEvidenceRef||'',transferPolicyEvidenceRef:l.transferPolicyEvidenceRef||''},reason=reasons[l.id]||'';
   if(['rejected','suspended','removed'].includes(status)&&!reason.trim()){setNotice('A reason is required for this action.');return;}
@@ -138,16 +141,16 @@ export default function AdminDashboardPage(){
      throw new Error(d.message||'Manual order could not be submitted.');
     }
     setNotice(d.message+' Order ID: '+d.orderId);toast({title:'Manual sandbox order submitted',description:d.orderId,kind:'success'});
-    setManualPurpose('');setManualDeliveryData({});setManualAmount('1');setManualIdentityCheck({status:'idle',message:''});
+    setManualPurpose('');setManualDeliveryData({});setManualAmount('1');manualIdentityVersion.current+=1;setManualIdentityCheck({status:'idle',message:''});
     const refresh=await apiFetch('/api/admin/manual-nexus-orders',{credentials:'include'}),data=await refresh.json().catch(()=>({}));if(refresh.ok&&data.success)setManualOrders(data.orders||[]);
    }catch(e){const message=e instanceof Error?e.message:'Manual order failed.';setNotice(message);toast({title:'Manual order not completed',description:message,kind:'error'});}
    finally{setManualSubmitting(false);}
   }}>
    <label>Order type<select value={manualOrderType} onChange={e=>setManualOrderType(e.target.value)}><option value="admin_personal">Admin personal order</option><option value="admin_customer_assisted">Customer-assisted order</option></select></label>
    <label>Purpose / internal note<input required minLength={5} maxLength={500} value={manualPurpose} onChange={e=>setManualPurpose(e.target.value)} placeholder="Why is this order being created?"/></label>
-   <label>Nexus product<select required value={manualProductId} onChange={e=>{const chosen=products.find(p=>p.nexusProductId===e.target.value);setManualProductId(e.target.value);setManualDeliveryData({});setManualIdentityCheck({status:'idle',message:''});setManualAmount(String(chosen?.amountType?.min||1));setManualIdentityCheck({status:'idle',message:''});}}><option value="">Choose a catalogue product</option>{products.filter(p=>p.nexusProductId&&p.sourceAvailable===true&&p.sourceReleased===true).map(p=><option key={p.nexusProductId} value={p.nexusProductId}>{p.title} · {p.nexusProductId}{p.deliveryData?.length?'':' · Code / voucher'}</option>)}</select></label>
+   <label>Nexus product<select required value={manualProductId} onChange={e=>{const chosen=products.find(p=>p.nexusProductId===e.target.value);setManualProductId(e.target.value);setManualDeliveryData({});manualIdentityVersion.current+=1;setManualIdentityCheck({status:'idle',message:''});setManualAmount(String(chosen?.amountType?.min||1));manualIdentityVersion.current+=1;setManualIdentityCheck({status:'idle',message:''});}}><option value="">Choose a catalogue product</option>{products.filter(p=>p.nexusProductId&&p.sourceAvailable===true&&p.sourceReleased===true).map(p=><option key={p.nexusProductId} value={p.nexusProductId}>{p.title} · {p.nexusProductId}{p.deliveryData?.length?'':' · Code / voucher'}</option>)}</select></label>
    <label>Supplier amount<input type="number" min={selectedManualProduct?.amountType?.type==='multiple'?Number(selectedManualProduct.amountType.min||1):1} max={selectedManualProduct?.amountType?.type==='one'?1:1000} step={Number(selectedManualProduct?.amountType?.step||1)} value={manualAmount} disabled={selectedManualProduct?.amountType?.type==='one'} onChange={e=>setManualAmount(e.target.value)}/></label>
-   {selectedManualProduct?.deliveryData?.map((field:any)=><label key={field.id}>{field.label||field.id}{field.required?' *':''}<input required={Boolean(field.required)} value={manualDeliveryData[field.id]||''} onChange={e=>{setManualDeliveryData(old=>({...old,[field.id]:e.target.value}));setManualIdentityCheck({status:'idle',message:''});}} placeholder={'Enter '+(field.label||field.id)}/></label>)}
+   {selectedManualProduct?.deliveryData?.map((field:any)=><label key={field.id}>{field.label||field.id}{field.required?' *':''}<input required={Boolean(field.required)} value={manualDeliveryData[field.id]||''} onChange={e=>{setManualDeliveryData(old=>({...old,[field.id]:e.target.value}));manualIdentityVersion.current+=1;setManualIdentityCheck({status:'idle',message:''});}} placeholder={'Enter '+(field.label||field.id)}/></label>)}
    {selectedManualProduct?.deliveryData?.some((field:any)=>field.id==='player_id')&&<div className="identity-check-panel manual-identity-check">
     <div><b>Account identity check</b><small>Confirm the nickname and account-created country before submitting.</small></div>
     <button type="button" className="verify-player-btn identity-verify-btn" disabled={manualIdentityCheck.status==='checking'||!manualDeliveryData.player_id?.trim()||!(manualDeliveryData.server||manualDeliveryData.server_id)?.trim()} onClick={checkManualIdentity}>{manualIdentityCheck.status==='checking'?'Looking up…':manualIdentityCheck.status==='found'?'Refresh identity':'Check nickname & country'}</button>
