@@ -82,6 +82,17 @@ test("does not allow older pending webhook to overwrite completed status", () =>
     db.close();
 });
 
+test("terminal webhook releases only the matching recovery lock", () => {
+    const { db, hash } = setup();
+    db.exec("CREATE TABLE admin_order_recovery_locks (order_item_id INTEGER PRIMARY KEY, external_id TEXT NOT NULL UNIQUE, created_at TEXT NOT NULL)");
+    db.prepare("INSERT INTO admin_order_recovery_locks (order_item_id, external_id, created_at) VALUES (1, ?, ?)").run("hiro-100-item-1", "2026-12-17T09:00:00.000Z");
+    const event = webhook("failed", "2026-12-17T10:00:00.000Z");
+    const payloadHash = crypto.createHash("sha256").update(JSON.stringify(event)).digest("hex");
+    recordNexusWebhook(db, { event, payloadHash });
+    assert.equal(db.prepare("SELECT count(*) AS n FROM admin_order_recovery_locks").get().n, 0);
+    db.close();
+});
+
 test("persists unmatched events for later reconciliation", () => {
     const { db } = setup();
     const event = webhook("failed", "2026-12-17T10:00:00.000Z");
