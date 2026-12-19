@@ -2529,6 +2529,16 @@ app.post("/api/admin/nexus/orders/:externalId/reconcile", requireAdmin, async (r
         const externalId = String(req.params.externalId || "").trim();
         if (!externalId || externalId.length > 160) return res.status(400).json({ success: false, message: "Invalid supplier external ID." });
         if (!db.prepare("SELECT id FROM supplier_orders WHERE external_id = ?").get(externalId)) {
+            const manualIntent = db.prepare("SELECT order_id, supplier_status FROM admin_manual_orders WHERE external_id = ?").get(externalId);
+            if (manualIntent?.supplier_status === "submitting") {
+                updateManualOrderSubmission(db, {
+                    orderId: manualIntent.order_id, actorUserId: req.session.userId,
+                    status: "failed", errorCode: "SUPPLIER_RECORD_MISSING",
+                    action: "submission_abandoned",
+                    note: "No supplier-order intent record exists, so the Nexus request was not started."
+                });
+                return res.json({ success: true, order: { status: "failed" }, message: "No supplier request was started. The incomplete manual intent was safely closed." });
+            }
             return res.status(404).json({ success: false, message: "Supplier order not found." });
         }
         const nexus = createNexusSandboxClient();
