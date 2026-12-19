@@ -2187,18 +2187,25 @@ app.post("/api/nexus/player-check", async (req, res) => {
         const nexus = createNexusSandboxClient();
         const verification = await nexus.checkPlayer(product.nexus_product_id, safeDeliveryData);
         const responseData = verification?.data && typeof verification.data === "object" ? verification.data : verification;
-        const verificationStatus = String(responseData?.status || responseData?.verificationStatus || "").toLowerCase();
-        const verified = responseData?.verified === true || responseData?.valid === true || ["verified", "valid"].includes(verificationStatus);
-        const invalid = responseData?.verified === false || responseData?.valid === false || ["invalid", "not_found", "not-found"].includes(verificationStatus);
-        const playerName = responseData?.playerName || responseData?.player_name || responseData?.player?.name || responseData?.name || null;
+        const verificationStatus = String(responseData?.status || "").toLowerCase();
+        const allowedStatuses = ["verified", "not_verified", "not_found", "check_failed"];
+        if (!allowedStatuses.includes(verificationStatus)) {
+            return res.json({ success: true, checkStatus: "unknown", verified: null, playerName: null,
+                message: "Nexus returned an unrecognized verification status. Please retry or contact support." });
+        }
+        const verified = verificationStatus === "verified";
+        const playerName = responseData?.username || null;
+        const messages = {
+            verified: "Nexus found this game account. Confirm the username before continuing.",
+            not_verified: "Nexus can only check the ID format for this game. Double-check your details; you may continue.",
+            not_found: "Nexus could not find this account. Check the User ID and Server ID before continuing.",
+            check_failed: "Nexus could not complete the check right now. This does not mean the account is invalid; you may retry or continue."
+        };
         return res.json({
-            success: true,
-            verified: verified ? true : invalid ? false : null,
+            success: true, checkStatus: verificationStatus,
+            verified: verified ? true : verificationStatus === "not_found" ? false : null,
             playerName: typeof playerName === "string" ? playerName.slice(0, 100) : null,
-            message: typeof responseData?.message === "string" ? responseData.message.slice(0, 240) :
-                verified ? "Player account verified by Nexus." :
-                invalid ? "Nexus could not verify this player account. Check the User ID and Server ID." :
-                "Nexus responded, but did not return a clear verification status. Please retry or contact support."
+            region: responseData?.region ?? null, message: messages[verificationStatus]
         });
     } catch (error) {
         // Log enough diagnostic context to identify local configuration/network/API failures.
@@ -2210,6 +2217,10 @@ app.post("/api/nexus/player-check", async (req, res) => {
             message: String(error.message || "Unknown error").slice(0, 240),
             cause: error.details?.cause || null
         });
+        if (Number(error.status) === 422) {
+            return res.json({ success: true, checkStatus: "unsupported", verified: null, playerName: null,
+                message: "Nexus does not support automatic account checks for this product. Double-check your details; you may continue." });
+        }
         const missingToken = String(error.message || "").includes("NEXUS_SHOP_TOKEN");
         const unsafeBaseUrl = String(error.message || "").includes("sandbox-locked");
         return res.status(502).json({
