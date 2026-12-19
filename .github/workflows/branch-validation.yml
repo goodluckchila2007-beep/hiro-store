@@ -24,7 +24,7 @@ jobs:
       - name: Check Express API syntax
         run: node --check server.js
       - name: Check new integration modules
-        run: node --check lib/yanjiestore-player-checker.js && node --check lib/admin-manual-order-store.js && node --check lib/nexus-order-store.js
+        run: node --check lib/yanjiestore-player-checker.js && node --check lib/admin-manual-order-store.js && node --check lib/nexus-order-store.js && node --check lib/monnify-payment-routes.js && node --check lib/nexus-admin-catalogue.js
       - run: node --test tests/yanjiestore-player-checker.test.js tests/admin-manual-order-store.test.js tests/nexus-client.test.js tests/nexus-order-store.test.js tests/nexus-catalogue-mapping.test.js tests/nexus-admin-catalogue.test.js tests/support-store.test.js tests/game-categories.test.js tests/auth-token-utils.test.js tests/customer-auth-workflow.test.js tests/game-account-review.test.js tests/game-account-store.test.js tests/game-account-transactions.test.js tests/monnify-client.test.js tests/monnify-payment-routes.test.js
       - run: npm run nexus:catalogue:validate
 
