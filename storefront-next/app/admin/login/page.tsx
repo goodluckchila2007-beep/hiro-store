@@ -4,8 +4,10 @@ import Link from 'next/link';
 import { FormEvent, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { apiFetch } from '@/lib/api-client';
+import { useToast } from '@/components/ui/toast-provider';
 
 export default function AdminLoginPage() {
+  const { toast } = useToast();
   const router = useRouter();
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
@@ -28,9 +30,12 @@ export default function AdminLoginPage() {
       const data = await response.json().catch(() => ({}));
       if (!response.ok || !data.success) throw new Error(data.message || 'Administrator sign-in failed.');
       setPassword('');
+      toast({ title: 'Admin sign-in successful', description: 'Welcome to HIRO STORE operations.', kind: 'success' });
       router.replace('/admin');
     } catch (error) {
-      setNotice(error instanceof Error ? error.message : 'Unable to sign in.');
+      const message = error instanceof Error ? error.message : 'Unable to sign in.';
+      setNotice(message);
+      toast({ title: 'Admin sign-in failed', description: message, kind: 'error' });
     } finally {
       setBusy(false);
     }
