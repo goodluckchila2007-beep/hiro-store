@@ -883,3 +883,11 @@ Existing Admin navigation recorded in this README includes Overview, Catalogue &
 5. Keep instructions beginner-friendly and step-by-step. When giving Windows CMD instructions, put only executable commands in code blocks. Do not prefix commands with Markdown bullets or explanatory hyphens; the user previously pasted explanatory bullet lines into CMD and received “'-' is not recognized”.
 6. After each meaningful implementation, test, or decision, update this README with the date, exact files/commits, what passed, what remains unverified and safety impact.
 7. Once Nexus catalogue/purchase flow is settled, proceed to the game-account marketplace, then guided Admin review starting at Overview, following the user's direction.
+
+## Admin hybrid visual refresh — 2026-12-19
+
+- Integrated the approved light-sidebar, white-workspace, blue/grey admin visual system with Inter typography, consistent forms and tables, accessible focus states and responsive layouts.
+- Applied the shared admin theme to the dashboard and standalone admin login.
+- Added a browser smoke test for the 11 admin sections and login at desktop, tablet and mobile widths. The test uses isolated mock API fixtures.
+- This integration is visual-only: it does not change backend catalogue rules, authentication logic, payment handling, supplier calls, customer records or environment credentials.
+- Build, automated tests and browser checks are being run on this integration branch before it is merged into `feature/nexus-v3-sandbox`.
