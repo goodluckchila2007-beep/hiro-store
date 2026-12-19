@@ -902,3 +902,14 @@ Implementation started on a separate branch so the user's working branch and loc
 - This is a remote GitHub branch only. Nothing has been sent to or applied in the user's local Windows checkout. No merge, deployment, production API action or checkout action was performed.
 
 **Verification still required:** run `npm run build:storefront`, run the existing tests, and visually inspect the admin at desktop/tablet/mobile widths. The new stylesheet has not yet been browser-verified. Do not merge or instruct the user to sync the branch until build/test and visual QA are complete and the user approves.
+
+
+### Admin visual refresh progress — 2026-12-19 (continued)
+
+- Extended the hybrid admin theme to the standalone admin sign-in screen, embedded Support inbox and account-sale transaction workspace so these areas use the same Inter typography, light surfaces, blue focus/action states, form controls and responsive spacing.
+- Imported the shared admin stylesheet on the admin login route. Dashboard authentication/session behaviour and the existing support, account-sale, bank verification and payout action handlers were not intentionally changed.
+- Updated files: `storefront-next/app/admin/admin-theme.css` and `storefront-next/app/admin/login/page.tsx`.
+- Commits on `design/admin-hybrid-refresh`: `e8647941416fc5742754a1757ecc31f764d6adad` (shared theme coverage), `296656b1b685d75836014afa7e89173e93189c1a` (login stylesheet import).
+- Review confirmed the dashboard has eleven sections: Overview, Catalogue & pricing, Orders & fulfilment, Customers, Game accounts, Buyer enquiries, Account transactions & payouts, Support inbox, Promotions & rewards, Reports and Store settings. Login, Support and Account transactions are separate component surfaces and are included in the styling pass.
+- **Not verified yet:** production build, TypeScript check, automated tests, real browser rendering, desktop/tablet/mobile screenshots and interactive workflow regression. CSS delimiter counts and stylesheet import presence were checked only; these are not substitutes for a build or browser QA.
+- No API behaviour, payment settings, supplier ordering, customer data, local checkout, deployment or merge was changed.
