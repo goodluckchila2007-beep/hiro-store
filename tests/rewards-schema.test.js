@@ -7,8 +7,10 @@ const Database = require('better-sqlite3');
 
 test('additive account and rewards schema applies cleanly to a V1-shaped SQLite database', () => {
   const source = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
-  const start = source.indexOf('db.exec(`\n    CREATE TABLE IF NOT EXISTS wishlists');
-  const end = source.indexOf('\n`);', start);
+  // Find the schema by table marker rather than assuming LF newlines; Windows checkouts may use CRLF.
+  const marker = source.indexOf('CREATE TABLE IF NOT EXISTS wishlists');
+  const start = marker >= 0 ? source.lastIndexOf('db.exec(`', marker) : -1;
+  const end = marker >= 0 ? source.indexOf('`);', marker) : -1;
   assert.ok(start >= 0 && end > start, 'rewards schema block must exist');
   const schema = source.slice(start + 'db.exec(`'.length, end);
   const db = new Database(':memory:');
