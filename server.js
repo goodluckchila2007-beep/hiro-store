@@ -2456,17 +2456,21 @@ app.post("/api/admin/manual-nexus-orders", requireAdmin, async (req, res) => {
         }
         const nexus = createNexusSandboxClient();
         const now = new Date().toISOString();
-        intent = createManualOrderIntent(db, {
-            orderType, purpose, productId, amount, deliveryData: safeDeliveryData,
-            createdBy: req.session.userId, now
+        const createIntentAndSupplier = db.transaction(() => {
+            const created = createManualOrderIntent(db, {
+                orderType, purpose, productId, amount, deliveryData: safeDeliveryData,
+                createdBy: req.session.userId, now
+            });
+            const requestHash = crypto.createHash("sha256").update(JSON.stringify({
+                product: productId, externalId: created.externalId, amount, deliveryData: safeDeliveryData, allowSplit: false
+            })).digest("hex");
+            recordSupplierOrder(db, {
+                internalOrderId: created.orderId, externalId: created.externalId, productId, amount,
+                requestPayloadHash: requestHash, status: "pending", createdAt: now
+            });
+            return created;
         });
-        const requestHash = crypto.createHash("sha256").update(JSON.stringify({
-            product: productId, externalId: intent.externalId, amount, deliveryData: safeDeliveryData, allowSplit: false
-        })).digest("hex");
-        recordSupplierOrder(db, {
-            internalOrderId: intent.orderId, externalId: intent.externalId, productId, amount,
-            requestPayloadHash: requestHash, status: "pending", createdAt: now
-        });
+        intent = createIntentAndSupplier();
         try {
             const response = await nexus.createOrder({
                 product: productId, externalId: intent.externalId, amount,
