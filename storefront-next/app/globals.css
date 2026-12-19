@@ -719,3 +719,7 @@ body { background: #070a12; color: var(--white); }
 
 .hiro-manual-order-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:18px 0 8px}.hiro-manual-order-form label{display:grid;gap:7px;color:#344761;font-size:12px;font-weight:650}.hiro-manual-order-form input,.hiro-manual-order-form select{width:100%;min-width:0;border:1px solid #d8e1ed;border-radius:9px;background:#fff;padding:11px 12px;color:#1c2d45;font:inherit}.hiro-manual-order-form>button{justify-self:start;grid-column:1/-1}.manual-nexus-panel .hiro-admin-detail-section{margin-top:24px}.manual-nexus-panel .hiro-order-supplier-row{grid-template-columns:minmax(0,1.5fr) minmax(140px,.8fr) auto}.manual-nexus-panel .hiro-order-supplier-row>div:last-child{display:flex;justify-content:flex-end}
 @media(max-width:760px){.hiro-manual-order-form{grid-template-columns:1fr}.hiro-manual-order-form>button{grid-column:auto}.manual-nexus-panel .hiro-order-supplier-row{grid-template-columns:1fr}}
+
+
+.hiro-order-recovery{grid-column:1/-1;display:flex;align-items:flex-end;gap:10px;padding:12px;border:1px solid #f0d8d2;border-radius:10px;background:#fff8f6}.hiro-order-recovery label{display:grid;gap:6px;flex:1;color:#824334;font-size:12px}.hiro-order-recovery input{width:100%;border:1px solid #e7c9c1;border-radius:8px;padding:10px 11px;background:#fff}.hiro-order-recovery .hiro-admin-button{white-space:nowrap;background:#9b4937}
+@media(max-width:760px){.hiro-order-recovery{align-items:stretch;flex-direction:column}.hiro-order-recovery .hiro-admin-button{width:100%}}
