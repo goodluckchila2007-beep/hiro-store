@@ -234,6 +234,22 @@ test("Admin cannot change approval flags without an evidence note", () => {
   db.close();
 });
 
+test("withdrawing an approval automatically disables an active product", () => {
+  const db = createDb();
+  importNexusSnapshot(db, products);
+  const source = products.find(item => item.metadata?.isReleased === true);
+  approveForRefreshTest(db, source.id);
+  const product = db.prepare("SELECT * FROM products WHERE nexus_product_id = ?").get(source.id);
+  const updated = updateNexusProduct(db, {
+    id: product.id, actorUserId: 7, enabled: true,
+    regionConfirmed: false,
+    confirmationNote: "Region policy approval withdrawn pending a new source review."
+  });
+  assert.equal(updated.product.available, 0);
+  assert.equal(updated.product.nexus_region_confirmed, 0);
+  db.close();
+});
+
 test("Nexus explicitly unreleased products remain blocked from activation", () => {
   const db = createDb();
   importNexusSnapshot(db, products);
