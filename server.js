@@ -1,6 +1,7 @@
 const path = require("path");
 const { createRewardsLedger } = require("./lib/rewards-ledger");
 const { NexusClient, verifyNexusWebhook } = require("./lib/nexus-client");
+const { createNexusProductionPlayerCheckClient: createNexusProductionPlayerCheckClientFromEnvironment } = require("./lib/nexus-production-player-check");
 const { ensureSupportSchema } = require("./lib/support-store");
 const { createAuthToken, hashAuthToken, consumeAuthToken } = require("./lib/auth-token-utils");
 const { normalizeEvidenceReference, evaluateListingApproval } = require("./lib/game-account-review");
@@ -2150,6 +2151,10 @@ function createNexusSandboxClient() {
     return nexus;
 }
 
+function createNexusProductionPlayerCheckClient() {
+    return createNexusProductionPlayerCheckClientFromEnvironment();
+}
+
 /* Customer-side MLBB account verification. Credentials stay on the server. */
 app.post("/api/nexus/player-check", async (req, res) => {
     try {
@@ -2184,7 +2189,7 @@ app.post("/api/nexus/player-check", async (req, res) => {
             }
         }
 
-        const nexus = createNexusSandboxClient();
+        const nexus = createNexusProductionPlayerCheckClient();
         const verification = await nexus.checkPlayer(product.nexus_product_id, safeDeliveryData);
         const responseData = verification?.data && typeof verification.data === "object" ? verification.data : verification;
         const verificationStatus = String(responseData?.status || "").toLowerCase();
@@ -2221,15 +2226,15 @@ app.post("/api/nexus/player-check", async (req, res) => {
             return res.json({ success: true, checkStatus: "unsupported", verified: null, playerName: null,
                 message: "Nexus does not support automatic account checks for this product. Double-check your details; you may continue." });
         }
-        const missingToken = String(error.message || "").includes("NEXUS_SHOP_TOKEN");
+        const missingToken = String(error.message || "").includes("NEXUS_PRODUCTION_SHOP_TOKEN");
         const unsafeBaseUrl = String(error.message || "").includes("sandbox-locked");
         return res.status(502).json({
             success: false,
             errorCode: missingToken ? "NEXUS_CONFIG_MISSING" : unsafeBaseUrl ? "NEXUS_SANDBOX_URL_REQUIRED" : error.errorCode || "NEXUS_PLAYER_CHECK_FAILED",
             message: missingToken
-                ? "Nexus sandbox credentials are not configured on the backend. Please contact support."
+                ? "Nexus production Shop credentials are not configured on the backend. Please contact support."
                 : unsafeBaseUrl
-                    ? "Player verification is restricted to the Nexus sandbox."
+                    ? "Player verification is restricted to the configured Nexus production endpoint."
                     : "Player verification is temporarily unavailable. Please try again shortly."
         });
     }
