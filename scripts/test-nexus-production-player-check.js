@@ -56,6 +56,11 @@ async function main() {
 
 main().catch(error => {
     const status = Number(error?.status) || null;
+    const safeMessages = new Set([
+        "NEXUS_PRODUCTION_SHOP_TOKEN is missing from the local .env file.",
+        "Both Player ID and Server ID are required.",
+        "Use a standard MLBB product ID with Player ID and Server fields; code/unassigned products are not supported by this check."
+    ]);
     const result = {
         environment: "https://nexus.amadeustech.dev",
         accessMode: "production-player-check-only",
@@ -63,9 +68,11 @@ main().catch(error => {
         httpStatus: status,
         errorCode: error?.errorCode || null,
         cause: error?.details?.cause || null,
-        message: error?.message === "NEXUS_PRODUCTION_SHOP_TOKEN is required."
-            ? "NEXUS_PRODUCTION_SHOP_TOKEN is missing from the local .env file."
-            : error?.message || "Production Player ID check failed."
+        message: safeMessages.has(error?.message)
+            ? error.message
+            : status
+                ? "Nexus returned an HTTP error. Review the status and error code; request details are intentionally not printed."
+                : "Production Player ID check could not complete. Check the local connection and retry."
     };
     console.error(JSON.stringify(result, null, 2));
     process.exitCode = 1;
