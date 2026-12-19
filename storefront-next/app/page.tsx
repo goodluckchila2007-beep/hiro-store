@@ -14,6 +14,7 @@ type Product = {
   retailPriceNgn: number; available: number; supplierPriceUsd?: number; supplierNote?: string; regionRestriction?: string;
 };
 type CartLine = { key: string; category: GameCategory; product: Product; qty: number };
+type IdentityCheck = { status: 'checking' | 'found' | 'not_found' | 'unavailable' | 'error'; message: string; nickname?: string | null; accountCountry?: string | null };
 type PlayerCheck = { status: 'checking' | 'verified' | 'not_verified' | 'not_found' | 'check_failed' | 'unsupported' | 'unknown' | 'error'; message: string; playerName?: string | null; region?: string | null };
 
 const API = API_BASE;
@@ -31,6 +32,7 @@ export default function HomePage() {
   const [cart, setCart] = useState<CartLine[]>([]);
   const [cartFields, setCartFields] = useState<Record<string, Record<string, string>>>({});
   const [playerChecks, setPlayerChecks] = useState<Record<string, PlayerCheck>>({});
+  const [identityChecks, setIdentityChecks] = useState<Record<string, IdentityCheck>>({});
   const verificationVersion = useRef<Record<string, number>>({});
   const [cartOpen, setCartOpen] = useState(false);
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
@@ -117,6 +119,32 @@ export default function HomePage() {
     else sessionStorage.removeItem(storageKey);
   }, [selectedFields, selectedCategory, cartLoaded]);
 
+  async function verifyYanjiestoreIdentity(key: string, deliveryData: Record<string, string>) {
+    setIdentityChecks(current => ({ ...current, [key]: { status: 'checking', message: 'Looking up your account nickname and country…' } }));
+    try {
+      const response = await apiFetch('/api/yanjiestore/player-check', {
+        method: 'POST', credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ playerId: deliveryData.player_id || '', serverId: deliveryData.server_id || deliveryData.server || '' })
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok || !data.success) throw new Error(data.message || 'Account identity lookup is temporarily unavailable.');
+      const result: IdentityCheck = {
+        status: data.checkStatus === 'found' ? 'found' : data.checkStatus === 'not_found' ? 'not_found' : 'unavailable',
+        message: String(data.message || 'Account lookup complete.'),
+        nickname: typeof data.nickname === 'string' ? data.nickname : null,
+        accountCountry: typeof data.accountCountry === 'string' ? data.accountCountry : null
+      };
+      setIdentityChecks(current => ({ ...current, [key]: result }));
+      if (result.status === 'found') toast({ title: 'Account details found', description: result.nickname + ' · ' + result.accountCountry, kind: 'success' });
+      else toast({ title: result.status === 'not_found' ? 'Account not found' : 'Identity lookup unavailable', description: result.message, kind: 'info' });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Account identity lookup is temporarily unavailable.';
+      setIdentityChecks(current => ({ ...current, [key]: { status: 'error', message } }));
+      toast({ title: 'Identity lookup unavailable', description: message, kind: 'info' });
+    }
+  }
+
   async function verifyPlayer(line: CartLine, deliveryData: Record<string, string> = cartFields[line.key] || {}) {
     const version = verificationVersion.current[line.category.id] || 0;
     // The storefront labels this input "Zone / Server ID"; Nexus names the same field "server".
@@ -160,6 +188,7 @@ export default function HomePage() {
   function updateSelectedField(fieldKey: string, value: string) {
     if (selectedCategory) verificationVersion.current[selectedCategory.id] = (verificationVersion.current[selectedCategory.id] || 0) + 1;
     setSelectedFields(current => ({ ...current, [fieldKey]: value }));
+    if (selectedCategory) setIdentityChecks(current => Object.fromEntries(Object.entries(current).filter(([key]) => key !== selectedKey)));
     if (selectedCategory) setPlayerChecks(current => Object.fromEntries(Object.entries(current).filter(([key]) => !key.startsWith(`${selectedCategory.id}:`))));
   }
 
@@ -312,6 +341,20 @@ export default function HomePage() {
         {selectedCategory.fields.map(field => <label className="form-field" key={field.key}>{field.label}{field.required && <i>*</i>}{field.type === 'select' ? <select required={field.required} value={selectedFields[field.key] || ''} onChange={event => updateSelectedField(field.key, event.target.value)}><option value="">Choose {field.label}</option>{field.options?.map(option => <option key={option} value={option}>{option}</option>)}</select> : <input required={field.required} value={selectedFields[field.key] || ''} onChange={event => updateSelectedField(field.key, event.target.value)} placeholder={`Enter ${field.label}`} />}</label>)}
         {savedGameAccounts.some(account => account.categoryId === selectedCategory.id) && <label className="form-field saved-account-select">Use a saved game account<select defaultValue="" onChange={event => { const account = savedGameAccounts.find(item => String(item.id) === event.target.value); if (account) { verificationVersion.current[selectedCategory.id] = (verificationVersion.current[selectedCategory.id] || 0) + 1; setSelectedFields(account.fields); setPlayerChecks(current => Object.fromEntries(Object.entries(current).filter(([key]) => !key.startsWith(`${selectedCategory.id}:`)))); } }}><option value="">Use entered details</option>{savedGameAccounts.filter(account => account.categoryId === selectedCategory.id).map(account => <option key={account.id} value={account.id}>{account.label}</option>)}</select></label>}
         {selectedCategory.fields.some(field => field.key === 'player_id') && <div className="player-validation">
+          <div className="identity-check-panel">
+            <div><b>Account identity check</b><small>Look up the in-game nickname and account-created country.</small></div>
+            <button type="button" className="verify-player-btn identity-verify-btn" onClick={() => verifyYanjiestoreIdentity(selectedKey, selectedFields)} disabled={identityChecks[selectedKey]?.status === 'checking' || !selectedFields.player_id?.trim() || !(selectedFields.server_id || selectedFields.server)?.trim()}>
+              {identityChecks[selectedKey]?.status === 'checking' ? 'Looking up…' : identityChecks[selectedKey]?.status === 'found' ? 'Refresh account details' : 'Check nickname & country'}
+            </button>
+          </div>
+          {identityChecks[selectedKey] && <p className={`identity-check-result ${identityChecks[selectedKey].status}`} role="status">
+            {identityChecks[selectedKey].message}
+            {identityChecks[selectedKey].nickname && <strong> · {identityChecks[selectedKey].nickname}</strong>}
+            {identityChecks[selectedKey].accountCountry && <span> · Account country: {identityChecks[selectedKey].accountCountry}</span>}
+          </p>}
+          <small>This is an identity lookup only. Confirm the nickname and country yourself; it does not guarantee that a region or top-up is eligible.</small>
+          <div className="nexus-check-divider"/>
+          <b className="nexus-check-label">Supplier product verification</b>
           <button type="button" className="verify-player-btn" onClick={() => verifyPlayer({ key: selectedKey, category: selectedCategory, product: selectedProduct, qty: 1 }, selectedFields)} disabled={playerChecks[selectedKey]?.status === 'checking' || selectedCategory.fields.some(field => field.required && !selectedFields[field.key]?.trim())}>
             {playerChecks[selectedKey]?.status === 'checking' ? 'Verifying account…' : playerChecks[selectedKey]?.status === 'verified' ? 'Verified ✓' : playerChecks[selectedKey]?.status === 'not_found' ? 'Account not found' : playerChecks[selectedKey]?.status === 'not_verified' ? 'Format check only' : playerChecks[selectedKey]?.status === 'check_failed' ? 'Check unavailable' : playerChecks[selectedKey]?.status === 'unsupported' ? 'Check unsupported' : 'Verify Player ID'}
           </button>
