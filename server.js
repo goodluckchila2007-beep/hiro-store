@@ -2457,7 +2457,7 @@ app.post("/api/admin/manual-nexus-orders", requireAdmin, async (req, res) => {
                 message: "Manual order submitted to the Nexus sandbox. No customer payment was taken."
             });
         } catch (error) {
-            const uncertain = !error.status || error.details?.cause === "timeout" || error.details?.cause === "network";
+            const uncertain = !error.status || Number(error.status) >= 500 || error.details?.cause === "timeout" || error.details?.cause === "network";
             const status = uncertain ? "submission_unknown" : "failed";
             updateManualOrderSubmission(db, {
                 orderId: intent.orderId, actorUserId: req.session.userId, status,
