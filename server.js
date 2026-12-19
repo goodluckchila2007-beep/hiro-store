@@ -2469,17 +2469,18 @@ app.post("/api/admin/manual-nexus-orders", requireAdmin, async (req, res) => {
                 deliveryData: safeDeliveryData, allowSplit: false
             });
             const supplier = response?.order && typeof response.order === "object" ? response.order : response;
-            const nexusOrderId = supplier?.id == null ? null : String(supplier.id);
-            const status = ["pending", "completed", "failed", "partially_completed"].includes(String(supplier?.status))
-                ? String(supplier.status) : "pending";
-            db.prepare(`
-                UPDATE supplier_orders SET nexus_order_id = ?, supplier_status = ?, error_code = ?,
-                    supplier_updated_at = ?, updated_at = ? WHERE external_id = ?
-            `).run(nexusOrderId, status, supplier?.errorCode || null, supplier?.updatedAt || now, now, intent.externalId);
+            if (supplier?.id != null && ["pending", "completed", "failed", "partially_completed"].includes(String(supplier?.status))) {
+                applyNexusOrderSnapshot(db, intent.externalId, {
+                    ...supplier, externalId: intent.externalId, updatedAt: supplier.updatedAt || now
+                });
+            }
+            const currentSupplier = db.prepare("SELECT nexus_order_id, supplier_status, error_code FROM supplier_orders WHERE external_id = ?").get(intent.externalId);
+            const nexusOrderId = currentSupplier?.nexus_order_id || null;
+            const status = currentSupplier?.supplier_status || "pending";
             updateManualOrderSubmission(db, {
                 orderId: intent.orderId, actorUserId: req.session.userId, nexusOrderId,
-                status, action: "sandbox_order_submitted",
-                note: "Submitted to Nexus sandbox. No customer payment or production fulfilment was initiated.", now
+                status, errorCode: currentSupplier?.error_code || null, action: "sandbox_order_submitted",
+                note: "Nexus sandbox response received. Latest supplier status retained if a webhook arrived first; no customer payment was taken.", now
             });
             return res.status(201).json({
                 success: true, orderId: intent.orderId, externalId: intent.externalId,
@@ -3768,16 +3769,18 @@ app.post("/api/admin/orders/:orderId/items/:itemId/recover", requireAdmin, async
                 deliveryData, allowSplit: false
             });
             const supplier = response?.order && typeof response.order === "object" ? response.order : response;
-            const nexusOrderId = supplier?.id == null ? null : String(supplier.id);
-            const status = ["pending", "completed", "failed", "partially_completed"].includes(String(supplier?.status))
-                ? String(supplier.status) : "pending";
-            const updatedAt = supplier?.updatedAt || new Date().toISOString();
-            db.prepare("UPDATE supplier_orders SET nexus_order_id = ?, supplier_status = ?, error_code = ?, supplier_updated_at = ?, updated_at = ? WHERE external_id = ?")
-                .run(nexusOrderId, status, supplier?.errorCode || null, updatedAt, updatedAt, externalId);
+            if (supplier?.id != null && ["pending", "completed", "failed", "partially_completed"].includes(String(supplier?.status))) {
+                applyNexusOrderSnapshot(db, externalId, {
+                    ...supplier, externalId, updatedAt: supplier.updatedAt || new Date().toISOString()
+                });
+            }
+            const currentSupplier = db.prepare("SELECT nexus_order_id, supplier_status, error_code FROM supplier_orders WHERE external_id = ?").get(externalId);
+            const nexusOrderId = currentSupplier?.nexus_order_id || null;
+            const status = currentSupplier?.supplier_status || "pending";
             const fulfillmentStatus = status === "completed" ? "Completed" : status === "failed" ? "Failed" : status === "partially_completed" ? "Partially Completed" : "Processing";
             db.prepare("UPDATE order_items SET fulfillment_status = ?, fulfillment_error = ? WHERE id = ?")
-                .run(fulfillmentStatus, status === "failed" ? (supplier?.errorCode || "Supplier reported failure.") : status === "pending" ? "Recovery submitted; awaiting supplier confirmation." : null, itemId);
-            if (status !== "pending") db.prepare("DELETE FROM admin_order_recovery_locks WHERE order_item_id = ?").run(itemId);
+                .run(fulfillmentStatus, status === "failed" ? (currentSupplier?.error_code || "Supplier reported failure.") : status === "pending" ? "Recovery submitted; awaiting supplier confirmation." : null, itemId);
+            if (status !== "pending") db.prepare("DELETE FROM admin_order_recovery_locks WHERE order_item_id = ? AND external_id = ?").run(itemId, externalId);
             db.prepare("INSERT INTO admin_order_recovery_events (order_id, order_item_id, external_id, actor_user_id, action, reason, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)")
                 .run(orderId, itemId, externalId, req.session.userId, "supplier_response_" + status, reason, new Date().toISOString());
             return res.status(201).json({ success: true, orderId, externalId, nexusOrderId, supplierStatus: status,
