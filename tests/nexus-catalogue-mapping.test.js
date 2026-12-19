@@ -23,6 +23,8 @@ test("production MLBB mapping has 340 unique structurally mapped products", () =
   assert.equal(report.destinationCount, 13);
   assert.deepEqual(report.unmappedCategories, []);
   assert.deepEqual(report.unmappedProductIds, []);
+  assert.deepEqual(report.availability, { available: 0, unavailable: 0, unknown: 340 });
+  assert.deepEqual(report.releaseStatus, { released: 1, blocked: 1, unknown: 338 });
 });
 
 test("all source categories map to an explicit storefront destination", () => {
