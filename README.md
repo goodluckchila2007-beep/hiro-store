@@ -883,3 +883,45 @@ Existing Admin navigation recorded in this README includes Overview, Catalogue &
 5. Keep instructions beginner-friendly and step-by-step. When giving Windows CMD instructions, put only executable commands in code blocks. Do not prefix commands with Markdown bullets or explanatory hyphens; the user previously pasted explanatory bullet lines into CMD and received “'-' is not recognized”.
 6. After each meaningful implementation, test, or decision, update this README with the date, exact files/commits, what passed, what remains unverified and safety impact.
 7. Once Nexus catalogue/purchase flow is settled, proceed to the game-account marketplace, then guided Admin review starting at Overview, following the user's direction.
+
+
+## Admin dashboard visual redesign — 2026-12-19
+
+The user rejected the existing admin dashboard typography, colours and overall presentation and approved a full admin visual refresh with:
+- **Hybrid visual direction:** light main workspace with a calm blue/grey palette.
+- **Light sidebar:** white navigation surface, subtle divider, blue active state.
+- **Typography:** Inter with system fallbacks; remove the admin's Arial typography.
+- **Visual system:** consistent spacing, restrained borders and shadows, readable tables, clearer KPI hierarchy, polished catalogue controls, accessible focus states and responsive navigation.
+- **Scope:** visual-only refresh of the existing admin experience. Preserve the existing API calls, authentication/session checks, catalogue activation safeguards, account moderation checks, payments and operational workflows.
+
+Implementation started on a separate branch so the user's working branch and local files are not overwritten:
+- Branch: `design/admin-hybrid-refresh` (based on `feature/nexus-v3-sandbox`).
+- Added `storefront-next/app/admin/admin-theme.css` with the new admin-only design system and responsive overrides.
+- Imported the stylesheet from `storefront-next/app/admin/page.tsx`.
+- Existing admin page functionality and data flows were not intentionally changed.
+- This is a remote GitHub branch only. Nothing has been sent to or applied in the user's local Windows checkout. No merge, deployment, production API action or checkout action was performed.
+
+**Verification still required:** run `npm run build:storefront`, run the existing tests, and visually inspect the admin at desktop/tablet/mobile widths. The new stylesheet has not yet been browser-verified. Do not merge or instruct the user to sync the branch until build/test and visual QA are complete and the user approves.
+
+
+### Admin visual refresh progress — 2026-12-19 (continued)
+
+- Extended the hybrid admin theme to the standalone admin sign-in screen, embedded Support inbox and account-sale transaction workspace so these areas use the same Inter typography, light surfaces, blue focus/action states, form controls and responsive spacing.
+- Imported the shared admin stylesheet on the admin login route. Dashboard authentication/session behaviour and the existing support, account-sale, bank verification and payout action handlers were not intentionally changed.
+- Updated files: `storefront-next/app/admin/admin-theme.css` and `storefront-next/app/admin/login/page.tsx`.
+- Commits on `design/admin-hybrid-refresh`: `e8647941416fc5742754a1757ecc31f764d6adad` (shared theme coverage), `296656b1b685d75836014afa7e89173e93189c1a` (login stylesheet import).
+- Review confirmed the dashboard has eleven sections: Overview, Catalogue & pricing, Orders & fulfilment, Customers, Game accounts, Buyer enquiries, Account transactions & payouts, Support inbox, Promotions & rewards, Reports and Store settings. Login, Support and Account transactions are separate component surfaces and are included in the styling pass.
+- **Not verified yet:** production build, TypeScript check, automated tests, real browser rendering, desktop/tablet/mobile screenshots and interactive workflow regression. CSS delimiter counts and stylesheet import presence were checked only; these are not substitutes for a build or browser QA.
+- No API behaviour, payment settings, supplier ordering, customer data, local checkout, deployment or merge was changed.
+
+
+### Admin hybrid redesign — Phase 1 browser and build verification (2026-12-19)
+
+- Completed the styling pass across all 11 dashboard sections: Overview, Catalogue & pricing, Orders & fulfilment, Game accounts, Buyer enquiries, Account transactions & payouts, Customers, Promotions & rewards, Support inbox, Reports and Store settings. The standalone admin login is included.
+- Shared visual system: Inter typography, light navigation/sidebar, white workspace panels, restrained blue/grey palette, consistent forms/tables, accessible focus states and responsive layouts. Catalogue product controls, orders/customers tables, seller review cards, support inbox and payout review surfaces have dedicated styling.
+- Browser inspection caught and fixed a real contrast regression: legacy global CSS was overriding the Overview KPI number colour. Added a specific override and a Playwright assertion so low-contrast KPI figures fail browser QA.
+- Expanded `storefront-next/scripts/admin-browser-smoke.cjs` to visit all 11 sections, check for horizontal overflow at 1440px / 768px / 390px, assert Inter typography and Overview KPI contrast, and inspect desktop/mobile login. The run uses the built Next.js app and isolated mock API fixtures; it does not read or mutate live customer/payment records.
+- Successful GitHub Actions run **50481084887** on commit `cce0e97766b0fd4bf429664576a61443715f3d19`: Next.js production build passed; focused Nexus, catalogue mapping, support, game-account, account-transaction and Monnify tests passed; catalogue preflight passed; browser review passed. 24 screenshots were uploaded as the `admin-browser-screenshots` artifact (11 dashboard sections at desktop and mobile widths, plus desktop/mobile login).
+- The complete legacy `npm test` command was also run once: 77 passed, 1 failed because `tests/rewards-ledger.test.js` imports missing `lib/fzr-catalogue`. This is a known legacy FZR/rewards issue already recorded earlier in this README. It was not hidden, deleted or bypassed; the branch CI continues to run the focused relevant test suite and catalogue validation. Preserve legacy rewards/FZR data and investigate separately.
+- Review-only design work: existing admin authentication, catalogue activation gates, seller review checks, bank confirmation, manual payout and support actions were preserved. No API business logic, live payment, supplier order, production credential, customer record, deployment or local checkout was changed.
+- Phase 1 visual checklist is complete subject to the explicitly recorded legacy full-suite failure. The PR remains a draft on `design/admin-hybrid-refresh`; do not merge or sync into the local Windows checkout until the user reviews and approves it.
