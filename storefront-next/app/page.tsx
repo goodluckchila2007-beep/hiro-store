@@ -14,6 +14,7 @@ type Product = {
   retailPriceNgn: number; available: number; supplierPriceUsd?: number; supplierNote?: string; regionRestriction?: string;
 };
 type CartLine = { key: string; category: GameCategory; product: Product; qty: number };
+type PlayerCheck = { status: 'checking' | 'verified' | 'invalid' | 'unknown' | 'error'; message: string; playerName?: string | null };
 
 const API = API_BASE;
 const money = (amount: number) => new Intl.NumberFormat('en-NG', { style: 'currency', currency: 'NGN', maximumFractionDigits: 0 }).format(amount);
@@ -29,6 +30,7 @@ export default function HomePage() {
   const [query, setQuery] = useState('');
   const [cart, setCart] = useState<CartLine[]>([]);
   const [cartFields, setCartFields] = useState<Record<string, Record<string, string>>>({});
+  const [playerChecks, setPlayerChecks] = useState<Record<string, PlayerCheck>>({});
   const [cartOpen, setCartOpen] = useState(false);
   const [cartLoaded, setCartLoaded] = useState(false);
   const [email, setEmail] = useState('');
@@ -102,6 +104,30 @@ export default function HomePage() {
     `${category.game} ${category.name} ${category.region}`.toLowerCase().includes(query.toLowerCase())
   ), [categories, query]);
   const active = categories.find(category => category.id === activeCategory) || launchCategories[0];
+
+  async function verifyPlayer(line: CartLine) {
+    const deliveryData = cartFields[line.key] || {};
+    setPlayerChecks(current => ({ ...current, [line.key]: { status: 'checking', message: 'Checking your game account with Nexus…' } }));
+    try {
+      const response = await apiFetch('/api/nexus/player-check', {
+        method: 'POST', credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ productId: line.product.offerId, deliveryData })
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok || !data.success) throw new Error(data.message || 'Unable to verify this game account.');
+      const status: PlayerCheck['status'] = data.verified === true ? 'verified' : data.verified === false ? 'invalid' : 'unknown';
+      const result = { status, message: String(data.message || 'Verification response received.'), playerName: data.playerName || null };
+      setPlayerChecks(current => ({ ...current, [line.key]: result }));
+      if (status === 'verified') toast({ title: 'Player ID verified', description: data.playerName ? `Account name: ${data.playerName}` : result.message, kind: 'success' });
+      else if (status === 'invalid') toast({ title: 'Player ID not verified', description: result.message, kind: 'error' });
+      else toast({ title: 'Verification response received', description: result.message, kind: 'info' });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Unable to verify this game account.';
+      setPlayerChecks(current => ({ ...current, [line.key]: { status: 'error', message } }));
+      toast({ title: 'Verification failed', description: message, kind: 'error' });
+    }
+  }
 
   function openCheckout(product: Product) {
     setLastAddedOffer(product.offerId);
@@ -241,7 +267,16 @@ export default function HomePage() {
       {cart.map(line => <div className="cart-line" key={line.key}><div className="cart-line-heading"><div><b>{line.product.title}</b><small>{line.category.name} · {line.category.restriction}</small><small className="cart-restriction">{line.product.regionRestriction || line.product.supplierNote || line.category.restriction}</small></div><button type="button" onClick={() => removeCartLine(line.key)}>Remove</button></div>
         {savedGameAccounts.some(account => account.categoryId === line.category.id) && <label className="form-field saved-account-select">Use a saved game account<select defaultValue="" onChange={event => applySavedGameAccount(line.key, event.target.value)}><option value="">Enter details manually</option>{savedGameAccounts.filter(account => account.categoryId === line.category.id).map(account => <option key={account.id} value={account.id}>{account.label}</option>)}</select></label>}
         {line.category.fields.map(field => <label className="form-field" key={`${line.key}-${field.key}`}>{field.label}{field.required && <i>*</i>}{field.type === 'select' ? <select required={field.required} value={cartFields[line.key]?.[field.key] || ''} onChange={event => updateCartField(line.key, field.key, event.target.value)}><option value="">Choose {field.label}</option>{field.options?.map(option => <option key={option} value={option}>{option}</option>)}</select> : <input required={field.required} value={cartFields[line.key]?.[field.key] || ''} onChange={event => updateCartField(line.key, field.key, event.target.value)} placeholder={`Enter ${field.label}`} />}</label>)}
-        {line.category.id.startsWith('mobile_legends_') && <div className="player-validation"><p className="validation-message">Account verification will be available after Nexus is integrated.</p></div>}
+        {line.category.fields.some(field => field.key === 'player_id') && <div className="player-validation">
+          <button type="button" className="verify-player-btn" onClick={() => verifyPlayer(line)} disabled={playerChecks[line.key]?.status === 'checking'}>
+            {playerChecks[line.key]?.status === 'checking' ? 'Verifying account…' : playerChecks[line.key]?.status === 'verified' ? 'Verified ✓' : 'Verify Player ID'}
+          </button>
+          {playerChecks[line.key] && <p className={`validation-message ${playerChecks[line.key].status}`} role="status">
+            {playerChecks[line.key].message}
+            {playerChecks[line.key].playerName ? <strong> · {playerChecks[line.key].playerName}</strong> : null}
+          </p>}
+          <small>We check the User ID and Server ID with the Nexus sandbox. Your account name is shown only when the supplier returns it.</small>
+        </div>}
         <div className="cart-line-bottom"><label className="form-field">Quantity<input type="number" min="1" max="20" value={line.qty} onChange={event => changeCartQuantity(line.key, Number(event.target.value))} /></label><b>{money(Number(line.product.retailPriceNgn) * line.qty)}</b></div>
       </div>)}
       <label className="form-field">Email<input required type="email" value={email} onChange={event => setEmail(event.target.value)} placeholder="you@example.com" /></label><label className="form-field">Phone number<input value={phone} onChange={event => setPhone(event.target.value)} placeholder="Optional" /></label>
