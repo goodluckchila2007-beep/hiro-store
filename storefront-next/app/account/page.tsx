@@ -53,6 +53,11 @@ export default function AccountPage() {
 
   useEffect(() => { loadAccount().catch(() => undefined); }, []);
 
+  useEffect(() => {
+    const requestedTab = new URLSearchParams(window.location.search).get('tab');
+    if (requestedTab === 'My orders') setTab('My orders');
+  }, []);
+
   async function submitAuth(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setBusy(true); setNotice('');
     try {

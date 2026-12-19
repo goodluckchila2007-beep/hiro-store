@@ -48,9 +48,11 @@ function setup(options = {}) {
     'mlbb:test:pack', 1, 1, 1, 1, '[{"id":"player_id","label":"User ID","required":true},{"id":"server","label":"Server ID","required":true}]')`).run();
 
   let verification = options.verification || { paymentStatus: "PENDING", amountPaid: 0, currencyCode: "NGN", transactionReference: "MNFY-TEST-1" };
+  let initializedRedirectUrl = "";
   let commitCount = 0;
   const client = {
     async initializeTransaction(input) {
+      initializedRedirectUrl = input.redirectUrl;
       assert.equal(input.amount, 2500);
       assert.equal(input.customerEmail, "buyer@example.com");
       return { checkoutUrl: "https://checkout.monnify.com/test-session", transactionReference: "MNFY-TEST-1" };
@@ -75,6 +77,7 @@ function setup(options = {}) {
   return {
     db, server, base, setVerification(value) { verification = value; },
     get commitCount() { return commitCount; },
+    get initializedRedirectUrl() { return initializedRedirectUrl; },
     async close() { await new Promise(resolve => server.close(resolve)); db.close(); }
   };
 }
@@ -99,6 +102,9 @@ test("initializes sandbox checkout from server-side product pricing and stores a
   assert.equal(data.success, true);
   assert.equal(data.amountNgn, 2500);
   assert.equal(data.checkoutUrl, "https://checkout.monnify.com/test-session");
+  const redirectUrl = new URL(h.initializedRedirectUrl);
+  assert.equal(redirectUrl.pathname, "/payment/return");
+  assert.equal(redirectUrl.search, "");
   const order = h.db.prepare("SELECT * FROM orders WHERE order_id = ?").get(data.orderId);
   assert.equal(order.status, "Pending");
   assert.equal(order.amount_charged, 0);
