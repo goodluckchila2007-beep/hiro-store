@@ -2187,8 +2187,9 @@ app.post("/api/nexus/player-check", async (req, res) => {
         const nexus = createNexusSandboxClient();
         const verification = await nexus.checkPlayer(product.nexus_product_id, safeDeliveryData);
         const responseData = verification?.data && typeof verification.data === "object" ? verification.data : verification;
-        const verified = responseData?.verified === true || responseData?.valid === true || responseData?.success === true;
-        const invalid = responseData?.verified === false || responseData?.valid === false || responseData?.success === false;
+        const verificationStatus = String(responseData?.status || responseData?.verificationStatus || "").toLowerCase();
+        const verified = responseData?.verified === true || responseData?.valid === true || ["verified", "valid"].includes(verificationStatus);
+        const invalid = responseData?.verified === false || responseData?.valid === false || ["invalid", "not_found", "not-found"].includes(verificationStatus);
         const playerName = responseData?.playerName || responseData?.player_name || responseData?.player?.name || responseData?.name || null;
         return res.json({
             success: true,
