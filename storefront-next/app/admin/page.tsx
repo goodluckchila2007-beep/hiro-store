@@ -86,7 +86,7 @@ export default function AdminDashboardPage(){
  <div className="hiro-admin-panel order-lookup-panel">
   <div className="hiro-admin-panel-head"><div><p className="hiro-admin-kicker">CENTRAL ORDER LOOKUP</p><h2>Find any transaction</h2><p className="hiro-admin-muted">Search by the customer's HIRO STORE order ID. One ID connects payment, product, supplier and support records.</p></div><span className="nexus-count-pill">{orders.length} recent orders</span></div>
   <form className="hiro-order-search" onSubmit={e=>{e.preventDefault();lookupOrder();}}>
-   <input aria-label="Order ID" value={orderLookup} onChange={e=>setOrderLookup(e.target.value)} placeholder="Enter order ID e.g. HS-2026-000123"/>
+   <input aria-label="Order ID" value={orderLookup} onChange={e=>setOrderLookup(e.target.value)} placeholder="Enter the order ID shown in the customer order history"/>
    <button className="hiro-admin-button" disabled={orderDetailLoading||!orderLookup.trim()}>{orderDetailLoading?'Searching…':'Find order'}</button>
   </form>
  </div>
