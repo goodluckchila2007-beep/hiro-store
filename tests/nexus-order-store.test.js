@@ -15,6 +15,8 @@ const {
 function setup() {
     const db = new Database(":memory:");
     ensureNexusOrderSchema(db);
+    db.exec("CREATE TABLE order_items (id INTEGER PRIMARY KEY, fulfillment_status TEXT, fulfillment_error TEXT)");
+    db.prepare("INSERT INTO order_items (id, fulfillment_status) VALUES (1, 'Processing')").run();
     const hash = crypto.createHash("sha256").update("request-without-persisting-secrets").digest("hex");
     recordSupplierOrder(db, {
         internalOrderId: "hiro-100",
@@ -59,6 +61,7 @@ test("applies a matching signed-event payload once and ignores duplicate deliver
     assert.equal(first.applied, true);
     assert.equal(duplicate.duplicate, true);
     assert.equal(db.prepare("SELECT supplier_status FROM supplier_orders").get().supplier_status, "completed");
+    assert.equal(db.prepare("SELECT fulfillment_status FROM order_items WHERE id = 1").get().fulfillment_status, "Completed");
     assert.equal(db.prepare("SELECT count(*) AS n FROM supplier_webhook_events").get().n, 1);
     db.close();
 });
@@ -103,6 +106,22 @@ test("applies a polled order snapshot to a known supplier order", () => {
     const result = applyNexusOrderSnapshot(db, order.externalId, [order]);
     assert.equal(result.applied, true);
     assert.equal(db.prepare("SELECT supplier_status FROM supplier_orders").get().supplier_status, "completed");
+    db.close();
+});
+
+
+test("an older supplier attempt cannot overwrite the latest attempt's item status", () => {
+    const { db, hash } = setup();
+    recordSupplierOrder(db, {
+        internalOrderId: "hiro-100", orderItemId: 1, externalId: "hiro-100-item-2",
+        productId: "test-product", amount: 1, requestPayloadHash: hash,
+        createdAt: "2026-12-18T10:00:00.000Z"
+    });
+    const event = webhook("failed", "2026-12-19T10:00:00.000Z");
+    const payloadHash = crypto.createHash("sha256").update("old-attempt-failed").digest("hex");
+    const result = recordNexusWebhook(db, { event, payloadHash });
+    assert.equal(result.applied, true);
+    assert.equal(db.prepare("SELECT fulfillment_status FROM order_items WHERE id = 1").get().fulfillment_status, "Processing");
     db.close();
 });
 
