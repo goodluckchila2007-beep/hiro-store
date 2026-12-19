@@ -2321,7 +2321,7 @@ app.post("/api/webhooks/nexus/:pathSecret", (req, res) => {
             const supplier = db.prepare("SELECT order_item_id, supplier_status FROM supplier_orders WHERE nexus_order_id = ? OR external_id = ? ORDER BY id DESC LIMIT 1")
                 .get(String(req.body?.order?.id || ""), String(req.body?.order?.externalId || ""));
             if (supplier?.order_item_id && supplier.supplier_status !== "pending") {
-                db.prepare("DELETE FROM admin_order_recovery_locks WHERE order_item_id = ?").run(supplier.order_item_id);
+                db.prepare("DELETE FROM admin_order_recovery_locks WHERE order_item_id = ? AND external_id = ?").run(supplier.order_item_id, String(req.body?.order?.externalId || ""));
             }
         }
         return res.status(200).json({ success: true, received: true, duplicate: Boolean(result.duplicate) });
@@ -2508,7 +2508,7 @@ app.post("/api/admin/nexus/orders/:externalId/reconcile", requireAdmin, async (r
         if (result.applied) {
             const recoverySupplier = db.prepare("SELECT order_item_id FROM supplier_orders WHERE external_id = ?").get(externalId);
             if (recoverySupplier?.order_item_id && result.order.status !== "pending") {
-                db.prepare("DELETE FROM admin_order_recovery_locks WHERE order_item_id = ?").run(recoverySupplier.order_item_id);
+                db.prepare("DELETE FROM admin_order_recovery_locks WHERE order_item_id = ? AND external_id = ?").run(recoverySupplier.order_item_id, externalId);
             }
             const manual = db.prepare("SELECT order_id FROM admin_manual_orders WHERE external_id = ?").get(externalId);
             if (manual) updateManualOrderSubmission(db, {
