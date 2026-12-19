@@ -14,7 +14,7 @@ type Product = {
   retailPriceNgn: number; available: number; supplierPriceUsd?: number; supplierNote?: string; regionRestriction?: string;
 };
 type CartLine = { key: string; category: GameCategory; product: Product; qty: number };
-type PlayerCheck = { status: 'checking' | 'verified' | 'invalid' | 'unknown' | 'error'; message: string; playerName?: string | null };
+type PlayerCheck = { status: 'checking' | 'verified' | 'not_verified' | 'not_found' | 'check_failed' | 'unsupported' | 'unknown' | 'error'; message: string; playerName?: string | null; region?: string | null };
 
 const API = API_BASE;
 const money = (amount: number) => new Intl.NumberFormat('en-NG', { style: 'currency', currency: 'NGN', maximumFractionDigits: 0 }).format(amount);
@@ -131,12 +131,13 @@ export default function HomePage() {
       const data = await response.json().catch(() => ({}));
       if ((verificationVersion.current[line.category.id] || 0) !== version) return;
       if (!response.ok || !data.success) throw new Error(data.message || 'Unable to verify this game account.');
-      const status: PlayerCheck['status'] = data.verified === true ? 'verified' : data.verified === false ? 'invalid' : 'unknown';
-      const result = { status, message: String(data.message || 'Verification response received.'), playerName: data.playerName || null };
+      const allowedStatuses: PlayerCheck['status'][] = ['verified', 'not_verified', 'not_found', 'check_failed', 'unsupported'];
+      const status: PlayerCheck['status'] = allowedStatuses.includes(data.checkStatus) ? data.checkStatus : 'unknown';
+      const result = { status, message: String(data.message || 'Verification response received.'), playerName: data.playerName || null, region: data.region || null };
       setPlayerChecks(current => ({ ...current, [line.key]: result }));
       if (status === 'verified') toast({ title: 'Player ID verified', description: data.playerName ? `Account name: ${data.playerName}` : result.message, kind: 'success' });
-      else if (status === 'invalid') toast({ title: 'Player ID not verified', description: result.message, kind: 'error' });
-      else toast({ title: 'Verification response received', description: result.message, kind: 'info' });
+      else if (status === 'not_found') toast({ title: 'Account not found', description: result.message, kind: 'error' });
+      else toast({ title: status === 'check_failed' ? 'Check temporarily unavailable' : status === 'unsupported' ? 'Automatic check not supported' : 'Please double-check your details', description: result.message, kind: 'info' });
     } catch (error) {
       if ((verificationVersion.current[line.category.id] || 0) !== version) return;
       const message = error instanceof Error ? error.message : 'Unable to verify this game account.';
@@ -311,12 +312,12 @@ export default function HomePage() {
         {savedGameAccounts.some(account => account.categoryId === selectedCategory.id) && <label className="form-field saved-account-select">Use a saved game account<select defaultValue="" onChange={event => { const account = savedGameAccounts.find(item => String(item.id) === event.target.value); if (account) { verificationVersion.current[selectedCategory.id] = (verificationVersion.current[selectedCategory.id] || 0) + 1; setSelectedFields(account.fields); setPlayerChecks(current => Object.fromEntries(Object.entries(current).filter(([key]) => !key.startsWith(`${selectedCategory.id}:`)))); } }}><option value="">Use entered details</option>{savedGameAccounts.filter(account => account.categoryId === selectedCategory.id).map(account => <option key={account.id} value={account.id}>{account.label}</option>)}</select></label>}
         {selectedCategory.fields.some(field => field.key === 'player_id') && <div className="player-validation">
           <button type="button" className="verify-player-btn" onClick={() => verifyPlayer({ key: selectedKey, category: selectedCategory, product: selectedProduct, qty: 1 }, selectedFields)} disabled={playerChecks[selectedKey]?.status === 'checking' || selectedCategory.fields.some(field => field.required && !selectedFields[field.key]?.trim())}>
-            {playerChecks[selectedKey]?.status === 'checking' ? 'Verifying account…' : playerChecks[selectedKey]?.status === 'verified' ? 'Verified ✓' : 'Verify Player ID'}
+            {playerChecks[selectedKey]?.status === 'checking' ? 'Verifying account…' : playerChecks[selectedKey]?.status === 'verified' ? 'Verified ✓' : playerChecks[selectedKey]?.status === 'not_found' ? 'Account not found' : playerChecks[selectedKey]?.status === 'not_verified' ? 'Format check only' : playerChecks[selectedKey]?.status === 'check_failed' ? 'Check unavailable' : playerChecks[selectedKey]?.status === 'unsupported' ? 'Check unsupported' : 'Verify Player ID'}
           </button>
           {playerChecks[selectedKey] && <p className={`validation-message ${playerChecks[selectedKey].status}`} role="status">{playerChecks[selectedKey].message}{playerChecks[selectedKey].playerName ? <strong> · {playerChecks[selectedKey].playerName}</strong> : null}</p>}
-          <small>Verification is checked against the selected Nexus product. We will not assume another product is verified automatically.</small>
+          <small>Only “verified” confirms the account and displays the returned username. “Not verified”, “check failed” and “unsupported” let you continue with a warning; “not found” must be corrected. Each product is checked separately.</small>
         </div>}
-        <button type="button" className="primary-btn checkout-submit" onClick={addSelectedToCart} disabled={selectedCategory.fields.some(field => field.required && !selectedFields[field.key]?.trim()) || (selectedCategory.fields.some(field => field.key === 'player_id') && playerChecks[selectedKey]?.status !== 'verified')}>Add verified pack to cart</button>
+        <button type="button" className="primary-btn checkout-submit" onClick={addSelectedToCart} disabled={selectedCategory.fields.some(field => field.required && !selectedFields[field.key]?.trim()) || (selectedCategory.fields.some(field => field.key === 'player_id') && !['verified', 'not_verified', 'check_failed', 'unsupported'].includes(playerChecks[selectedKey]?.status || ''))}>{playerChecks[selectedKey]?.status === 'verified' ? 'Add verified pack to cart' : 'Continue to cart'}</button>
       </> : <>
         <div className="section-kicker">YOUR CART / PAYMENT NOT ENABLED</div><h2 id="checkout-title">Your selected packs.</h2>
         {cart.length === 0 ? <div className="empty-state">Your cart is empty. Choose a game offer to get started.</div> : <form onSubmit={checkout}>
