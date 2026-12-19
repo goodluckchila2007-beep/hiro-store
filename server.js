@@ -120,8 +120,9 @@ app.use(express.static(path.join(__dirname, "public"), {
 
 app.use(express.json({
     limit: "100kb",
-    // Nexus signs the exact incoming bytes. Preserve them before JSON parsing
-    // so the webhook route can authenticate the original payload.
+    // Preserve original webhook bytes before JSON parsing. Nexus uses its documented
+    // signature contract; Monnify raw-body HMAC verification remains disabled until
+    // Monnify confirms the exact signing input (see AGENTS.md and .env.example).
     verify: (req, res, buffer) => {
         if (req.originalUrl.startsWith("/api/webhooks/nexus/") || req.originalUrl.startsWith("/api/webhooks/monnify/")) {
             req.rawBody = Buffer.from(buffer);
