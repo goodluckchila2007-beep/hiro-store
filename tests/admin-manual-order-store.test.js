@@ -5,6 +5,25 @@ const assert = require("node:assert/strict");
 const Database = require("better-sqlite3");
 const { ensureAdminManualOrderSchema, makeAdminOrderId, createManualOrderIntent, updateManualOrderSubmission, listManualOrders } = require("../lib/admin-manual-order-store");
 
+
+test("adds identity columns to an existing manual-order database", () => {
+    const db = new Database(":memory:");
+    db.exec(`
+        CREATE TABLE admin_manual_orders (
+            id INTEGER PRIMARY KEY AUTOINCREMENT, order_id TEXT NOT NULL UNIQUE,
+            order_type TEXT NOT NULL, purpose TEXT NOT NULL, product_id TEXT NOT NULL,
+            amount REAL NOT NULL, delivery_data_json TEXT NOT NULL, external_id TEXT NOT NULL UNIQUE,
+            nexus_order_id TEXT, supplier_status TEXT NOT NULL DEFAULT 'submitting',
+            error_code TEXT, created_by INTEGER NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+        );
+    `);
+    ensureAdminManualOrderSchema(db);
+    const columns = db.prepare("PRAGMA table_info(admin_manual_orders)").all().map(column => column.name);
+    assert.ok(columns.includes("account_nickname"));
+    assert.ok(columns.includes("account_country"));
+    db.close();
+});
+
 test("manual admin orders use a separate ID namespace and retain an audit trail", () => {
     const db = new Database(":memory:");
     ensureAdminManualOrderSchema(db);
