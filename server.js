@@ -3221,7 +3221,7 @@ app.get("/api/products", (req, res) => {
                    retail_price_ngn AS retailPriceNgn, available,
                    nexus_amount_type_json AS amountTypeJson,
                    created_at AS createdAt, updated_at AS updatedAt
-            FROM products WHERE category_id = ? AND available = 1 ORDER BY id ASC
+            FROM products WHERE category_id = ? AND (available = 1 OR nexus_product_id IS NOT NULL) ORDER BY id ASC
         `).all(category).map(product => ({
             ...product,
             amountType: (() => { try { return product.amountTypeJson ? JSON.parse(product.amountTypeJson) : null; } catch { return null; } })()
