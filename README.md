@@ -676,3 +676,11 @@ Suggested starting point after Player ID verification is diagnosed: Overview, th
 - Sandbox uses the supplier's stub behavior: last digit 0 => `not_found`, 1 => `not_verified`, 2 => `check_failed`, other digits => `verified`. Sandbox checks do not establish real account validity. Limit 60 checks/minute, responses may take up to 25 seconds, and supplier cache duration is 5 minutes.
 - The local environment must use the sandbox base URL and the exact Shop authorization value expected by the developer: `Shop <shop-id>:<token>` (stored in the server-side `NEXUS_SHOP_TOKEN` setting as `shop-id:token`). Never expose this value in the browser or logs. If the sandbox still returns 404, report the host, route, HTTP status, product ID, and timestamp to the Nexus developer without sharing credentials or player details.
 - Payment remains disabled and is not part of this player-check integration.
+
+### MLBB product-check coverage confirmed by Nexus (2026-12-19)
+
+- Nexus confirmed that Mobile Legends: Bang Bang player checks are supported through the existing `POST /api/v3/utils/player/check` endpoint. Send the exact selected product ID and the same delivery fields used for that product's order: `player_id` (User ID) and `server` (Server/Zone ID).
+- Coverage is per product, not blanket coverage for every MLBB item. Nexus says diamond and pass products in most of these catalogue regions are covered: Global, Indonesia, Philippines, SG/MY, Brazil, Russia, Turkey, USA and Vietnam.
+- Some Malaysia and Singapore products, and voucher-code products, are not covered yet and return HTTP 422 `unsupported`. The storefront must skip the automatic check for these and allow the buyer to continue with a clear warning. Do not treat an unsupported result as verified.
+- If a specific product returns `unsupported` and verification is required, send its exact Nexus product ID to the supplier for coverage review.
+- The current server and storefront already send the selected product ID with its delivery data, handle `unsupported` as a non-confirming continue outcome, and keep `not_found` blocked. No broad game-level verification assumption should be introduced.
