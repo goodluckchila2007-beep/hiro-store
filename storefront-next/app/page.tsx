@@ -41,6 +41,7 @@ export default function HomePage() {
   const [cartFlight, setCartFlight] = useState(false);
   const [cartLoaded, setCartLoaded] = useState(false);
   const [notice, setNotice] = useState('');
+  const [checkoutLoading, setCheckoutLoading] = useState(false);
   const [globalNotice, setGlobalNotice] = useState('');
   const [authenticated, setAuthenticated] = useState(false);
 
@@ -255,8 +256,43 @@ export default function HomePage() {
 
   async function checkout(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setNotice('Checkout is temporarily unavailable while Monnify and Nexus are being prepared. Your cart is saved; please check back later.');
-    toast({ title: 'Checkout is not available yet', description: 'Your cart is saved. Payment setup is still in progress.', kind: 'info' });
+    if (checkoutLoading || !cart.length) return;
+    if (!authenticated) {
+      setNotice('Sign in to your Hiro account before continuing to secure checkout.');
+      toast({ title: 'Sign in required', description: 'Your cart is saved. Sign in to continue to payment.', kind: 'info' });
+      window.location.assign('/account');
+      return;
+    }
+    setCheckoutLoading(true);
+    setNotice('');
+    try {
+      const response = await apiFetch('/api/checkout/monnify/initialize', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify({
+          items: cart.map(line => {
+            const saved = { ...(cartFields[line.key] || {}) };
+            if (!saved.server && saved.server_id) saved.server = saved.server_id;
+            delete saved.server_id;
+            return { categoryId: line.category.id, offerId: line.product.offerId, qty: line.qty, playerFields: saved };
+          }),
+          couponCode,
+          coinsToRedeem
+        })
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok || !data.success || typeof data.checkoutUrl !== 'string') {
+        throw new Error(data.message || 'Secure checkout could not be initialized. Your cart has been kept.');
+      }
+      toast({ title: 'Opening Monnify checkout', description: 'Your order is awaiting verified payment.', kind: 'success' });
+      window.location.assign(data.checkoutUrl);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Secure checkout is temporarily unavailable.';
+      setNotice(message);
+      toast({ title: 'Checkout unavailable', description: message, kind: 'error' });
+      setCheckoutLoading(false);
+    }
   }
 
   return <>
@@ -363,7 +399,7 @@ export default function HomePage() {
         </div>}
         <button type="button" className="primary-btn checkout-submit" onClick={addSelectedToCart} disabled={selectedCategory.fields.some(field => field.required && !selectedFields[field.key]?.trim()) || (selectedCategory.fields.some(field => field.key === 'player_id') && !['verified', 'not_verified', 'check_failed', 'unsupported'].includes(playerChecks[selectedKey]?.status || ''))}>{playerChecks[selectedKey]?.status === 'verified' ? 'Add verified pack to cart' : 'Continue to cart'}</button>
       </> : <>
-        <div className="section-kicker">YOUR CART / PAYMENT NOT ENABLED</div><h2 id="checkout-title">Your selected packs.</h2>
+        <div className="section-kicker">YOUR CART / MONNIFY SANDBOX</div><h2 id="checkout-title">Your selected packs.</h2>
         {cart.length === 0 ? <div className="empty-state">Your cart is empty. Choose a game offer to get started.</div> : <form onSubmit={checkout}>
           {cart.map(line => <div className="cart-line" key={line.key}><div className="cart-line-heading"><div><b>{line.product.title}</b><small>{line.category.name} · {line.category.restriction}</small><small className="cart-restriction">{line.product.regionRestriction || line.product.supplierNote || line.category.restriction}</small></div><button type="button" onClick={() => removeCartLine(line.key)}>Remove</button></div>
             <div className="cart-line-bottom"><label className="form-field">Quantity<input type="number" min="1" max="20" value={line.qty} onChange={event => changeCartQuantity(line.key, Number(event.target.value))} /></label><b>{money(Number(line.product.retailPriceNgn) * line.qty)}</b></div>
@@ -371,7 +407,7 @@ export default function HomePage() {
           <label className="form-field">Coupon code (optional)<input value={couponCode} onChange={event => setCouponCode(event.target.value.toUpperCase())} placeholder="Enter coupon code" /></label>
           {coinsEnabled && coinBalance > 0 && <label className="form-field">Hiro Coins to redeem (available: {coinBalance.toLocaleString('en-NG')})<input type="number" min="0" max={coinBalance} value={coinsToRedeem || ''} onChange={event => setCoinsToRedeem(Math.max(0, Math.min(coinBalance, Number(event.target.value) || 0)))} placeholder="0" /></label>}
           <div className="checkout-total"><span>Estimated total</span><b>{money(cart.reduce((sum, line) => sum + Number(line.product.retailPriceNgn) * line.qty, 0))}</b></div>
-          {notice && <p className="form-notice" role="status">{notice}</p>}<button className="primary-btn checkout-submit" type="submit" disabled>Payment is not available yet</button><small className="checkout-disclaimer">This cart is for reviewing selected packs only. No payment will be started or accepted.</small>
+          {notice && <p className="form-notice" role="status">{notice}</p>}<button className="primary-btn checkout-submit" type="submit" disabled={checkoutLoading || cart.length === 0}>{checkoutLoading ? "Connecting to Monnify…" : "Continue to secure payment"}</button><small className="checkout-disclaimer">Sandbox payment only. Hiro confirms payment with Monnify before marking an order paid. Supplier fulfilment is not started by this payment test.</small>
         </form>}
       </>}
     </section></div>}
