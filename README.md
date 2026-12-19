@@ -12,7 +12,7 @@ This README is the project's handover log. Update it after every meaningful impl
 - **Customer storefront:** Next.js App Router application in `storefront-next/`.
 - **API:** Node.js and Express in `server.js`.
 - **Data:** SQLite.
-- **Current integration approach:** Nexus sandbox for order-flow development and testing; production Nexus may be inspected read-only for the real catalogue and wholesale prices, subject to the safety limits below.
+- **Current integration approach:** production Nexus is used only for the dedicated, read-only customer Player ID check; the 340-product production catalogue snapshot was inspected read-only. Nexus order creation/fulfilment and Monnify checkout remain disabled. Optional Admin diagnostics may still use the isolated sandbox client.
 - **Payments:** Monnify sandbox API client foundation is implemented; checkout/payment-attempt persistence and webhook routes remain pending.
 - **Deployment:** Not approved; no deployment has been performed as part of this work.
 
@@ -700,3 +700,186 @@ The dedicated module `lib/nexus-production-player-check.js` is pinned to the pro
 Keep the production credential only in the untracked local `.env`; never paste it into chat, commit it, log it or expose it to the browser. A current production Shop token must be copied from **My shops** in the production Control Panel at `https://nexus.amadeustech.dev`. The full stored value is `shopId:token`; the backend adds the `Shop ` prefix.
 
 Verification remains a validation request only. It does not create a Nexus order, charge a customer, enable checkout or trigger fulfilment. Monnify payments and Nexus supplier order creation remain disabled. The production player-check integration still requires local browser testing with the user's production Shop credentials; automated tests use fake credentials and do not call Nexus.
+
+
+---
+
+# Authoritative handover — 2026-12-19 (current state)
+
+> **Read this section first when continuing in a new ChatGPT conversation.** Then read this entire README from the beginning, including the earlier project decisions and implementation history. This section is the latest authority where an older historical note conflicts with it. Older notes are retained as history, not as current instructions.
+
+## 1. Exact repository and local state
+
+- Repository: `goodluckchila2007-beep/hiro-store`
+- Active branch: `feature/nexus-v3-sandbox`
+- Local Windows checkout: `C:\Users\DELL\Downloads\hiro-store`
+- Latest branch commit pulled by the user in this handover: `a5bf9220eaa74fb7d9ed6f28b9fb4b2fa0e05e7b` — “Document production Nexus player verification boundary”.
+- The user successfully ran `git pull --ff-only origin feature/nexus-v3-sandbox`. It fast-forwarded from `adbfb05` to `a5bf922`; the five files in the pull were `.env.example`, `README.md`, `lib/nexus-production-player-check.js`, `server.js` and `tests/nexus-production-player-check.test.js`.
+- Immediately after the pull, `git status --short` showed the following **local work still present**:
+  - Modified: `storefront-next/next.config.ts`
+  - Modified: `storefront-next/package-lock.json`
+  - Modified: `storefront-next/package.json`
+  - Untracked: `admin-login-local.patch`
+  - Untracked: `nexus-production-catalog-report.txt`
+- Preserve all five items. Do not reset, checkout over, clean, delete, overwrite, or blindly apply the local patch.
+- Five existing stashes were reported and must be preserved:
+  - `stash@{0}`: Backup before MLBB verification update
+  - `stash@{1}`: Backup before verification diagnostics update
+  - `stash@{2}`: Backup before storefront interaction update
+  - `stash@{3}`: Backup before Nexus Admin catalogue update
+  - `stash@{4}`: Backup before Nexus admin catalogue sync
+- Do not run `git stash pop`, `git stash drop`, `git reset --hard` or `git clean`. GitHub branch is the source of truth for committed code; the local files and stashes are user-owned work/recovery points.
+- The user's local package adjustments previously showed Next.js `15.5.31`, React/React DOM `19.1.0` and Sharp `0.35.5`; the local Next config sets `outputFileTracingRoot` to the repository root and `images.unoptimized: true`. Do not discard these adjustments without reviewing why they were made.
+
+## 2. Immediate task: complete Nexus customer Player ID verification
+
+The supplier has clarified that the player-check endpoint is on **production**, not sandbox. This is a deliberate exception for account validation only. It does not authorise production orders or fulfilment.
+
+**Exact supplier contract**
+- Production host: `https://nexus.amadeustech.dev`
+- Method/path: `POST /api/v3/utils/player/check`
+- Full URL: `https://nexus.amadeustech.dev/api/v3/utils/player/check`
+- Header format: `Authorization: Shop <shopId>:<token>`
+- Body format:
+  ```json
+  {
+    "productId": "mlbb:diamonds-indonesia:3",
+    "deliveryData": {
+      "player_id": "123456789",
+      "server": "1234"
+    }
+  }
+  ```
+- `player_id` is the User ID; `server` is the Server/Zone ID.
+- Production Shop ID/token must be copied from the production Control Panel at `https://nexus.amadeustech.dev` → My shops. A sandbox token and a production token are not interchangeable. A regenerated token invalidates the old one.
+- Store the combined value as `NEXUS_PRODUCTION_SHOP_TOKEN=shopId:token` in the untracked root `.env`. The code adds the `Shop ` prefix. Never paste, print, log, commit or send the token to ChatGPT. Do not ask the user to reveal it.
+- `NEXUS_BASE_URL` and `NEXUS_SHOP_TOKEN` are for optional isolated sandbox Admin diagnostics only. They do **not** control customer Player ID verification. The customer verification client is pinned to production and reads only `NEXUS_PRODUCTION_SHOP_TOKEN`.
+- The user has already confirmed that they copied the normal production Shop credentials from the normal production Control Panel. The remaining task is to configure the dedicated environment variable locally and test safely.
+
+**Implementation committed on GitHub**
+- `lib/nexus-production-player-check.js` creates a client pinned to `https://nexus.amadeustech.dev`.
+- The returned frozen client exposes only `checkPlayer(productId, deliveryData)`. It does not expose order creation, balance, catalogue, or settings operations.
+- `server.js` now routes customer player checks through this dedicated production-only client. The older sandbox client remains separate for optional Admin diagnostics.
+- `tests/nexus-production-player-check.test.js` uses a fake token and fake fetch to test the production host, Shop header/body and absence of order-creation capability. It does not call the live Nexus API.
+- `.env.example` and this README document the separation.
+- Commits in the implementation sequence:
+  - `3adc7091b9c65641dd6c3c1170ce25fffecede7f`
+  - `5d4a91d9c8a1918ae0f2027f3979ed0abd7474c8`
+  - `d78afc6c28d636b0baa83d82ebde384555801e85`
+  - `bfc3b810bb9b2fd4efa1c15b987ae0e3ee57e7eb`
+  - README boundary update: `a5bf9220eaa74fb7d9ed6f28b9fb4b2fa0e05e7b`
+
+**Next local steps — do these in order**
+1. Do not change or reveal credentials in chat. Open the local file:
+   ```cmd
+   notepad C:\Users\DELL\Downloads\hiro-store\.env
+   ```
+2. Add/update only this line using the current production Shop ID and token copied privately from Nexus:
+   ```dotenv
+   NEXUS_PRODUCTION_SHOP_TOKEN=PRODUCTION_SHOP_ID:CURRENT_PRODUCTION_TOKEN
+   ```
+   The words above are placeholders; replace them locally. Do not add quotes or the literal `Shop ` prefix. Keep the whole value on one line. Leave the sandbox token blank if sandbox Admin diagnostics are not being used.
+3. Start the backend and storefront using the project's established local test setup. For an isolated backend test, the previously used disposable setup was:
+   ```cmd
+   cd /d C:\Users\DELL\Downloads\hiro-store\backups\nexus-disposable-test\admin-ui-run
+   set NODE_ENV=development
+   set PORT=3100
+   set FRONTEND_ORIGIN=http://localhost:3001
+   set SESSION_SECRET=hiro-local-disposable-test-session-2026-very-long-random-secret
+   node ..\..\..\server.js
+   ```
+   In a second CMD window:
+   ```cmd
+   cd /d C:\Users\DELL\Downloads\hiro-store
+   set NEXT_PUBLIC_HIRO_API_BASE=http://localhost:3100
+   npm --prefix storefront-next run dev
+   ```
+   Confirm the correct disposable database is being used before testing. Do not accidentally point the test at the main customer database.
+4. In the storefront, choose a standard released MLBB product with the normal `player_id` and `server` fields, such as `mlbb:diamonds-indonesia:3`. Test one real account check only as needed. This is a production **validation** request, not a purchase.
+5. If it returns 401, do not ask the user to share the token. Check privately that the backend loaded the root `.env`, that `NEXUS_PRODUCTION_SHOP_TOKEN` is present and contains a colon, and that the token is current and from production My shops. Safe diagnostics may report only whether the variable is present and whether it has the expected `shopId:token` shape.
+6. If the supplier still reports 401, collect only: exact URL, redacted header shape such as `Authorization: Shop 123:***` (the ID may also be masked if preferred), and request time. Never include the actual token, Player ID or Server ID in a support message.
+7. The backend previously printed an SMTP verification warning during local startup. Treat that as a separate email configuration issue unless the player-check route itself reports an SMTP-related failure.
+
+**Player-check result rules**
+- `verified`: only this status confirms the account; show the supplier-returned username/nickname only when present.
+- `not_found`: block adding the item until the buyer corrects User ID and Server ID.
+- `not_verified`, `check_failed`, and HTTP 422 `unsupported`: allow the buyer to continue only with a clear warning; do not label the account verified.
+- Checks are product-specific. Never assume that one product's result proves another product.
+- Supplier-confirmed coverage includes many MLBB diamond/pass products in Global, Indonesia, Philippines, SG/MY, Brazil, Russia, Turkey, USA and Vietnam. Some Malaysia/Singapore products and voucher-code products may return `unsupported`. The exact product response is authoritative.
+- Supplier limits previously communicated: 60 checks per minute per shop, up to 25 seconds response time, five-minute cache. Do not add retry loops that could exceed the rate limit.
+- Sandbox's deterministic last-digit test behaviour is historical only and is **not** a substitute for production verification.
+
+## 3. Customer storefront requirements — preserve these decisions
+
+The user wants the Nexus top-up catalogue and purchase flow completed before spending time on the account marketplace or Admin redesign.
+
+**Region-first purchase flow**
+- Customer chooses the game/region first, then a pack/product.
+- Ask for User ID and Server ID once in the account-details step, not repeatedly on every product card.
+- Remember the entered pair only for the current browser session and only within the same selected region. Switching region must not reuse the previous region's details.
+- A product check sends that exact Nexus product ID and the saved delivery fields. Verification state must be invalidated if either ID changes or the selected account changes.
+- Show the verified nickname only for an explicit `verified` supplier response.
+- A product may be added to cart only according to the result rules above.
+- Cart rows show the product/pack, region, quantity and price. Do not ask for buyer phone number or email as part of this cart flow.
+- Keep a single visible cart icon/count. The short item/diamond-to-cart animation is desired; respect reduced-motion preferences and maintain responsive desktop/tablet/mobile behaviour.
+- Do not duplicate User ID/Server ID fields on each product card.
+- Payment remains disabled. Cart is review-only; no Monnify transaction should start and no customer should be told that payment works.
+
+**Catalogue and product safety**
+- Production snapshot: 340 MLBB products across 33 supplier categories; supplier currency USD.
+- Preserve exact supplier product IDs, category IDs, prices and all source metadata.
+- 324 products use the standard `player_id` + `server` fields. 16 products have no `deliveryData` and need a distinct code/voucher fulfilment flow. Do not force those 16 into the normal account form.
+- The mapping has unknown availability for all 340 products, 338 unknown release statuses, one explicitly released and one explicitly unreleased. Unknown country policy is not proof of global eligibility.
+- New regional categories and products must remain locked until product-level availability, release, region policy, fulfilment and retail pricing are explicitly confirmed.
+- Keep MLBB separate from Mobile Legends: Adventure. Keep Malaysia, Singapore and SGMY separate.
+- Do not publish or enable products based only on a category label, a null policy field, or an assumed Player ID region.
+- Nexus Admin catalogue import/approval safeguards described earlier in this README remain authoritative: new imports disabled with zero retail price; explicit Admin evidence/confirmation required; source changes invalidate affected approvals and disable stale products.
+
+## 4. Game-account marketplace — later phase, not the current priority
+
+After Nexus catalogue and purchase-flow verification are settled, continue the separate game-account marketplace. The user wants seller submissions to be attractive and informative:
+- Account listing submission should support 4–5 clear account screenshots/photos.
+- Capture and display relevant account facts such as skin count, highest rank and account region, along with game, price and description.
+- Public listings must not expose seller-private contact details, passwords, recovery codes, email credentials or other account takeover information.
+- Seller listings require Admin approval before public display.
+- Existing README account-sale workflow, fee, transaction, reservation, manual bank verification and dispute safeguards must be read and preserved. Do not invent a new seller dashboard: the agreed product has exactly two sides, Customer and Admin; sellers use customer-side listing/transaction features.
+- Respect each game's publisher terms before enabling account transfers. Keep identity and proof-of-ownership review distinct.
+
+## 5. Admin workspace — guided one section at a time
+
+The user wants to finish Nexus first. Once ready to move to Admin, review the sections one by one, starting with **Overview**. Do not attempt to redesign every Admin section in one pass. Inspect current behaviour, explain it plainly, agree on one scoped improvement, implement and test that improvement, then record it in this README.
+
+Existing Admin navigation recorded in this README includes Overview, Catalogue & pricing, Orders & fulfilment, Game accounts, Buyer enquiries, Account transactions & payouts, Customers, Promotions & rewards, Support inbox, Reports and Store settings. Preserve existing access controls and audit trails. Do not make financial, payment, bank, payout, supplier or production setting changes without explicit user direction.
+
+## 6. Project-wide non-negotiable safety boundaries
+
+- No production Nexus supplier order, cancellation, fulfilment, balance operation or setting mutation is approved.
+- The production Nexus client in use for the customer flow must remain limited to Player ID validation only.
+- No Monnify checkout/payment initialization, live payment, automatic payout or production payment flow is approved. The cart must remain disabled for payment.
+- Do not deploy, merge to the main branch, or enable production services without separate explicit approval.
+- Never commit `.env`, Shop tokens, Monnify credentials, admin passwords, session secrets, customer delivery fields or private account data.
+- Do not log credentials, Player IDs, Server IDs, identity documents or private bank data.
+- Preserve existing customer/account-sale records and historical rewards/FZR code/data. Investigate old test failures rather than deleting or bypassing tests.
+- Do not run destructive database migrations or catalogue imports against the user's main database as an initial test. Use a verified backup and disposable copy first.
+- No local files or stashes listed in Section 1 may be discarded without the user's explicit approval.
+
+## 7. Latest verification status and honest limits
+
+- The user has confirmed the fast-forward pull and the exact local `git status --short` shown in Section 1.
+- The latest known branch head is `a5bf9220eaa74fb7d9ed6f28b9fb4b2fa0e05e7b`.
+- The GitHub Actions lookup performed for this exact latest commit did not return a workflow run. Do not claim CI passed for this latest head unless a new run is checked and its conclusion is `success`.
+- Earlier CI success recorded elsewhere in this README applies only to the exact earlier commit/run stated there. It does not certify the new production Player ID client or current local environment.
+- The new production player-check test file is committed, but the user has not yet reported a successful local production credential test in the browser.
+- The local environment, real Nexus credentials, browser UI, SMTP, disposable database selection and end-to-end supplier response remain unverified until tested.
+- The storefront purchase-flow work is committed but must still be browser-checked at desktop, tablet and mobile widths, including region-scoped session autofill, field-change invalidation, verification outcomes, cart animation and disabled checkout.
+- No production order, Monnify transaction, payout, deployment or main-branch merge has been performed or approved as part of this handover.
+
+## 8. Instructions for the next ChatGPT conversation
+
+1. Start by opening and reading the **entire latest README** on `feature/nexus-v3-sandbox`, not just this handover excerpt. Confirm the branch head and the current status before editing code.
+2. Treat this “Authoritative handover — 2026-12-19” section as the latest state. Earlier sandbox Player ID troubleshooting entries are historical and superseded by the production Player ID contract in Section 2.
+3. Do not ask the user to repeat the project history or decisions already documented here. Acknowledge the exact local modifications and stashes; never overwrite them.
+4. Continue with the immediate task in Section 2: configure the production-only Player ID credential privately, then safely test one standard MLBB product. Do not test checkout or supplier order creation.
+5. Keep instructions beginner-friendly and step-by-step. When giving Windows CMD instructions, put only executable commands in code blocks. Do not prefix commands with Markdown bullets or explanatory hyphens; the user previously pasted explanatory bullet lines into CMD and received “'-' is not recognized”.
+6. After each meaningful implementation, test, or decision, update this README with the date, exact files/commits, what passed, what remains unverified and safety impact.
+7. Once Nexus catalogue/purchase flow is settled, proceed to the game-account marketplace, then guided Admin review starting at Overview, following the user's direction.
