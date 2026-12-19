@@ -3707,7 +3707,10 @@ app.post("/api/admin/orders/:orderId/items/:itemId/recover", requireAdmin, async
         if (!savedDeliveryData || typeof savedDeliveryData !== "object" || Array.isArray(savedDeliveryData)) savedDeliveryData = {};
         if (!savedDeliveryData.player_id && item.player_id) savedDeliveryData.player_id = item.player_id;
         if (!savedDeliveryData.server && !savedDeliveryData.server_id && item.server_id) savedDeliveryData.server_id = item.server_id;
-        const productRow = db.prepare("SELECT nexus_delivery_data_json FROM products WHERE nexus_product_id = ? LIMIT 1").get(previous.product_id);
+        const productRow = db.prepare("SELECT nexus_delivery_data_json, nexus_available, nexus_is_released FROM products WHERE nexus_product_id = ? LIMIT 1").get(previous.product_id);
+        if (!productRow || Number(productRow.nexus_available) !== 1 || Number(productRow.nexus_is_released) !== 1) {
+            return res.status(409).json({ success: false, message: "This supplier product is no longer confirmed available and released. Manual review is required; no recovery request was sent." });
+        }
         let requiredDeliveryFields = [];
         try { requiredDeliveryFields = JSON.parse(productRow?.nexus_delivery_data_json || "[]"); } catch {}
         if (!Array.isArray(requiredDeliveryFields) || !requiredDeliveryFields.length) {
