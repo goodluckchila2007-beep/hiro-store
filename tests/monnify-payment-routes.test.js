@@ -52,6 +52,7 @@ function setup(options = {}) {
   let commitCount = 0;
   const client = {
     async initializeTransaction(input) {
+      initializedRedirectUrl = input.redirectUrl;
       assert.equal(input.amount, 2500);
       assert.equal(input.customerEmail, "buyer@example.com");
       return { checkoutUrl: "https://checkout.monnify.com/test-session", transactionReference: "MNFY-TEST-1" };
