@@ -77,6 +77,7 @@ function setup(options = {}) {
   return {
     db, server, base, setVerification(value) { verification = value; },
     get commitCount() { return commitCount; },
+    get initializedRedirectUrl() { return initializedRedirectUrl; },
     async close() { await new Promise(resolve => server.close(resolve)); db.close(); }
   };
 }
