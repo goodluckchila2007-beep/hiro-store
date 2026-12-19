@@ -88,6 +88,7 @@ async function main() {
       ['Catalogue & pricing', 'QA 5 Diamonds'],
       ['Orders & fulfilment', 'QA-ORDER-001'],
       ['Customers', 'qa.customer@example.test'],
+      ['Buyer enquiries', 'No buyer enquiries have been received.'],
       ['Game accounts', 'HIRO-ACC-000001'],
       ['Account transactions & payouts', 'HIRO-TX-000001'],
       ['Support inbox', 'QA Support Customer'],
@@ -139,6 +140,10 @@ async function main() {
     }));
     if (loginStyles.card !== 'rgb(255, 255, 255)') throw new Error('Admin login card is not light: ' + loginStyles.card);
     await page.screenshot({ path: path.join(artifacts, 'admin-login-desktop.png'), fullPage: true });
+    await page.setViewportSize({ width: 390, height: 844 });
+    const loginMobileWidth = await page.evaluate(() => document.documentElement.scrollWidth);
+    if (loginMobileWidth > 391) throw new Error('Admin login has horizontal overflow on mobile: ' + loginMobileWidth + 'px.');
+    await page.screenshot({ path: path.join(artifacts, 'admin-login-mobile.png'), fullPage: true });
 
     if (pageErrors.length) throw new Error('Browser page errors: ' + pageErrors.join(' | '));
     console.log(JSON.stringify({ result: 'passed', sectionsReviewed: expectedSections.length, viewports: [1440, 768, 390], loginStyles, screenshots: fs.readdirSync(artifacts) }, null, 2));
