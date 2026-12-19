@@ -66,7 +66,7 @@ function setup(options = {}) {
   createMonnifyPaymentRoutes({
     app, db, requireLogin, requireAdmin,
     frontendOrigin: "http://localhost:3001",
-    clientFactory: () => client,
+    clientFactory: options.clientFactory || (() => client),
     createReference: () => "HIRO-TEST-000001",
     commitCheckoutRewards: () => { commitCount++; }
   });
@@ -106,6 +106,16 @@ test("initializes sandbox checkout from server-side product pricing and stores a
   const payment = h.db.prepare("SELECT * FROM monnify_transactions WHERE payment_reference = ?").get(data.paymentReference);
   assert.equal(payment.status, "PENDING");
   assert.equal(payment.amount_ngn, 2500);
+});
+
+test("failed Monnify initialization cancels the pending order and never marks it paid", async t => {
+  const h = setup({ clientFactory: () => { throw new Error("missing sandbox credentials"); } }); t.after(() => h.close());
+  const response = await initialize(await h.base);
+  const data = await response.json();
+  assert.equal(response.status, 503);
+  assert.equal(data.success, false);
+  assert.equal(h.db.prepare("SELECT status FROM orders").get().status, "Cancelled");
+  assert.equal(h.db.prepare("SELECT status FROM monnify_transactions").get().status, "INITIALIZATION_FAILED");
 });
 
 test("rejects missing required player fields before creating an order", async t => {
