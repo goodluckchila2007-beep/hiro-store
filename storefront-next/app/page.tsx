@@ -4,7 +4,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import Script from 'next/script';
 import { GlassFold } from '@/components/ui/glass-fold';
-import { FormEvent, useEffect, useMemo, useState } from 'react';
+import { FormEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { launchCategories, type GameCategory } from '@/lib/catalogue';
 import { API_BASE, apiFetch } from '@/lib/api-client';
 import { useToast } from '@/components/ui/toast-provider';
@@ -31,6 +31,7 @@ export default function HomePage() {
   const [cart, setCart] = useState<CartLine[]>([]);
   const [cartFields, setCartFields] = useState<Record<string, Record<string, string>>>({});
   const [playerChecks, setPlayerChecks] = useState<Record<string, PlayerCheck>>({});
+  const verificationVersion = useRef<Record<string, number>>({});
   const [cartOpen, setCartOpen] = useState(false);
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const [selectedCategory, setSelectedCategory] = useState<GameCategory | null>(null);
@@ -113,9 +114,11 @@ export default function HomePage() {
     if (!selectedCategory || !cartLoaded) return;
     const storageKey = `hiro-player-details-v1:${selectedCategory.id}`;
     if (Object.values(selectedFields).some(value => value.trim())) sessionStorage.setItem(storageKey, JSON.stringify(selectedFields));
+    else sessionStorage.removeItem(storageKey);
   }, [selectedFields, selectedCategory, cartLoaded]);
 
   async function verifyPlayer(line: CartLine, deliveryData: Record<string, string> = cartFields[line.key] || {}) {
+    const version = verificationVersion.current[line.category.id] || 0;
     // The storefront labels this input "Zone / Server ID"; Nexus names the same field "server".
     const nexusDeliveryData = { ...deliveryData, server: deliveryData.server || deliveryData.server_id || '' };
     setPlayerChecks(current => ({ ...current, [line.key]: { status: 'checking', message: 'Checking your game account with Nexus…' } }));
@@ -126,6 +129,7 @@ export default function HomePage() {
         body: JSON.stringify({ productId: line.product.offerId, deliveryData: nexusDeliveryData })
       });
       const data = await response.json().catch(() => ({}));
+      if ((verificationVersion.current[line.category.id] || 0) !== version) return;
       if (!response.ok || !data.success) throw new Error(data.message || 'Unable to verify this game account.');
       const status: PlayerCheck['status'] = data.verified === true ? 'verified' : data.verified === false ? 'invalid' : 'unknown';
       const result = { status, message: String(data.message || 'Verification response received.'), playerName: data.playerName || null };
@@ -134,6 +138,7 @@ export default function HomePage() {
       else if (status === 'invalid') toast({ title: 'Player ID not verified', description: result.message, kind: 'error' });
       else toast({ title: 'Verification response received', description: result.message, kind: 'info' });
     } catch (error) {
+      if ((verificationVersion.current[line.category.id] || 0) !== version) return;
       const message = error instanceof Error ? error.message : 'Unable to verify this game account.';
       setPlayerChecks(current => ({ ...current, [line.key]: { status: 'error', message } }));
       toast({ title: 'Verification failed', description: message, kind: 'error' });
@@ -152,6 +157,7 @@ export default function HomePage() {
   }
 
   function updateSelectedField(fieldKey: string, value: string) {
+    if (selectedCategory) verificationVersion.current[selectedCategory.id] = (verificationVersion.current[selectedCategory.id] || 0) + 1;
     setSelectedFields(current => ({ ...current, [fieldKey]: value }));
     if (selectedCategory) setPlayerChecks(current => Object.fromEntries(Object.entries(current).filter(([key]) => !key.startsWith(`${selectedCategory.id}:`))));
   }
@@ -301,8 +307,8 @@ export default function HomePage() {
         <div className="section-kicker">SELECTED PACK / {selectedCategory.region}</div><h2 id="checkout-title">Confirm your game account.</h2>
         <div className="selected-pack-summary"><div><small>{selectedCategory.name}</small><b>{selectedProduct.title}</b></div><strong>{money(Number(selectedProduct.retailPriceNgn))}</strong></div>
         <p className="form-hint">Enter your User ID and Server ID once. Hiro remembers them for this region in this browser session, so you can choose another pack without typing them again.</p>
-        {selectedCategory.fields.map(field => <label className="form-field" key={field.key}>{field.label}{field.required && <i>*</i>}{field.type === 'select' ? <select required={field.required} value={selectedFields[field.key] || ''} onChange={event => updateSelectedField(field.key, event.target.value)}><option value="">Choose {field.label}</option>{field.options?.map(option => <option key={option} value={option}>{option}</option>)}</select> : <input required={field.required} value={selectedFields[field.key] || ''} onChange={event => setSelectedFields(current => ({ ...current, [field.key]: event.target.value }))} placeholder={`Enter ${field.label}`} />}</label>)}
-        {savedGameAccounts.some(account => account.categoryId === selectedCategory.id) && <label className="form-field saved-account-select">Use a saved game account<select defaultValue="" onChange={event => { const account = savedGameAccounts.find(item => String(item.id) === event.target.value); if (account) { setSelectedFields(account.fields); setPlayerChecks(current => Object.fromEntries(Object.entries(current).filter(([key]) => !key.startsWith(`${selectedCategory.id}:`)))); } }}><option value="">Use entered details</option>{savedGameAccounts.filter(account => account.categoryId === selectedCategory.id).map(account => <option key={account.id} value={account.id}>{account.label}</option>)}</select></label>}
+        {selectedCategory.fields.map(field => <label className="form-field" key={field.key}>{field.label}{field.required && <i>*</i>}{field.type === 'select' ? <select required={field.required} value={selectedFields[field.key] || ''} onChange={event => updateSelectedField(field.key, event.target.value)}><option value="">Choose {field.label}</option>{field.options?.map(option => <option key={option} value={option}>{option}</option>)}</select> : <input required={field.required} value={selectedFields[field.key] || ''} onChange={event => updateSelectedField(field.key, event.target.value)} placeholder={`Enter ${field.label}`} />}</label>)}
+        {savedGameAccounts.some(account => account.categoryId === selectedCategory.id) && <label className="form-field saved-account-select">Use a saved game account<select defaultValue="" onChange={event => { const account = savedGameAccounts.find(item => String(item.id) === event.target.value); if (account) { verificationVersion.current[selectedCategory.id] = (verificationVersion.current[selectedCategory.id] || 0) + 1; setSelectedFields(account.fields); setPlayerChecks(current => Object.fromEntries(Object.entries(current).filter(([key]) => !key.startsWith(`${selectedCategory.id}:`)))); } }}><option value="">Use entered details</option>{savedGameAccounts.filter(account => account.categoryId === selectedCategory.id).map(account => <option key={account.id} value={account.id}>{account.label}</option>)}</select></label>}
         {selectedCategory.fields.some(field => field.key === 'player_id') && <div className="player-validation">
           <button type="button" className="verify-player-btn" onClick={() => verifyPlayer({ key: selectedKey, category: selectedCategory, product: selectedProduct, qty: 1 }, selectedFields)} disabled={playerChecks[selectedKey]?.status === 'checking' || selectedCategory.fields.some(field => field.required && !selectedFields[field.key]?.trim())}>
             {playerChecks[selectedKey]?.status === 'checking' ? 'Verifying account…' : playerChecks[selectedKey]?.status === 'verified' ? 'Verified ✓' : 'Verify Player ID'}
