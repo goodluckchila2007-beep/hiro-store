@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { launchCategories } from '@/lib/catalogue';
 import { API_BASE, apiFetch } from '@/lib/api-client';
+import { useToast } from '@/components/ui/toast-provider';
 import { FormEvent, useEffect, useState } from 'react';
 
 const API = API_BASE;
@@ -13,6 +14,7 @@ type WishlistItem = { id: number; categoryId: string; offerId: string; title: st
 type Wallet = { coins: { balance: number; enabled: boolean; transactions: { amount: number; kind: string; description: string; createdAt: string }[] }; coupons: { active: { code: string; discountType: string; discountValue: number; minOrderNgn: number; endsAt?: string }[]; history: { code: string; discountNgn: number; status: string; createdAt: string }[] } };
 
 export default function AccountPage() {
+  const { toast } = useToast();
   const [user, setUser] = useState<User | null>(null);
   const [orders, setOrders] = useState<Order[]>([]);
   const [wallet, setWallet] = useState<Wallet | null>(null);
@@ -60,9 +62,10 @@ export default function AccountPage() {
       const data = await response.json();
       if (!response.ok || !data.success) { if (data.requiresVerification) setMode('resend'); throw new Error(data.message || 'Unable to continue.'); }
       setNotice(data.message || 'Success.');
+      toast({ title: mode === 'login' ? 'Welcome back' : 'Account created', description: data.message || 'You are all set.', kind: 'success' });
       if (mode === 'signup' && data.requiresVerification) setMode('resend');
       if (mode === 'login') { await loadAccount(); const next = new URLSearchParams(window.location.search).get('next'); if (next === 'checkout') window.location.href = '/?checkout=1'; else if (next === 'admin') window.location.href = '/admin'; else if (next === 'support') window.location.href = '/support'; }
-    } catch (error) { setNotice(error instanceof Error ? error.message : 'Unable to continue.'); }
+    } catch (error) { const message = error instanceof Error ? error.message : 'Unable to continue.'; setNotice(message); toast({ title: 'Could not continue', description: message, kind: 'error' }); }
     finally { setBusy(false); }
   }
 
@@ -74,8 +77,10 @@ export default function AccountPage() {
       const data = await response.json().catch(() => ({}));
       if (!response.ok || !data.success) throw new Error(data.message || 'Unable to resend verification email.');
       setNotice(data.message || 'If that account needs verification, a new email has been sent.');
+      toast({ title: 'Verification email requested', description: data.message || 'Check your inbox.', kind: 'success' });
     } catch (error) {
-      setNotice(error instanceof Error ? error.message : 'Unable to resend verification email.');
+      const message = error instanceof Error ? error.message : 'Unable to resend verification email.';
+      setNotice(message); toast({ title: 'Could not resend email', description: message, kind: 'error' });
     } finally { setBusy(false); }
   }
 
@@ -93,8 +98,10 @@ export default function AccountPage() {
       const data = await response.json();
       if (!response.ok || !data.success) throw new Error(data.message || 'Unable to request a reset link.');
       setNotice(data.message || 'If an account exists with that email, a reset link has been sent.');
+      toast({ title: 'Password reset requested', description: 'If the account exists, a reset link will be sent.', kind: 'success' });
     } catch (error) {
-      setNotice(error instanceof Error ? error.message : 'Unable to request a reset link.');
+      const message = error instanceof Error ? error.message : 'Unable to request a reset link.';
+      setNotice(message); toast({ title: 'Could not request reset', description: message, kind: 'error' });
     } finally {
       setBusy(false);
     }
@@ -104,16 +111,16 @@ export default function AccountPage() {
     event.preventDefault(); setNotice('');
     const response = await apiFetch('/api/account/game-accounts', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(newAccount) });
     const data = await response.json().catch(() => ({}));
-    if (!response.ok || !data.success) { setNotice(data.message || 'Could not save game account.'); return; }
+    if (!response.ok || !data.success) { const message = data.message || 'Could not save game account.'; setNotice(message); toast({ title: 'Could not save game account', description: message, kind: 'error' }); return; }
     setNewAccount({ categoryId: 'mobile_legends_global', label: '', fields: {} });
-    await loadAccount(); setNotice('Game account saved.');
+    await loadAccount(); setNotice('Game account saved.'); toast({ title: 'Game account saved', description: 'Your details are ready for your next top-up.', kind: 'success' });
   }
 
   async function deleteGameAccount(id: number) {
     const response = await apiFetch(`/api/account/game-accounts/${id}`, { method: 'DELETE', credentials: 'include' });
     const data = await response.json().catch(() => ({}));
-    if (response.ok && data.success) setSavedAccounts(accounts => accounts.filter(account => account.id !== id));
-    else setNotice(data.message || 'Could not delete saved account.');
+    if (response.ok && data.success) { setSavedAccounts(accounts => accounts.filter(account => account.id !== id)); toast({ title: 'Saved account removed', kind: 'success' }); }
+    else { const message = data.message || 'Could not delete saved account.'; setNotice(message); toast({ title: 'Could not remove account', description: message, kind: 'error' }); }
   }
 
   async function saveProfile(event: FormEvent<HTMLFormElement>) {
@@ -121,12 +128,13 @@ export default function AccountPage() {
     const response = await apiFetch('/me', { method: 'PATCH', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: form.name, phone: form.phone }) });
     const data = await response.json().catch(() => ({}));
     if (!response.ok || !data.success) { setNotice(data.message || 'Could not update profile.'); return; }
-    setUser(data.user); setProfileEdit(false); setNotice('Profile updated.');
+    setUser(data.user); setProfileEdit(false); setNotice('Profile updated.'); toast({ title: 'Profile updated', kind: 'success' });
   }
 
   async function logout() {
-    await apiFetch('/logout', { method: 'POST', credentials: 'include' });
-    setUser(null); setOrders([]); setNotice('You have been signed out.');
+    const response = await apiFetch('/logout', { method: 'POST', credentials: 'include' });
+    if (!response.ok) { toast({ title: 'Could not sign out', description: 'Please try again.', kind: 'error' }); return; }
+    setUser(null); setOrders([]); setNotice('You have been signed out.'); toast({ title: 'Signed out', description: 'See you next time.', kind: 'success' });
   }
 
   const tabs = ['Overview', 'My orders', 'Game accounts', 'Wishlist', 'Hiro Coins', 'My coupons', 'Profile', 'Support'];
