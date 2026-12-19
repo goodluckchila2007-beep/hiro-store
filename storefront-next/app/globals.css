@@ -723,3 +723,11 @@ body { background: #070a12; color: var(--white); }
 
 .hiro-order-recovery{grid-column:1/-1;display:flex;align-items:flex-end;gap:10px;padding:12px;border:1px solid #f0d8d2;border-radius:10px;background:#fff8f6}.hiro-order-recovery label{display:grid;gap:6px;flex:1;color:#824334;font-size:12px}.hiro-order-recovery input{width:100%;border:1px solid #e7c9c1;border-radius:8px;padding:10px 11px;background:#fff}.hiro-order-recovery .hiro-admin-button{white-space:nowrap;background:#9b4937}
 @media(max-width:760px){.hiro-order-recovery{align-items:stretch;flex-direction:column}.hiro-order-recovery .hiro-admin-button{width:100%}}
+
+
+.hiro-order-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:16px 0 12px}
+.hiro-order-stat{display:grid;gap:6px;text-align:left;padding:16px;border:1px solid #e2e9f2;border-radius:13px;background:#fff;color:#1b3557;cursor:pointer;transition:border-color .15s,box-shadow .15s}
+.hiro-order-stat:hover{border-color:#9bbbe0;box-shadow:0 5px 18px rgba(32,75,126,.07)}
+.hiro-order-stat span{font-size:12px;color:#66758b;font-weight:650}.hiro-order-stat strong{font-size:25px;line-height:1.1;color:#18365e}.hiro-order-stat small{font-size:11px;color:#7b899d}.hiro-order-stat.attention strong{color:#a34a34}
+.hiro-order-filters{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 16px}.hiro-order-filters button{border:1px solid #dce4ee;background:#fff;color:#52647c;border-radius:999px;padding:7px 12px;font-size:12px;cursor:pointer}.hiro-order-filters button.active{border-color:#9bbbe0;background:#eef5fd;color:#205a99;font-weight:700}
+@media(max-width:900px){.hiro-order-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:480px){.hiro-order-stats{grid-template-columns:1fr 1fr;gap:8px}.hiro-order-stat{padding:12px}}
