@@ -2406,14 +2406,6 @@ app.post("/api/admin/manual-nexus-orders", requireAdmin, async (req, res) => {
         const productId = String(req.body?.productId || "").trim().slice(0, 180);
         const amount = Number(req.body?.amount ?? 1);
         const deliveryData = req.body?.deliveryData;
-        const unresolvedSubmission = db.prepare("SELECT order_id FROM admin_manual_orders WHERE supplier_status = 'submission_unknown' ORDER BY created_at ASC LIMIT 1").get();
-        if (unresolvedSubmission) {
-            return res.status(409).json({
-                success: false,
-                unresolvedOrderId: unresolvedSubmission.order_id,
-                message: "A previous manual Nexus submission has an unknown outcome. Reconcile that exact external ID before creating another manual order."
-            });
-        }
         if (!["admin_personal", "admin_customer_assisted"].includes(orderType)) {
             return res.status(400).json({ success: false, message: "Choose whether this is an admin personal order or a customer-assisted order." });
         }
