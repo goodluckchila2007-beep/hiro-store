@@ -3689,12 +3689,28 @@ app.post("/api/admin/orders/:orderId/items/:itemId/recover", requireAdmin, async
         if (!previous || previous.supplier_status !== "failed") {
             return res.status(409).json({ success: false, message: "The latest supplier attempt is not confirmed failed. Reconcile the existing attempt before recovery." });
         }
-        let deliveryData = {};
-        try { deliveryData = JSON.parse(item.player_fields_json || "{}"); } catch {}
-        if (!deliveryData || typeof deliveryData !== "object" || Array.isArray(deliveryData) || !Object.keys(deliveryData).length) {
-            deliveryData = { player_id: item.player_id || "", server: item.server_id || "" };
+        let savedDeliveryData = {};
+        try { savedDeliveryData = JSON.parse(item.player_fields_json || "{}"); } catch {}
+        if (!savedDeliveryData || typeof savedDeliveryData !== "object" || Array.isArray(savedDeliveryData)) savedDeliveryData = {};
+        if (!savedDeliveryData.player_id && item.player_id) savedDeliveryData.player_id = item.player_id;
+        if (!savedDeliveryData.server && !savedDeliveryData.server_id && item.server_id) savedDeliveryData.server_id = item.server_id;
+        const productRow = db.prepare("SELECT nexus_delivery_data_json FROM products WHERE nexus_product_id = ? LIMIT 1").get(previous.product_id);
+        let requiredDeliveryFields = [];
+        try { requiredDeliveryFields = JSON.parse(productRow?.nexus_delivery_data_json || "[]"); } catch {}
+        if (!Array.isArray(requiredDeliveryFields) || !requiredDeliveryFields.length) {
+            return res.status(409).json({ success: false, message: "This product has no supported saved delivery schema. Manual review is required; no supplier request was sent." });
         }
-        if (!Object.values(deliveryData).some(value => String(value || "").trim())) {
+        const deliveryData = {};
+        for (const field of requiredDeliveryFields) {
+            if (!field?.id) continue;
+            const value = savedDeliveryData[field.id] ??
+                (field.id === "server" ? savedDeliveryData.server_id : field.id === "server_id" ? savedDeliveryData.server : undefined);
+            if (field.required && !String(value || "").trim()) {
+                return res.status(409).json({ success: false, message: "Saved delivery details are incomplete. Manual review is required; no supplier request was sent." });
+            }
+            if (value !== undefined && String(value).trim()) deliveryData[field.id] = String(value).trim().slice(0, 100);
+        }
+        if (!Object.keys(deliveryData).length) {
             return res.status(409).json({ success: false, message: "This item has no saved delivery details. Manual review is required; no supplier request was sent." });
         }
         const nexus = createNexusSandboxClient();
