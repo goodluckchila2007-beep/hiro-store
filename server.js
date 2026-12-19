@@ -2,6 +2,7 @@ const path = require("path");
 const { createRewardsLedger } = require("./lib/rewards-ledger");
 const { NexusClient, verifyNexusWebhook } = require("./lib/nexus-client");
 const { createNexusProductionPlayerCheckClient: createNexusProductionPlayerCheckClientFromEnvironment } = require("./lib/nexus-production-player-check");
+const { normalizeNexusPlayerCheckResponse, normalizeNexusPlayerCheckError } = require("./lib/nexus-player-check-response");
 const { ensureSupportSchema } = require("./lib/support-store");
 const { createAuthToken, hashAuthToken, consumeAuthToken } = require("./lib/auth-token-utils");
 const { normalizeEvidenceReference, evaluateListingApproval } = require("./lib/game-account-review");
@@ -2191,27 +2192,7 @@ app.post("/api/nexus/player-check", async (req, res) => {
 
         const nexus = createNexusProductionPlayerCheckClient();
         const verification = await nexus.checkPlayer(product.nexus_product_id, safeDeliveryData);
-        const responseData = verification?.data && typeof verification.data === "object" ? verification.data : verification;
-        const verificationStatus = String(responseData?.status || "").toLowerCase();
-        const allowedStatuses = ["verified", "not_verified", "not_found", "check_failed"];
-        if (!allowedStatuses.includes(verificationStatus)) {
-            return res.json({ success: true, checkStatus: "unknown", verified: null, playerName: null,
-                message: "Nexus returned an unrecognized verification status. Please retry or contact support." });
-        }
-        const verified = verificationStatus === "verified";
-        const playerName = responseData?.username || null;
-        const messages = {
-            verified: "Nexus found this game account. Confirm the username before continuing.",
-            not_verified: "Nexus can only check the ID format for this game. Double-check your details; you may continue.",
-            not_found: "Nexus could not find this account. Check the User ID and Server ID before continuing.",
-            check_failed: "Nexus could not complete the check right now. This does not mean the account is invalid; you may retry or continue."
-        };
-        return res.json({
-            success: true, checkStatus: verificationStatus,
-            verified: verified ? true : verificationStatus === "not_found" ? false : null,
-            playerName: typeof playerName === "string" ? playerName.slice(0, 100) : null,
-            region: responseData?.region ?? null, message: messages[verificationStatus]
-        });
+        return res.json(normalizeNexusPlayerCheckResponse(verification));
     } catch (error) {
         // Log enough diagnostic context to identify local configuration/network/API failures.
         // Never log request deliveryData, Shop tokens, or other customer secrets.
@@ -2222,21 +2203,8 @@ app.post("/api/nexus/player-check", async (req, res) => {
             message: String(error.message || "Unknown error").slice(0, 240),
             cause: error.details?.cause || null
         });
-        if (Number(error.status) === 422) {
-            return res.json({ success: true, checkStatus: "unsupported", verified: null, playerName: null,
-                message: "Nexus does not support automatic account checks for this product. Double-check your details; you may continue." });
-        }
-        const missingToken = String(error.message || "").includes("NEXUS_PRODUCTION_SHOP_TOKEN");
-        const unsafeBaseUrl = String(error.message || "").includes("sandbox-locked");
-        return res.status(502).json({
-            success: false,
-            errorCode: missingToken ? "NEXUS_CONFIG_MISSING" : unsafeBaseUrl ? "NEXUS_SANDBOX_URL_REQUIRED" : error.errorCode || "NEXUS_PLAYER_CHECK_FAILED",
-            message: missingToken
-                ? "Nexus production Shop credentials are not configured on the backend. Please contact support."
-                : unsafeBaseUrl
-                    ? "Player verification is restricted to the configured Nexus production endpoint."
-                    : "Player verification is temporarily unavailable. Please try again shortly."
-        });
+        const safeError = normalizeNexusPlayerCheckError(error);
+        return res.status(safeError.httpStatus).json(safeError.body);
     }
 });
 
