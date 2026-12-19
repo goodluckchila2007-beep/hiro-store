@@ -233,6 +233,17 @@ test("Nexus activation requires supplier availability, release, region and fulfi
   assert.equal(canActivateProduct({ ...approved, retail_price_ngn: 0 }), false);
 });
 
+test("Admin cannot activate a Nexus product with missing release, region or fulfilment approvals", () => {
+  const db = createDb();
+  importNexusSnapshot(db, products);
+  const source = products.find(item => item.metadata?.isReleased === true);
+  const product = db.prepare("SELECT * FROM products WHERE nexus_product_id = ?").get(source.id);
+  const result = updateNexusProduct(db, { id: product.id, actorUserId: 7, retailPriceNgn: 500, enabled: true });
+  assert.equal(result.status, 409);
+  assert.equal(db.prepare("SELECT available FROM products WHERE id = ?").get(product.id).available, 0);
+  db.close();
+});
+
 test("Admin can save retail price and activate only after approvals are already recorded", () => {
   const db = createDb();
   importNexusSnapshot(db, products);
