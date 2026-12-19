@@ -2317,6 +2317,13 @@ app.post("/api/webhooks/nexus/:pathSecret", (req, res) => {
     try {
         const payloadHash = crypto.createHash("sha256").update(req.rawBody).digest("hex");
         const result = recordNexusWebhook(db, { event: req.body, payloadHash });
+        if (!result.duplicate) {
+            const supplier = db.prepare("SELECT order_item_id, supplier_status FROM supplier_orders WHERE nexus_order_id = ? OR external_id = ? ORDER BY id DESC LIMIT 1")
+                .get(String(req.body?.order?.id || ""), String(req.body?.order?.externalId || ""));
+            if (supplier?.order_item_id && supplier.supplier_status !== "pending") {
+                db.prepare("DELETE FROM admin_order_recovery_locks WHERE order_item_id = ?").run(supplier.order_item_id);
+            }
+        }
         return res.status(200).json({ success: true, received: true, duplicate: Boolean(result.duplicate) });
     } catch (error) {
         logger.warn("Rejected Nexus webhook:", error.message);
@@ -2499,6 +2506,10 @@ app.post("/api/admin/nexus/orders/:externalId/reconcile", requireAdmin, async (r
         const result = applyNexusOrderSnapshot(db, externalId, response);
         if (!result.matched) return res.status(404).json({ success: false, message: "No matching Nexus order was returned." });
         if (result.applied) {
+            const recoverySupplier = db.prepare("SELECT order_item_id FROM supplier_orders WHERE external_id = ?").get(externalId);
+            if (recoverySupplier?.order_item_id && result.order.status !== "pending") {
+                db.prepare("DELETE FROM admin_order_recovery_locks WHERE order_item_id = ?").run(recoverySupplier.order_item_id);
+            }
             const manual = db.prepare("SELECT order_id FROM admin_manual_orders WHERE external_id = ?").get(externalId);
             if (manual) updateManualOrderSubmission(db, {
                 orderId: manual.order_id, actorUserId: req.session.userId,
@@ -3562,6 +3573,10 @@ app.get("/api/admin/orders/:orderId", requireAdmin, (req, res) => {
                 OR order_item_id IN (SELECT id FROM order_items WHERE order_id = ?))
             ORDER BY received_at DESC LIMIT 50
         `).all(orderId, orderId);
+        const recoveryEvents = db.prepare(`
+            SELECT id, order_item_id AS orderItemId, external_id AS externalId, action, reason, created_at AS createdAt
+            FROM admin_order_recovery_events WHERE order_id = ? ORDER BY created_at DESC LIMIT 100
+        `).all(orderId);
         const amountCharged = Number(order.amount_charged || 0);
         return res.json({
             success: true,
@@ -3587,7 +3602,8 @@ app.get("/api/admin/orders/:orderId", requireAdmin, (req, res) => {
                     fulfilmentStatus: item.fulfillment_status || "Pending", fulfilmentError: item.fulfillment_error || item.fzr_fail_reason || null
                 })),
                 supplierOrders,
-                supplierEvents
+                supplierEvents,
+                recoveryEvents
             }
         });
     } catch (error) {
@@ -3628,6 +3644,7 @@ app.post("/api/admin/orders/:orderId/items/:itemId/recover", requireAdmin, async
         if (!Object.values(deliveryData).some(value => String(value || "").trim())) {
             return res.status(409).json({ success: false, message: "This item has no saved delivery details. Manual review is required; no supplier request was sent." });
         }
+        const nexus = createNexusSandboxClient();
         externalId = "hiro-recovery-" + crypto.randomUUID();
         const now = new Date().toISOString();
         const lock = db.prepare("INSERT OR IGNORE INTO admin_order_recovery_locks (order_item_id, external_id, created_at) VALUES (?, ?, ?)").run(itemId, externalId, now);
@@ -3645,7 +3662,6 @@ app.post("/api/admin/orders/:orderId/items/:itemId/recover", requireAdmin, async
             .run("Recovery attempt submitted; awaiting Nexus confirmation.", itemId);
         db.prepare("INSERT INTO admin_order_recovery_events (order_id, order_item_id, external_id, actor_user_id, action, reason, created_at) VALUES (?, ?, ?, ?, 'recovery_submitted', ?, ?)")
             .run(orderId, itemId, externalId, req.session.userId, reason, now);
-        const nexus = createNexusSandboxClient();
         try {
             const response = await nexus.createOrder({
                 product: previous.product_id, externalId, amount: previous.amount,
