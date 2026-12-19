@@ -925,3 +925,16 @@ Existing Admin navigation recorded in this README includes Overview, Catalogue &
 - Expanded the customer screen with per-customer order/payment history, profile summary, verification and password-reset email actions, tags, private notes, and feature-access controls. These controls use existing protected admin endpoints.
 - Permanent account deletion is intentionally not exposed yet. User records can be linked to orders, payment references, rewards, disputes and accounting history; hard deletion before defining retention/anonymisation rules risks corrupting audit trails. A reversible suspension/deactivation control should be implemented and tested before any deletion workflow.
 - No live customer account was created or modified during development. Latest customer-management changes are awaiting CI.
+
+
+### Reversible customer suspension and reactivation (2026-12-19)
+
+- Added backward-compatible users.account_status fields; existing customer accounts default to active. The migration also records the last status-change reason, timestamp and admin ID.
+- Added PATCH /api/admin/customers/:userId/status for explicit active / suspended transitions. Both suspension and reactivation require a 10–500 character reason and write a structured customer_admin_audit event with the admin identity, previous status and next status.
+- Added Admin customer detail controls for suspension/reactivation, confirmation prompts, reason capture and account-status visibility in the customer table.
+- Suspended customers are blocked at login. A request middleware also revokes already-issued customer sessions and denies subsequent requests; logout remains available. Admin accounts are unaffected.
+- Suspension is reversible and does not delete customer data, alter orders/payments, cancel fulfilment or remove rewards. Permanent deletion remains unavailable.
+- Added tests/customer-account-status.test.js covering suspend/reactivate transitions, audit records, reason validation, invalid statuses and rejection of non-customer accounts.
+- Implementation commits on feature/nexus-production-player-check: helper 3a9b5329, tests 15cd439a, API/migration 57136e92, Admin UI c7f4c876. Latest code commit at this handover: c7f4c87605f405debcf229d9f5b5bfd78d8c4a7b.
+- Verification pending: CI must run against the latest commit. No live customer was suspended/reactivated. No production credential, supplier request, payment, deployment, merge or local checkout change was performed. Browser inspection of the updated customer controls remains pending.
+- Next work block after CI: review the run and inspect the customer-management UI in a browser. Keep the one-phase-at-a-time pace; do not proceed into checkout or account-marketplace work during this block.
