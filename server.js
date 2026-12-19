@@ -2318,10 +2318,10 @@ app.post("/api/webhooks/nexus/:pathSecret", (req, res) => {
         const payloadHash = crypto.createHash("sha256").update(req.rawBody).digest("hex");
         const result = recordNexusWebhook(db, { event: req.body, payloadHash });
         if (!result.duplicate) {
-            const supplier = db.prepare("SELECT order_item_id, supplier_status FROM supplier_orders WHERE nexus_order_id = ? OR external_id = ? ORDER BY id DESC LIMIT 1")
+            const supplier = db.prepare("SELECT order_item_id, supplier_status, external_id FROM supplier_orders WHERE nexus_order_id = ? OR external_id = ? ORDER BY id DESC LIMIT 1")
                 .get(String(req.body?.order?.id || ""), String(req.body?.order?.externalId || ""));
             if (supplier?.order_item_id && supplier.supplier_status !== "pending") {
-                db.prepare("DELETE FROM admin_order_recovery_locks WHERE order_item_id = ? AND external_id = ?").run(supplier.order_item_id, String(req.body?.order?.externalId || ""));
+                db.prepare("DELETE FROM admin_order_recovery_locks WHERE order_item_id = ? AND external_id = ?").run(supplier.order_item_id, supplier.external_id);
             }
         }
         return res.status(200).json({ success: true, received: true, duplicate: Boolean(result.duplicate) });
