@@ -9,12 +9,12 @@ Base: `feature/nexus-v3-sandbox`
 - Added `POST /api/yanjiestore/player-check` in `server.js`.
 - Uses the approved HTTPS Yanjiestore endpoint server-side; sends `ID` and `server`; parses nickname and account-created country from HTML.
 - Includes numeric input validation, timeout, streaming response-size cap, redirect rejection, HTTPS host allowlisting, rate limiting, and ignores HTML scripts/styles/comments before parsing.
-- Storefront now presents identity lookup separately from Nexus product Player Check. Identity results do not guarantee region eligibility or fulfilment.
+- Storefront and Admin Manual Nexus Orders now present the same identity lookup separately from Nexus product Player Check. When an Admin lookup succeeds, nickname and account-created country are stored on the manual-order record and shown in its detail/history; player IDs remain omitted from list responses and masked in detail by default. Identity results do not guarantee region eligibility or fulfilment.
 
 ## Admin orders and fulfilment
 
 - Fixed the trailing comma in the Admin order-items SQL query.
-- Added `GET /api/admin/orders/:orderId` with customer/payment/item/supplier/webhook/recovery detail. Central lookup also resolves `HS-ADM-` manual order IDs.
+- Added `GET /api/admin/orders/:orderId` with customer/payment/item/supplier/webhook/recovery detail. Central lookup also resolves `HS-ADM-` manual order IDs. Added order attention/processing/completed summary cards and filters.
 - Added masked-by-default player/server data with an explicit reveal action.
 - Added manual Nexus order records/API/UI with distinct `HS-ADM-` IDs and order types `admin_personal` / `admin_customer_assisted`. The picker includes only supplier products confirmed available and released, including eligible code products. The Admin manual-order form also supports the Yanjiestore nickname/country lookup and stores the returned identity details separately from delivery credentials.
 - Manual Nexus submissions use the sandbox-locked Nexus client only. They do not create customer payments or call the production purchase API. Delivery credentials are omitted from the manual-order list response and shown only in protected order detail, masked by default.
