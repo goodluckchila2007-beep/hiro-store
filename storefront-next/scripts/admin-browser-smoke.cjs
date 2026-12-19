@@ -108,12 +108,14 @@ async function main() {
           viewport: window.innerWidth,
           document: document.documentElement.scrollWidth,
           font: getComputedStyle(document.querySelector('.hiro-admin-shell')).fontFamily,
-          sidebar: getComputedStyle(document.querySelector('.hiro-admin-sidebar')).backgroundColor
+          sidebar: getComputedStyle(document.querySelector('.hiro-admin-sidebar')).backgroundColor,
+          statText: getComputedStyle(document.querySelector('.hiro-admin-stat-grid article b') || document.querySelector('.hiro-admin-panel h2')).color
         }));
         if (metrics.document > metrics.viewport + 1) {
           throw new Error('Horizontal page overflow in ' + section + ' at ' + width + 'px: document ' + metrics.document + 'px.');
         }
         if (!metrics.font.toLowerCase().includes('inter')) throw new Error('Inter typography not applied in ' + section + ' at ' + width + 'px.');
+        if (section === 'Overview' && metrics.statText !== 'rgb(23, 43, 77)') throw new Error('Overview KPI text lacks contrast at ' + width + 'px: ' + metrics.statText);
         if (width >= 700 && metrics.sidebar !== 'rgb(255, 255, 255)') {
           throw new Error('Light sidebar not applied at ' + width + 'px: ' + metrics.sidebar);
         }
