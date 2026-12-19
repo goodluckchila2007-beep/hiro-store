@@ -2,7 +2,6 @@ const path = require("path");
 const { createRewardsLedger } = require("./lib/rewards-ledger");
 const { NexusClient, verifyNexusWebhook } = require("./lib/nexus-client");
 const { createYanjiestorePlayerChecker } = require("./lib/yanjiestore-player-checker");
-const yanjiestorePlayerChecker = createYanjiestorePlayerChecker();
 const { createNexusProductionPlayerCheckClient: createNexusProductionPlayerCheckClientFromEnvironment } = require("./lib/nexus-production-player-check");
 const { ensureSupportSchema } = require("./lib/support-store");
 const { createAuthToken, hashAuthToken, consumeAuthToken } = require("./lib/auth-token-utils");
@@ -18,6 +17,7 @@ const nexusProductionMapping = require("./mlbb-products-mapping.json");
 require("dotenv").config({
     path: path.join(__dirname, ".env")
 });
+const yanjiestorePlayerChecker = createYanjiestorePlayerChecker();
 const express = require("express");
 const cors = require("cors");
 const Database = require("better-sqlite3");
