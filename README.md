@@ -913,3 +913,34 @@ The user has now explicitly requested Monnify integration, Admin payment visibil
 - Sandbox webhooks do not include Monnify's signature according to current provider documentation. For local sandbox webhook testing only, set MONNIFY_ALLOW_UNSIGNED_SANDBOX_WEBHOOKS=true in the local .env; keep it false in production. The handler still verifies the payment directly with Monnify before changing an order.
 - The new API, browser flow, Admin Payments section and tests are not yet verified by a successful CI run or a live sandbox test. Do not claim they passed until the workflow result and browser/sandbox checks are inspected.
 - Current implementation commits include the new payment routes, API mount, checkout UI, payment return page, Admin payment view, environment example and test suite. Continue to use the feature branch and draft PR; do not merge to main, deploy, enable production payments or trigger supplier fulfilment without separate approval.
+
+
+## 10. Official Monnify agent guidance and integration audit — 2026-12-19
+
+**Official project instructions**
+- Added the Monnify-published `AGENTS.md` snippet at the repository root on `feature/yanjiestore-admin-fulfilment`.
+- Treat `AGENTS.md` as mandatory instructions for future work on Monnify code. It takes precedence over general payment-provider assumptions.
+- API contract checked against Monnify's official API reference, Collections Quickstart, Verify Transactions page and Webhooks page.
+
+**Code audit and changes**
+- `lib/monnify-client.js` continues to use only `https://sandbox.monnify.com` and documented endpoints:
+  - `POST /api/v1/auth/login`
+  - `POST /api/v1/merchant/transactions/init-transaction`
+  - `GET /api/v2/merchant/transactions/query`
+- API key, secret key and contract code are read from server environment variables `MONNIFY_API_KEY`, `MONNIFY_SECRET_KEY` and `MONNIFY_CONTRACT_CODE`. No sample contract code is hard-coded and the secret key is not sent to browser code.
+- Access tokens are cached only until shortly before their documented expiry. Missing/invalid `expiresIn` is rejected. On an API 401, the client obtains a new token using the documented login endpoint and retries once; no refresh endpoint is assumed.
+- Added tests for 401 re-authentication and malformed token expiry.
+- The documented Monnify webhook source IP `35.242.133.146` remains allowlisted in production.
+- **Webhook signing input is not confirmed:** Monnify's own AI guidance says it is still to be confirmed whether HMAC-SHA512 is computed over raw body bytes. The current helper implements HMAC-SHA512 over supplied bytes, but the route now refuses to process a signed webhook until `MONNIFY_WEBHOOK_RAW_BODY_HMAC_CONFIRMED=true`. Keep this variable false. Do not enable it until Monnify support confirms the exact signing input. Sandbox unsigned webhooks remain development-only and still trigger server-side transaction verification before an order can be marked Paid.
+- Updated `.env.example` with `MONNIFY_WEBHOOK_RAW_BODY_HMAC_CONFIRMED=false` and an explicit warning.
+- No refund, transfer, bulk transfer, reserved-account or live payment API has been added.
+
+**Latest automated verification**
+- GitHub Actions Branch validation run #288, commit `b81b0d43035935ff964b01b67b0e404dc280fa8f`: both jobs completed successfully.
+- Complete backend `npm test`: **104 passed, 0 failed**.
+- Express/API syntax checks: passed.
+- New integration module syntax checks: passed.
+- Nexus catalogue structural preflight: passed; this does not approve any product for sale.
+- Storefront production build: passed.
+- No real Monnify sandbox payment was initiated. No live payment, transfer, refund, production webhook processing, deployment or merge to main was performed.
+- A real sandbox checkout/browser walkthrough remains outstanding and requires the merchant's private sandbox credentials in the local untracked `.env`. Never share or commit those credentials.
