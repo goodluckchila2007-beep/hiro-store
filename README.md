@@ -916,3 +916,12 @@ Existing Admin navigation recorded in this README includes Overview, Catalogue &
 - Made the existing Admin Store Settings screen editable using the existing protected `PATCH /api/admin/settings` endpoint: maintenance mode, automatic fulfilment, maximum quantity, pending-order expiry, store announcement, notification email and notification toggles. Inputs are validated in the UI and server-side validation remains authoritative.
 - Corrected the read-only production Player ID CLI prompt so its default product ID matches the selected released standard MLBB product (`mlbb:diamonds-global:5532`); previously the prompt displayed that ID but Enter selected an Indonesia product instead.
 - No production credentials or Player IDs were entered, no real Player ID request was made, and no supplier order/payment/fulfilment was triggered. CI for these two latest commits is pending.
+
+
+### Admin customer management controls (2026-12-19)
+
+- Added admin customer creation. The server generates a random password hash; the admin never sees a password. A one-time password-setup link is emailed, and the new account remains email-unverified until the customer completes normal verification.
+- Added an explicit manual email-verification override requiring a 10–500 character reason. It invalidates outstanding email-verification tokens and writes the reason to the customer admin audit log. Use only after independently confirming ownership of the email address.
+- Expanded the customer screen with per-customer order/payment history, profile summary, verification and password-reset email actions, tags, private notes, and feature-access controls. These controls use existing protected admin endpoints.
+- Permanent account deletion is intentionally not exposed yet. User records can be linked to orders, payment references, rewards, disputes and accounting history; hard deletion before defining retention/anonymisation rules risks corrupting audit trails. A reversible suspension/deactivation control should be implemented and tested before any deletion workflow.
+- No live customer account was created or modified during development. Latest customer-management changes are awaiting CI.
