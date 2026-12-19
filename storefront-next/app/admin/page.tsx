@@ -103,7 +103,7 @@ export default function AdminDashboardPage(){
     setNotice(d.message+' Order ID: '+d.orderId);toast({title:'Manual sandbox order submitted',description:d.orderId,kind:'success'});
     setManualPurpose('');setManualDeliveryData({});setManualAmount('1');
     const refresh=await apiFetch('/api/admin/manual-nexus-orders',{credentials:'include'}),data=await refresh.json().catch(()=>({}));if(refresh.ok&&data.success)setManualOrders(data.orders||[]);
-   }catch(e){const message=e instanceof Error?e.message:'Manual order failed.';setNotice(message);toast({title:'Manual order not completed',description:message,kind:'error');}
+   }catch(e){const message=e instanceof Error?e.message:'Manual order failed.';setNotice(message);toast({title:'Manual order not completed',description:message,kind:'error'});}
    finally{setManualSubmitting(false);}
   }}>
    <label>Order type<select value={manualOrderType} onChange={e=>setManualOrderType(e.target.value)}><option value="admin_personal">Admin personal order</option><option value="admin_customer_assisted">Customer-assisted order</option></select></label>
