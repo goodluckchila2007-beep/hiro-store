@@ -10,6 +10,8 @@ const { normalizeEvidenceReference, evaluateListingApproval } = require("./lib/g
 const { ensureGameAccountSchema, listPublicGameAccountListings, createGameAccountEnquiry } = require("./lib/game-account-store");
 const { getCategory, normalizePlayerFields } = require("./lib/game-categories");
 const { ensureNexusOrderSchema, recordNexusWebhook, applyNexusOrderSnapshot } = require("./lib/nexus-order-store");
+const { recordSupplierOrder } = require("./lib/nexus-order-store");
+const { ensureAdminManualOrderSchema, createManualOrderIntent, updateManualOrderSubmission, listManualOrders } = require("./lib/admin-manual-order-store");
 const { ensureNexusCatalogueSchema, importNexusSnapshot, updateNexusProduct } = require("./lib/nexus-admin-catalogue");
 const nexusProductionMapping = require("./mlbb-products-mapping.json");
 
@@ -408,6 +410,7 @@ db.pragma("foreign_keys = ON");
 
 // Additive Nexus tables; existing customer and payment records remain untouched.
 ensureNexusOrderSchema(db);
+ensureAdminManualOrderSchema(db);
 
 /* =========================================================
    CREATE ORDERS TABLE
@@ -2336,6 +2339,123 @@ app.get("/api/admin/nexus/balance", requireAdmin, async (req, res) => {
             errorCode: error.errorCode || "NEXUS_UNAVAILABLE",
             message: "Unable to retrieve the Nexus sandbox balance. Check the server-side Nexus configuration."
         });
+    }
+});
+
+app.get("/api/admin/manual-nexus-orders", requireAdmin, (req, res) => {
+    try {
+        return res.json({ success: true, orders: listManualOrders(db) });
+    } catch (error) {
+        logger.error("Admin manual Nexus order list failed:", error.message);
+        return res.status(500).json({ success: false, message: "Unable to load manual Nexus orders." });
+    }
+});
+
+app.post("/api/admin/manual-nexus-orders", requireAdmin, async (req, res) => {
+    let intent = null;
+    try {
+        const orderType = String(req.body?.orderType || "").trim();
+        const purpose = String(req.body?.purpose || "").trim().slice(0, 500);
+        const productId = String(req.body?.productId || "").trim().slice(0, 180);
+        const amount = Number(req.body?.amount ?? 1);
+        const deliveryData = req.body?.deliveryData;
+        if (!["admin_personal", "admin_customer_assisted"].includes(orderType)) {
+            return res.status(400).json({ success: false, message: "Choose whether this is an admin personal order or a customer-assisted order." });
+        }
+        if (purpose.length < 5 || !productId || !Number.isSafeInteger(amount) || amount < 1 || amount > 1000 ||
+            !deliveryData || typeof deliveryData !== "object" || Array.isArray(deliveryData)) {
+            return res.status(400).json({ success: false, message: "Enter a purpose, product, valid quantity and delivery details." });
+        }
+        const product = db.prepare(`
+            SELECT nexus_product_id, nexus_amount_type_json, nexus_delivery_data_json
+            FROM products WHERE nexus_product_id = ? LIMIT 1
+        `).get(productId);
+        if (!product) return res.status(404).json({ success: false, message: "This Nexus product is not in the inspected catalogue." });
+        let fields = [], amountType = {};
+        try { fields = JSON.parse(product.nexus_delivery_data_json || "[]"); } catch {}
+        try { amountType = JSON.parse(product.nexus_amount_type_json || "{}"); } catch {}
+        if (!Array.isArray(fields)) fields = [];
+        for (const field of fields) {
+            if (field?.required && !String(deliveryData[field.id] || "").trim()) {
+                return res.status(400).json({ success: false, message: "Enter " + String(field.label || field.id) + "." });
+            }
+        }
+        const safeDeliveryData = {};
+        for (const field of fields) {
+            if (field?.id && Object.prototype.hasOwnProperty.call(deliveryData, field.id)) {
+                safeDeliveryData[field.id] = String(deliveryData[field.id]).trim().slice(0, 100);
+            }
+        }
+        if (amountType?.type === "one" && amount !== 1) {
+            return res.status(400).json({ success: false, message: "This product only accepts a quantity of one." });
+        }
+        if (amountType?.type === "multiple") {
+            const min = Number(amountType.min || 1), step = Number(amountType.step || 1);
+            if (amount < min || step < 1 || (amount - min) % step !== 0) {
+                return res.status(400).json({ success: false, message: "Quantity does not match this product's supplier amount rules." });
+            }
+        }
+        const nexus = createNexusSandboxClient();
+        const now = new Date().toISOString();
+        intent = createManualOrderIntent(db, {
+            orderType, purpose, productId, amount, deliveryData: safeDeliveryData,
+            createdBy: req.session.userId, now
+        });
+        const requestHash = crypto.createHash("sha256").update(JSON.stringify({
+            product: productId, externalId: intent.externalId, amount, deliveryData: safeDeliveryData, allowSplit: false
+        })).digest("hex");
+        recordSupplierOrder(db, {
+            internalOrderId: intent.orderId, externalId: intent.externalId, productId, amount,
+            requestPayloadHash: requestHash, status: "pending", createdAt: now
+        });
+        try {
+            const response = await nexus.createOrder({
+                product: productId, externalId: intent.externalId, amount,
+                deliveryData: safeDeliveryData, allowSplit: false
+            });
+            const supplier = response?.order && typeof response.order === "object" ? response.order : response;
+            const nexusOrderId = supplier?.id == null ? null : String(supplier.id);
+            const status = ["pending", "completed", "failed", "partially_completed"].includes(String(supplier?.status))
+                ? String(supplier.status) : "pending";
+            db.prepare(`
+                UPDATE supplier_orders SET nexus_order_id = ?, supplier_status = ?, error_code = ?,
+                    supplier_updated_at = ?, updated_at = ? WHERE external_id = ?
+            `).run(nexusOrderId, status, supplier?.errorCode || null, supplier?.updatedAt || now, now, intent.externalId);
+            updateManualOrderSubmission(db, {
+                orderId: intent.orderId, actorUserId: req.session.userId, nexusOrderId,
+                status, action: "sandbox_order_submitted",
+                note: "Submitted to Nexus sandbox. No customer payment or production fulfilment was initiated.", now
+            });
+            return res.status(201).json({
+                success: true, orderId: intent.orderId, externalId: intent.externalId,
+                nexusOrderId, supplierStatus: status,
+                message: "Manual order submitted to the Nexus sandbox. No customer payment was taken."
+            });
+        } catch (error) {
+            const uncertain = !error.status || error.details?.cause === "timeout" || error.details?.cause === "network";
+            const status = uncertain ? "submission_unknown" : "failed";
+            updateManualOrderSubmission(db, {
+                orderId: intent.orderId, actorUserId: req.session.userId, status,
+                errorCode: error.errorCode || (uncertain ? "SUBMISSION_UNKNOWN" : "SUPPLIER_REJECTED"),
+                action: uncertain ? "submission_outcome_unknown" : "submission_rejected",
+                note: uncertain ? "Do not submit again. Reconcile the existing external ID first." : "Nexus rejected the sandbox submission.",
+                now
+            });
+            if (!uncertain) {
+                db.prepare("UPDATE supplier_orders SET supplier_status = 'failed', error_code = ?, updated_at = ? WHERE external_id = ?")
+                    .run(error.errorCode || "SUPPLIER_REJECTED", new Date().toISOString(), intent.externalId);
+            }
+            return res.status(502).json({
+                success: false, orderId: intent.orderId, externalId: intent.externalId,
+                submissionUnknown: uncertain,
+                message: uncertain
+                    ? "The supplier outcome is unknown. Do not submit again; reconcile this exact external ID."
+                    : "Nexus rejected the manual sandbox order. Review the error and correct the details before creating a new order."
+            });
+        }
+    } catch (error) {
+        logger.error("Admin manual Nexus order failed:", error.errorCode || error.status || error.name || error.message);
+        return res.status(500).json({ success: false, orderId: intent?.orderId || null, message: "Unable to prepare the manual Nexus order." });
     }
 });
 
