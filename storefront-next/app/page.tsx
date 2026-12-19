@@ -7,6 +7,7 @@ import { GlassFold } from '@/components/ui/glass-fold';
 import { FormEvent, useEffect, useMemo, useState } from 'react';
 import { launchCategories, type GameCategory } from '@/lib/catalogue';
 import { API_BASE, apiFetch } from '@/lib/api-client';
+import { useToast } from '@/components/ui/toast-provider';
 
 type Product = {
   id: number; categoryId: string; offerId: string; title: string;
@@ -18,8 +19,11 @@ const API = API_BASE;
 const money = (amount: number) => new Intl.NumberFormat('en-NG', { style: 'currency', currency: 'NGN', maximumFractionDigits: 0 }).format(amount);
 
 export default function HomePage() {
+  const { toast } = useToast();
   const [categories, setCategories] = useState<GameCategory[]>(launchCategories);
   const [activeCategory, setActiveCategory] = useState('mobile_legends_global');
+  const [catalogueTransition, setCatalogueTransition] = useState(false);
+  const [lastAddedOffer, setLastAddedOffer] = useState('');
   const [products, setProducts] = useState<Product[]>([]);
   const [loadingProducts, setLoadingProducts] = useState(false);
   const [query, setQuery] = useState('');
@@ -100,6 +104,9 @@ export default function HomePage() {
   const active = categories.find(category => category.id === activeCategory) || launchCategories[0];
 
   function openCheckout(product: Product) {
+    setLastAddedOffer(product.offerId);
+    window.setTimeout(() => setLastAddedOffer(current => current === product.offerId ? '' : current), 1200);
+    toast({ title: 'Added to cart', description: product.title, kind: 'success' });
     const key = `${active.id}:${product.offerId}`;
     setCart(current => {
       const existing = current.find(line => line.key === key);
@@ -113,18 +120,20 @@ export default function HomePage() {
   }
 
   async function toggleWishlist(product: Product) {
-    if (!authenticated) { window.location.href = '/account'; return; }
+    if (!authenticated) { toast({ title: 'Sign in required', description: 'Sign in to save offers to your wishlist.', kind: 'info' }); window.location.href = '/account'; return; }
     const existing = wishlistItems.find(item => item.categoryId === active.id && item.offerId === product.offerId);
     if (existing) {
       const response = await apiFetch(`/api/account/wishlist/${existing.id}`, { method: 'DELETE', credentials: 'include' });
-      if (response.ok) setWishlistItems(items => items.filter(item => item.id !== existing.id));
+      if (response.ok) { setWishlistItems(items => items.filter(item => item.id !== existing.id)); toast({ title: 'Removed from wishlist', description: product.title, kind: 'success' }); }
+      else toast({ title: 'Could not update wishlist', description: 'Please try again.', kind: 'error' });
       return;
     }
     const response = await apiFetch('/api/account/wishlist', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ categoryId: active.id, offerId: product.offerId }) });
     if (response.ok) {
       const saved = await apiFetch('/api/account/wishlist', { credentials: 'include' }).then(r => r.json()).catch(() => null);
       if (Array.isArray(saved?.items)) setWishlistItems(saved.items);
-    }
+      toast({ title: 'Saved to wishlist', description: product.title, kind: 'success' });
+    } else toast({ title: 'Could not save wishlist item', description: 'Please try again.', kind: 'error' });
   }
 
   function applySavedGameAccount(lineKey: string, accountId: string) {
@@ -141,13 +150,16 @@ export default function HomePage() {
   }
 
   function removeCartLine(key: string) {
+    const removed = cart.find(line => line.key === key);
     setCart(lines => lines.filter(line => line.key !== key));
+    if (removed) toast({ title: 'Removed from cart', description: removed.product.title, kind: 'info' });
     setCartFields(fields => { const next = { ...fields }; delete next[key]; return next; });
   }
 
   async function checkout(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setNotice('Checkout is temporarily unavailable while Monnify and Nexus are being prepared. Your cart is saved; please check back later.');
+    toast({ title: 'Checkout is not available yet', description: 'Your cart is saved. Payment setup is still in progress.', kind: 'info' });
   }
 
   return <>
@@ -186,7 +198,7 @@ export default function HomePage() {
         <section className="section games-section" id="games">
           <div className="section-heading"><div><div className="section-kicker">MOBILE LEGENDS REGIONS / 01</div><h2>Find your <em>region.</em></h2><p>Choose the Mobile Legends catalogue that matches your game account region.</p></div><div className="game-search"><span>⌕</span><input value={query} onChange={event => setQuery(event.target.value)} placeholder="Search Mobile Legends regions" aria-label="Search games or regions" /></div></div>
           <div className="category-grid">
-            {visibleCategories.map((category, index) => <button key={category.id} className={`category-card ${activeCategory === category.id ? 'is-active' : ''} ${category.catalogueStatus === 'locked' ? 'is-locked' : ''}`} onClick={() => setActiveCategory(category.id)} aria-label={`View ${category.name} catalogue`}>
+            {visibleCategories.map((category, index) => <button key={category.id} className={`category-card ${activeCategory === category.id ? 'is-active' : ''} ${category.catalogueStatus === 'locked' ? 'is-locked' : ''}`} onClick={() => { setCatalogueTransition(true); setActiveCategory(category.id); window.setTimeout(() => { document.getElementById('offers')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); window.setTimeout(() => setCatalogueTransition(false), 520); }, 40); }} aria-label={`View ${category.name} catalogue`}>
               <span className="card-number">{String(index + 1).padStart(2, '0')}</span><span className={`game-symbol symbol-${category.id.split('_')[0]}`}>ML</span>
               <span className="category-name">{category.name}</span><span className="region-chip">{category.region}</span><span className="category-arrow">↗</span>
               <span className="category-family">{category.familySummary}</span>
@@ -197,12 +209,12 @@ export default function HomePage() {
           {visibleCategories.length === 0 && <div className="empty-state">No games match that search. Try another title or region.</div>}
         </section>
 
-        <section className="section offers-section">
+        <section className={`section offers-section ${catalogueTransition ? 'catalogue-transitioning' : ''}`} id="offers">
           <div className="section-heading compact"><div><div className="section-kicker">SHOP BY REGION / 02</div><h2>{active.name}<span className="region-chip heading-chip">{active.region}</span></h2><p className="restriction-note">REGION WARNING: {active.restriction}</p><p className="category-family-active">PRODUCT FAMILIES: {active.familySummary}</p></div><div className="offer-caption">PRICES DISPLAYED IN<br /><b>NIGERIAN NAIRA (₦)</b></div></div>
           <div className="offers-grid">
             {loadingProducts && <div className="empty-state">Loading available offers…</div>}
             {!loadingProducts && products.filter(product => active.purchaseEnabled && product.available && Number(product.retailPriceNgn) > 0).map(product => <article className="offer-card" key={`${product.categoryId}-${product.offerId}`}>
-              <div className="offer-card-top"><span className="offer-tag">{active.region} REGION</span><span className="offer-spark">✦</span></div><h3>{product.title}</h3><p className="offer-restriction">{product.regionRestriction || product.supplierNote || active.restriction}</p><div className="offer-price">{money(Number(product.retailPriceNgn))}</div><div className="offer-actions"><button className="wishlist-btn" aria-label="Save to wishlist" aria-pressed={wishlistItems.some(item => item.categoryId === active.id && item.offerId === product.offerId)} onClick={() => toggleWishlist(product)}>{wishlistItems.some(item => item.categoryId === active.id && item.offerId === product.offerId) ? '♥' : '♡'}</button><button className="buy-btn" onClick={() => openCheckout(product)}>Add to cart <span>↗</span></button></div>
+              <div className="offer-card-top"><span className="offer-tag">{active.region} REGION</span><span className="offer-spark">✦</span></div><h3>{product.title}</h3><p className="offer-restriction">{product.regionRestriction || product.supplierNote || active.restriction}</p><div className="offer-price">{money(Number(product.retailPriceNgn))}</div><div className="offer-actions"><button className="wishlist-btn" aria-label="Save to wishlist" aria-pressed={wishlistItems.some(item => item.categoryId === active.id && item.offerId === product.offerId)} onClick={() => toggleWishlist(product)}>{wishlistItems.some(item => item.categoryId === active.id && item.offerId === product.offerId) ? '♥' : '♡'}</button><button className={`buy-btn ${lastAddedOffer === product.offerId ? 'is-added' : ''}`} onClick={() => openCheckout(product)}>{lastAddedOffer === product.offerId ? 'Added ✓' : 'Add to cart'} <span>↗</span></button></div>
             </article>)}
             {!loadingProducts && products.filter(product => active.purchaseEnabled && product.available && Number(product.retailPriceNgn) > 0).length === 0 && <div className="empty-state wide">Offers for this region will appear here as they are activated and priced. Choose another region above to explore.</div>}
           </div>
