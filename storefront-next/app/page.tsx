@@ -107,12 +107,14 @@ export default function HomePage() {
 
   async function verifyPlayer(line: CartLine) {
     const deliveryData = cartFields[line.key] || {};
+    // The storefront labels this input "Zone / Server ID"; Nexus names the same field "server".
+    const nexusDeliveryData = { ...deliveryData, server: deliveryData.server || deliveryData.server_id || '' };
     setPlayerChecks(current => ({ ...current, [line.key]: { status: 'checking', message: 'Checking your game account with Nexus…' } }));
     try {
       const response = await apiFetch('/api/nexus/player-check', {
         method: 'POST', credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ productId: line.product.offerId, deliveryData })
+        body: JSON.stringify({ productId: line.product.offerId, deliveryData: nexusDeliveryData })
       });
       const data = await response.json().catch(() => ({}));
       if (!response.ok || !data.success) throw new Error(data.message || 'Unable to verify this game account.');
