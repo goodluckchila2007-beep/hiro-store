@@ -13,13 +13,15 @@ test("manual admin orders use a separate ID namespace and retain an audit trail"
     const intent = createManualOrderIntent(db, {
         orderId: id, externalId: "hiro-admin-test-1", orderType: "admin_personal",
         purpose: "Admin test purchase", productId: "mlbb:test", amount: 1,
-        deliveryData: { player_id: "123", server: "456" }, createdBy: 1
+        deliveryData: { player_id: "123", server: "456" }, accountNickname: "Test Player", accountCountry: "Indonesia", createdBy: 1
     });
     updateManualOrderSubmission(db, { orderId: id, actorUserId: 1, status: "pending", nexusOrderId: "N-1" });
     const [row] = listManualOrders(db);
     assert.equal(row.orderId, intent.orderId);
     assert.equal(row.orderType, "admin_personal");
     assert.equal(row.nexusOrderId, "N-1");
+    assert.equal(row.accountNickname, "Test Player");
+    assert.equal(row.accountCountry, "Indonesia");
     assert.equal(row.deliveryData, undefined);
     assert.equal(JSON.parse(db.prepare("SELECT delivery_data_json FROM admin_manual_orders WHERE order_id = ?").get(id).delivery_data_json).player_id, "123");
     db.close();
