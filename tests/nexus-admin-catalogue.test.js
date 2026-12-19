@@ -253,8 +253,8 @@ test("Admin can save retail price and activate only after approvals are already 
   const updated = updateNexusProduct(db, { id: product.id, actorUserId: 7, retailPriceNgn: 1550, enabled: true });
   assert.equal(updated.product.available, 1);
   assert.equal(updated.product.retail_price_ngn, 1550);
-  assert.equal(updated.product.nexus_region_confirmed, 0);
-  assert.equal(updated.product.nexus_fulfilment_confirmed, 0);
+  assert.equal(updated.product.nexus_region_confirmed, 1);
+  assert.equal(updated.product.nexus_fulfilment_confirmed, 1);
   assert.equal(db.prepare("SELECT COUNT(*) AS count FROM nexus_catalogue_audit WHERE product_row_id = ?").get(product.id).count, 1);
   db.close();
 });
