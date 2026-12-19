@@ -1,6 +1,8 @@
 const path = require("path");
 const { createRewardsLedger } = require("./lib/rewards-ledger");
 const { NexusClient, verifyNexusWebhook } = require("./lib/nexus-client");
+const { createYanjiestorePlayerChecker } = require("./lib/yanjiestore-player-checker");
+const yanjiestorePlayerChecker = createYanjiestorePlayerChecker();
 const { createNexusProductionPlayerCheckClient: createNexusProductionPlayerCheckClientFromEnvironment } = require("./lib/nexus-production-player-check");
 const { ensureSupportSchema } = require("./lib/support-store");
 const { createAuthToken, hashAuthToken, consumeAuthToken } = require("./lib/auth-token-utils");
@@ -2236,6 +2238,48 @@ app.post("/api/nexus/player-check", async (req, res) => {
                 : unsafeBaseUrl
                     ? "Player verification is restricted to the configured Nexus production endpoint."
                     : "Player verification is temporarily unavailable. Please try again shortly."
+        });
+    }
+});
+
+/* Public MLBB identity lookup. This is separate from Nexus product verification. */
+const yanjiestorePlayerCheckLimiter = rateLimit({
+    windowMs: 60 * 1000,
+    max: 12,
+    standardHeaders: true,
+    legacyHeaders: false
+});
+app.post("/api/yanjiestore/player-check", yanjiestorePlayerCheckLimiter, async (req, res) => {
+    const playerId = String(req.body?.playerId ?? req.body?.player_id ?? req.body?.ID ?? "").trim();
+    const serverId = String(req.body?.serverId ?? req.body?.server_id ?? req.body?.server ?? "").trim();
+    if (!/^\d{1,30}$/.test(playerId) || !/^\d{1,12}$/.test(serverId)) {
+        return res.status(400).json({ success: false, checkStatus: "invalid", message: "Enter a valid numeric User ID and Server ID." });
+    }
+    try {
+        const result = await yanjiestorePlayerChecker.checkAccount(playerId, serverId);
+        if (result.status === "found") {
+            return res.json({
+                success: true,
+                checkStatus: "found",
+                nickname: result.nickname,
+                accountCountry: result.accountCountry,
+                message: "Account details found. Please confirm they match your game account."
+            });
+        }
+        if (result.status === "not_found") {
+            return res.json({ success: true, checkStatus: "not_found", nickname: null, accountCountry: null,
+                message: "Yanjiestore could not find this account. Check the User ID and Server ID." });
+        }
+        return res.status(502).json({ success: false, checkStatus: "unavailable", message: "The account checker could not read a valid response. Please try again." });
+    } catch (error) {
+        const timeout = error?.code === "CHECKER_TIMEOUT";
+        const invalid = error?.code === "INVALID_PLAYER_DETAILS";
+        return res.status(invalid ? 400 : 502).json({
+            success: false,
+            checkStatus: invalid ? "invalid" : "unavailable",
+            message: invalid ? "Enter a valid numeric User ID and Server ID." :
+                timeout ? "The account checker timed out. Please try again." :
+                    "The account checker is temporarily unavailable. Please try again shortly."
         });
     }
 });
