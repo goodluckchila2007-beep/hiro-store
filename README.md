@@ -866,12 +866,13 @@ Existing Admin navigation recorded in this README includes Overview, Catalogue &
 ## 7. Latest verification status and honest limits
 
 - The user has confirmed the fast-forward pull and the exact local `git status --short` shown in Section 1.
-- The latest known branch head is `a5bf9220eaa74fb7d9ed6f28b9fb4b2fa0e05e7b`.
+- The earlier Nexus handover base commit was `a5bf9220eaa74fb7d9ed6f28b9fb4b2fa0e05e7b`. Current Admin and Monnify work is tracked on `feature/yanjiestore-admin-fulfilment` in draft PR #1.
 - The GitHub Actions lookup performed for this exact latest commit did not return a workflow run. Do not claim CI passed for this latest head unless a new run is checked and its conclusion is `success`.
 - Earlier CI success recorded elsewhere in this README applies only to the exact earlier commit/run stated there. It does not certify the new production Player ID client or current local environment.
 - The new production player-check test file is committed, but the user has not yet reported a successful local production credential test in the browser.
 - The local environment, real Nexus credentials, browser UI, SMTP, disposable database selection and end-to-end supplier response remain unverified until tested.
 - The storefront purchase-flow work is committed but still needs browser checks at desktop, tablet and mobile widths. Monnify sandbox checkout now has a server-side initialize/verify flow and payment return page; supplier fulfilment is not triggered by payment confirmation.
+- GitHub Actions run #276 passed the focused backend/integration tests, Nexus catalogue validation and storefront production build on commit `4824abf7315370bc1ecc8cc2d9fde72e07ed8ad6`. Later changes added the production webhook IP allowlist and changed Branch validation to run the complete `npm test` suite; those latest changes still need a fresh CI result.
 - No production order, Monnify transaction, payout, deployment or main-branch merge has been performed or approved as part of this handover.
 
 ## 8. Instructions for the next ChatGPT conversation
@@ -900,6 +901,7 @@ The user has now explicitly requested Monnify integration, Admin payment visibil
 - server.js mounts the routes and preserves raw webhook bytes for Monnify.
 - Storefront cart now initializes sandbox checkout and redirects to Monnify. The return page at storefront-next/app/payment/return/page.tsx checks the payment with the server; it never trusts the browser redirect as proof of payment.
 - Admin navigation now includes a Payments section with totals, paid/pending/attention counts and a payment history table.
+- Admin Catalogue now has evidence-backed release, region and fulfilment approval controls. Changing an approval requires a review note; withdrawing an approval automatically disables the product.
 - .env.example documents the Monnify sandbox webhook settings. No credentials were added to the repository.
 - Added tests/monnify-payment-routes.test.js covering server-side price authority, required delivery fields, exact amount verification, idempotent payment confirmation, webhook reconciliation and Admin payment visibility. Added this suite to Branch validation.
 
