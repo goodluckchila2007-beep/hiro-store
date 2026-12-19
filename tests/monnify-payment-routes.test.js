@@ -48,6 +48,7 @@ function setup(options = {}) {
     'mlbb:test:pack', 1, 1, 1, 1, '[{"id":"player_id","label":"User ID","required":true},{"id":"server","label":"Server ID","required":true}]')`).run();
 
   let verification = options.verification || { paymentStatus: "PENDING", amountPaid: 0, currencyCode: "NGN", transactionReference: "MNFY-TEST-1" };
+  let initializedRedirectUrl = "";
   let commitCount = 0;
   const client = {
     async initializeTransaction(input) {
