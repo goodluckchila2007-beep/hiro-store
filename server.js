@@ -2392,6 +2392,15 @@ app.get("/api/admin/manual-nexus-orders", requireAdmin, (req, res) => {
 app.post("/api/admin/manual-nexus-orders", requireAdmin, async (req, res) => {
     let intent = null;
     try {
+        const unresolved = db.prepare("SELECT order_id FROM admin_manual_orders WHERE supplier_status IN ('submitting','submission_unknown') ORDER BY created_at ASC LIMIT 1").get();
+        if (unresolved) {
+            return res.status(409).json({
+                success: false,
+                submissionUnknown: true,
+                orderId: unresolved.order_id,
+                message: "An earlier manual order has an unresolved supplier outcome. Reconcile that exact order before creating another."
+            });
+        }
         const orderType = String(req.body?.orderType || "").trim();
         const purpose = String(req.body?.purpose || "").trim().slice(0, 500);
         const productId = String(req.body?.productId || "").trim().slice(0, 180);
