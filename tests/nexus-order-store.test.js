@@ -115,7 +115,7 @@ test("an older supplier attempt cannot overwrite the latest attempt's item statu
     recordSupplierOrder(db, {
         internalOrderId: "hiro-100", orderItemId: 1, externalId: "hiro-100-item-2",
         productId: "test-product", amount: 1, requestPayloadHash: hash,
-        createdAt: "2026-12-18T10:00:00.000Z"
+        createdAt: "2099-12-18T10:00:00.000Z"
     });
     const event = webhook("failed", "2026-12-19T10:00:00.000Z");
     const payloadHash = crypto.createHash("sha256").update("old-attempt-failed").digest("hex");
