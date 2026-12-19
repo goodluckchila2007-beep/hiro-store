@@ -12,7 +12,7 @@ function setup(options = {}) {
     CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT, email TEXT, phone TEXT);
     CREATE TABLE products (
       id INTEGER PRIMARY KEY, category_id TEXT, offer_id TEXT, title TEXT,
-      retail_price_ngn INTEGER, available INTEGER, supplier_price_usd REAL,
+      retail_price_ngn INTEGER, available INTEGER, supplier_price_usd REAL, nexus_amount_type_json TEXT,
       nexus_product_id TEXT, nexus_supplier_availability_confirmed INTEGER,
       nexus_release_confirmed INTEGER, nexus_region_confirmed INTEGER,
       nexus_fulfilment_confirmed INTEGER, nexus_delivery_data_json TEXT
@@ -41,10 +41,10 @@ function setup(options = {}) {
   \`);
   db.prepare("INSERT INTO users VALUES (1, 'Test Buyer', 'buyer@example.com', '08000000000')").run();
   db.prepare(\`INSERT INTO products (
-    id, category_id, offer_id, title, retail_price_ngn, available, supplier_price_usd,
+    id, category_id, offer_id, title, retail_price_ngn, available, supplier_price_usd, nexus_amount_type_json,
     nexus_product_id, nexus_supplier_availability_confirmed, nexus_release_confirmed,
     nexus_region_confirmed, nexus_fulfilment_confirmed, nexus_delivery_data_json
-  ) VALUES (1, 'mobile_legends_global', 'mlbb:test:pack', 'Test Diamonds', 2500, 1, 1.25,
+  ) VALUES (1, 'mobile_legends_global', 'mlbb:test:pack', 'Test Diamonds', 2500, 1, 1.25, '{"type":"one"}',
     'mlbb:test:pack', 1, 1, 1, 1, '[{"id":"player_id","label":"User ID","required":true},{"id":"server","label":"Server ID","required":true}]')\`).run();
 
   let verification = options.verification || { paymentStatus: "PENDING", amountPaid: 0, currencyCode: "NGN", transactionReference: "MNFY-TEST-1" };
@@ -112,6 +112,16 @@ test("rejects missing required player fields before creating an order", async t 
   const h = setup(); t.after(() => h.close());
   const response = await initialize(await h.base, { items: [{ categoryId: "mobile_legends_global", offerId: "mlbb:test:pack", qty: 1, playerFields: { player_id: "123456789" } }] });
   assert.equal(response.status, 400);
+  assert.equal(h.db.prepare("SELECT COUNT(*) AS n FROM orders").get().n, 0);
+});
+
+test("rejects invalid numeric account fields and quantities for fixed-pack products", async t => {
+  const h = setup(); t.after(() => h.close());
+  const base = await h.base;
+  const badId = await initialize(base, { items: [{ categoryId: "mobile_legends_global", offerId: "mlbb:test:pack", qty: 1, playerFields: { player_id: "abc123", server: "1234" } }] });
+  assert.equal(badId.status, 400);
+  const badQuantity = await initialize(base, { items: [{ categoryId: "mobile_legends_global", offerId: "mlbb:test:pack", qty: 2, playerFields: { player_id: "123456789", server: "1234" } }] });
+  assert.equal(badQuantity.status, 400);
   assert.equal(h.db.prepare("SELECT COUNT(*) AS n FROM orders").get().n, 0);
 });
 
