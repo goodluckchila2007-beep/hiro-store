@@ -2170,10 +2170,6 @@ app.patch("/api/admin/catalogue/:id", requireAdmin, (req, res) => {
             actorUserId: req.session.userId,
             retailPriceNgn: body.retailPriceNgn,
             enabled: booleanOrUndefined(body.enabled),
-            releaseConfirmed: booleanOrUndefined(body.releaseConfirmed),
-            regionConfirmed: booleanOrUndefined(body.regionConfirmed),
-            fulfilmentConfirmed: booleanOrUndefined(body.fulfilmentConfirmed),
-            confirmationNote: body.confirmationNote
         });
         if (result.error) return res.status(result.status).json({ success: false, message: result.error });
         return res.json({ success: true, message: "Nexus product settings saved.", product: result.product });
@@ -5574,6 +5570,26 @@ app.put("/api/admin/customers/:userId/features", requireAdmin, (req, res) => {
     } catch (error) {
         console.error("Customer feature access error:", error);
         return res.status(500).json({ success: false, message: "Unable to update feature access." });
+    }
+});
+
+// Admin-triggered manual email verification. Updates the login gate and records the action.
+app.post("/api/admin/customers/:userId/manual-verify", requireAdmin, (req, res) => {
+    try {
+        const customer = hiroAdminCustomerId(req, res);
+        if (!customer) return;
+        if (Number(customer.email_verified) === 1) return res.json({ success: true, message: "Customer email is already verified." });
+        const now = new Date().toISOString();
+        const verify = db.transaction(() => {
+            db.prepare("UPDATE users SET email_verified = 1 WHERE id = ?").run(customer.id);
+            db.prepare("UPDATE email_verification_tokens SET used = 1 WHERE user_id = ? AND used = 0").run(customer.id);
+            hiroCustomerAudit(req, customer.id, "email_manually_verified", { email: customer.email, verifiedByAdminId: req.session.userId, verifiedAt: now });
+        });
+        verify();
+        return res.json({ success: true, message: "Customer email manually verified. They can now sign in." });
+    } catch (error) {
+        console.error("Manual customer email verification error:", error);
+        return res.status(500).json({ success: false, message: "Unable to manually verify customer email." });
     }
 });
 
