@@ -3551,7 +3551,46 @@ app.get("/api/admin/orders/:orderId", requireAdmin, (req, res) => {
             FROM orders o LEFT JOIN users u ON o.user_id = u.id
             WHERE o.order_id = ? LIMIT 1
         `).get(orderId);
-        if (!order) return res.status(404).json({ success: false, message: "Order not found." });
+        if (!order) {
+            const manual = db.prepare("SELECT * FROM admin_manual_orders WHERE order_id = ? LIMIT 1").get(orderId);
+            if (!manual) return res.status(404).json({ success: false, message: "Order not found." });
+            let deliveryData = {};
+            try { deliveryData = JSON.parse(manual.delivery_data_json || "{}"); } catch {}
+            const supplierOrders = db.prepare(`
+                SELECT id, internal_order_id, order_item_id, provider, external_id, nexus_order_id,
+                    product_id, amount, supplier_status, error_code, supplier_updated_at, created_at, updated_at
+                FROM supplier_orders WHERE internal_order_id = ? ORDER BY created_at ASC
+            `).all(orderId);
+            const supplierEvents = db.prepare(`
+                SELECT id, event_type, nexus_order_id, external_id, supplier_status, error_code,
+                    supplier_updated_at, processing_status, received_at, processed_at
+                FROM supplier_webhook_events WHERE external_id IN
+                    (SELECT external_id FROM supplier_orders WHERE internal_order_id = ?)
+                ORDER BY received_at DESC LIMIT 50
+            `).all(orderId);
+            const manualEvents = db.prepare(`
+                SELECT id, action, note AS reason, created_at AS createdAt
+                FROM admin_manual_order_events WHERE order_id = ? ORDER BY created_at DESC LIMIT 50
+            `).all(orderId);
+            return res.json({
+                success: true,
+                order: {
+                    orderId: manual.order_id, orderType: manual.order_type, purpose: manual.purpose,
+                    reference: manual.external_id, createdAt: manual.created_at,
+                    customer: { name: manual.order_type === "admin_personal" ? "Admin personal order" : "Customer-assisted order", email: "", phone: "" },
+                    paymentStatus: "No customer payment", paymentAmountNgn: null, orderTotalNgn: null,
+                    currency: "N/A", displayStatus: manual.supplier_status,
+                    items: [{
+                        id: 0, title: manual.product_id, offerId: manual.product_id, categoryId: "Nexus manual",
+                        priceNgn: 0, quantity: manual.amount, playerFields: deliveryData,
+                        playerId: deliveryData.player_id || null, serverId: deliveryData.server || deliveryData.server_id || null,
+                        supplierPriceUsd: 0, supplierCostNgn: 0,
+                        fulfilmentStatus: manual.supplier_status, fulfilmentError: manual.error_code || null
+                    }],
+                    supplierOrders, supplierEvents, recoveryEvents: manualEvents
+                }
+            });
+        }
         const items = db.prepare(`
             SELECT id, title, price, quantity, category_id, offer_id, supplier_price_usd,
                 supplier_cost_ngn, player_id, server_id, player_fields_json,
