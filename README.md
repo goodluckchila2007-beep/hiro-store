@@ -883,3 +883,58 @@ Existing Admin navigation recorded in this README includes Overview, Catalogue &
 5. Keep instructions beginner-friendly and step-by-step. When giving Windows CMD instructions, put only executable commands in code blocks. Do not prefix commands with Markdown bullets or explanatory hyphens; the user previously pasted explanatory bullet lines into CMD and received “'-' is not recognized”.
 6. After each meaningful implementation, test, or decision, update this README with the date, exact files/commits, what passed, what remains unverified and safety impact.
 7. Once Nexus catalogue/purchase flow is settled, proceed to the game-account marketplace, then guided Admin review starting at Overview, following the user's direction.
+
+
+### Nexus Phase 2 — production Player ID test harness and catalogue safety audit (2026-12-19)
+
+- Added `scripts/test-nexus-production-player-check.js` and `npm run nexus:production:player-check`. It loads the production Shop token from the ignored root `.env`, prompts locally for a standard MLBB product ID / Player ID / Server ID, and calls only the pinned production Player ID check endpoint.
+- The CLI never prints or persists the Shop token, Player ID or Server ID. It reports only the outcome, HTTP status/error code where available, and whether a player name or region was returned. Supplier response text is intentionally not echoed, because it could contain request details.
+- Expanded `tests/nexus-production-player-check.test.js` to cover verified, not-verified, not-found, check-failed, unsupported (422) and network-unavailable responses, and to assert that the production client exposes no order, balance, catalogue or order-list methods.
+- Updated branch CI to syntax-check the new CLI and run both production read-only client test files. CI run **50481438958** passed on commit `a14acd76da567b5eecdd4f0655a7f066c8b5ada0`; the later activation-safety changes are awaiting their own CI result.
+- Audited `mlbb-products-mapping.json`: 340 unique products; 33 source categories derived from the exact supplier product-ID prefixes (the source `categoryId` field is null on all 340 records); all 340 prices are positive USD values, ranging from USD 0.06763602251407129 to USD 299.2356; 324 products use `player_id` + `server`; 16 have no `deliveryData` and must remain outside the normal Player ID flow. No product ID or name in this snapshot matches Mobile Legends: Adventure.
+- The snapshot still has unknown source availability for all 340 products, unknown release status for 338 (one true, one false), and null country/region policy for all 340. This is not enough evidence to activate products. Do not infer global eligibility or activate products based on the source category alone.
+- Found and corrected an activation gap: the prior helper could allow activation with a retail price and supplier-availability flag while release, region and fulfilment approvals were still false. `canActivateProduct` now requires supplier availability, non-blocked source availability/release, all three explicit approval flags and a non-empty evidence note. Startup safety checks and catalogue refresh fail closed by disabling previously active products that lack these approvals. The Admin UI shows the reason activation is locked; no repetitive per-product approval forms were reintroduced.
+- **Still pending:** the actual production credential has not been entered or verified in the user's local `.env`; no real Player ID request has been made. Do not ask the user to paste the Shop token into chat. Once the branch is approved and present in the local checkout, the user can run `npm run nexus:production:player-check` locally and enter one standard MLBB Player ID / Server ID at the prompt.
+- No production catalogue fetch, production order, balance request, checkout, payment, fulfilment, database import, deployment or merge was performed during this step. The CLI is ready for a single real Player ID check only.
+
+
+- Added `storefront-next/lib/nexus-pricing.js` plus TypeScript declarations and `tests/nexus-pricing.test.js`. The admin catalogue now uses a tested helper for `Math.round(priceUSD × supplied USD/NGN rate)` and gross-margin estimate `retail NGN − rounded supplier cost NGN`. Invalid prices/rates return no estimate. Changing the FX setting continues to leave saved retail prices untouched; the rate is an operator-supplied setting, not an assumed live FX quote.
+- Added explicit mapping coverage that the 340-product MLBB snapshot and its 33 category mappings contain no Mobile Legends: Adventure products/categories.
+- Extracted production Player ID response mapping into `lib/nexus-player-check-response.js` and added tests for verified, not-found, not-verified, check-failed, unsupported, unknown and network-unavailable states. The Express route uses this tested mapping; inconclusive/unavailable outcomes are not incorrectly treated as a confirmed invalid account.
+- Catalogue activation now fails closed until evidence-backed release, region and fulfilment flags are all present. The current Admin screen intentionally has no repetitive per-product approval forms, so unknown/unreviewed offers remain inactive pending an agreed approval workflow. This is deliberate safety, not a claim that the products are ready for sale.
+- Latest successful build/test run before the response-mapping extraction: **50481902397** on commit `7f96c65ed4faf8f6bab744fd40fa71d8c18eebef`; it passed storefront build, focused Nexus tests (including the new USD/NGN pricing and Adventure-separation tests), and catalogue preflight. The response-mapping extraction and its new tests are awaiting CI run **50481969546**.
+
+
+- Selected `mlbb:diamonds-global:5532` as the CLI's default real-check product because it is the only standard Player ID / Server ID product in this snapshot explicitly marked released. The CLI still makes only the Player ID check request; it does not purchase or fulfil this product. The other 338 release states remain unknown and one code product is explicitly unreleased.
+- Added regression assertions for the current 340-product availability/release counts and null country/region policy evidence, so a refreshed catalogue that changes those facts requires review.
+- GitHub Actions run **50482154095** passed on commit `7feff1494983aec7bfe2c2b711bd3790f1dba342`: storefront build, API syntax check, all focused Nexus/catalogue/support/account/payment tests, USD/NGN calculation tests, Player ID response mapping tests and the 340-product catalogue preflight all passed.
+- Live production credential entry and a real account check remain the only external verification blockers in this phase. Keep the credential only in the local ignored `.env`; do not add it to GitHub, Render, source code or chat.
+
+
+### Admin settings controls and CLI default correction (2026-12-19)
+
+- Made the existing Admin Store Settings screen editable using the existing protected `PATCH /api/admin/settings` endpoint: maintenance mode, automatic fulfilment, maximum quantity, pending-order expiry, store announcement, notification email and notification toggles. Inputs are validated in the UI and server-side validation remains authoritative.
+- Corrected the read-only production Player ID CLI prompt so its default product ID matches the selected released standard MLBB product (`mlbb:diamonds-global:5532`); previously the prompt displayed that ID but Enter selected an Indonesia product instead.
+- No production credentials or Player IDs were entered, no real Player ID request was made, and no supplier order/payment/fulfilment was triggered. CI for these two latest commits is pending.
+
+
+### Admin customer management controls (2026-12-19)
+
+- Added admin customer creation. The server generates a random password hash; the admin never sees a password. A one-time password-setup link is emailed, and the new account remains email-unverified until the customer completes normal verification.
+- Added an explicit manual email-verification override requiring a 10–500 character reason. It invalidates outstanding email-verification tokens and writes the reason to the customer admin audit log. Use only after independently confirming ownership of the email address.
+- Expanded the customer screen with per-customer order/payment history, profile summary, verification and password-reset email actions, tags, private notes, and feature-access controls. These controls use existing protected admin endpoints.
+- Permanent account deletion is intentionally not exposed yet. User records can be linked to orders, payment references, rewards, disputes and accounting history; hard deletion before defining retention/anonymisation rules risks corrupting audit trails. A reversible suspension/deactivation control should be implemented and tested before any deletion workflow.
+- No live customer account was created or modified during development. Latest customer-management changes are awaiting CI.
+
+
+### Reversible customer suspension and reactivation (2026-12-19)
+
+- Added backward-compatible users.account_status fields; existing customer accounts default to active. The migration also records the last status-change reason, timestamp and admin ID.
+- Added PATCH /api/admin/customers/:userId/status for explicit active / suspended transitions. Both suspension and reactivation require a 10–500 character reason and write a structured customer_admin_audit event with the admin identity, previous status and next status.
+- Added Admin customer detail controls for suspension/reactivation, confirmation prompts, reason capture and account-status visibility in the customer table.
+- Suspended customers are blocked at login. A request middleware also revokes already-issued customer sessions and denies subsequent requests; logout remains available. Admin accounts are unaffected.
+- Suspension is reversible and does not delete customer data, alter orders/payments, cancel fulfilment or remove rewards. Permanent deletion remains unavailable.
+- Added tests/customer-account-status.test.js covering suspend/reactivate transitions, audit records, reason validation, invalid statuses and rejection of non-customer accounts.
+- Implementation commits on feature/nexus-production-player-check: helper 3a9b5329, tests 15cd439a, API/migration 57136e92, Admin UI c7f4c876. Latest code commit at this handover: c7f4c87605f405debcf229d9f5b5bfd78d8c4a7b.
+- Verification pending: CI must run against the latest commit. No live customer was suspended/reactivated. No production credential, supplier request, payment, deployment, merge or local checkout change was performed. Browser inspection of the updated customer controls remains pending.
+- Next work block after CI: review the run and inspect the customer-management UI in a browser. Keep the one-phase-at-a-time pace; do not proceed into checkout or account-marketplace work during this block.

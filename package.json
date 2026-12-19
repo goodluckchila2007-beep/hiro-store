@@ -14,7 +14,8 @@
     "nexus:production:catalog:inspect": "node nexus-production-catalog-inspect.js",
     "nexus:catalogue:validate": "node scripts/validate-nexus-catalogue.js",
     "test:account-sales": "node --test tests/game-account-transactions.test.js tests/game-account-store.test.js tests/game-account-review.test.js",
-    "test:monnify": "node --test tests/monnify-client.test.js"
+    "test:monnify": "node --test tests/monnify-client.test.js",
+    "nexus:production:player-check": "node scripts/test-nexus-production-player-check.js"
   },
   "keywords": [],
   "author": "",

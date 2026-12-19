@@ -2,8 +2,10 @@ const path = require("path");
 const { createRewardsLedger } = require("./lib/rewards-ledger");
 const { NexusClient, verifyNexusWebhook } = require("./lib/nexus-client");
 const { createNexusProductionPlayerCheckClient: createNexusProductionPlayerCheckClientFromEnvironment } = require("./lib/nexus-production-player-check");
+const { normalizeNexusPlayerCheckResponse, normalizeNexusPlayerCheckError } = require("./lib/nexus-player-check-response");
 const { ensureSupportSchema } = require("./lib/support-store");
 const { createAuthToken, hashAuthToken, consumeAuthToken } = require("./lib/auth-token-utils");
+const { setCustomerAccountStatus } = require("./lib/customer-account-status");
 const { normalizeEvidenceReference, evaluateListingApproval } = require("./lib/game-account-review");
 const { ensureGameAccountSchema, listPublicGameAccountListings, createGameAccountEnquiry } = require("./lib/game-account-store");
 const { getCategory, normalizePlayerFields } = require("./lib/game-categories");
@@ -577,6 +579,55 @@ try {
         throw err;
     }
 }
+
+// Additive, backward-compatible account status fields. Existing customers remain active.
+for (const [column, definition] of [
+    ["account_status", "TEXT NOT NULL DEFAULT 'active'"],
+    ["account_status_reason", "TEXT"],
+    ["account_status_updated_at", "TEXT"],
+    ["account_status_updated_by", "INTEGER"]
+]) {
+    try {
+        db.exec(`ALTER TABLE users ADD COLUMN ${column} ${definition}`);
+    } catch (err) {
+        if (!String(err.message).toLowerCase().includes("duplicate column name") &&
+            !String(err.message).toLowerCase().includes("already exists")) {
+            throw err;
+        }
+    }
+}
+
+// Enforce suspensions for existing sessions as well as new logins.
+// Logout remains available so a suspended customer can always clear their session.
+app.use((req, res, next) => {
+    if (!req.session?.userId || req.path === "/logout") return next();
+    try {
+        const account = db.prepare(
+            "SELECT role, account_status FROM users WHERE id = ?"
+        ).get(req.session.userId);
+        if (account?.role === "customer" && account.account_status === "suspended") {
+            if (req.path === "/me") {
+                req.session.destroy(() => { });
+                return res.status(403).json({
+                    success: false,
+                    authenticated: false,
+                    accountSuspended: true,
+                    message: "This account is suspended. Contact HIRO STORE support for assistance."
+                });
+            }
+            req.session.destroy(() => { });
+            return res.status(403).json({
+                success: false,
+                accountSuspended: true,
+                message: "This account is suspended. Contact HIRO STORE support for assistance."
+            });
+        }
+        return next();
+    } catch (error) {
+        console.error("Customer account status check failed:", error.message);
+        return res.status(503).json({ success: false, message: "Account status could not be checked. Please try again." });
+    }
+});
 
 // Environment-managed administrator account. Only a bcrypt hash is persisted.
 const configuredAdminUsername = String(process.env.ADMIN_USERNAME || "").trim();
@@ -1334,13 +1385,21 @@ app.post("/login", authLimiter, async (req, res) => {
         if (!cleanEmail || !cleanPassword) return res.status(400).json({ success: false, message: "Email and password are required." });
 
         const user = db.prepare(`
-            SELECT id, name, email, phone, password_hash, role, created_at, email_verified FROM users WHERE email = ?
+            SELECT id, name, email, phone, password_hash, role, created_at, email_verified, account_status FROM users WHERE email = ?
         `).get(cleanEmail);
 
         if (!user) return res.status(401).json({ success: false, message: "Invalid email or password." });
 
         const passwordCorrect = await bcrypt.compare(cleanPassword, user.password_hash);
         if (!passwordCorrect) return res.status(401).json({ success: false, message: "Invalid email or password." });
+
+        if (user.role === "customer" && user.account_status === "suspended") {
+            return res.status(403).json({
+                success: false,
+                accountSuspended: true,
+                message: "This account is suspended. Contact HIRO STORE support for assistance."
+            });
+        }
 
         if (!user.email_verified) {
             return res.status(403).json({
@@ -1404,11 +1463,21 @@ app.get("/me", (req, res) => {
     try {
         if (!req.session.userId) return res.status(401).json({ success: false, authenticated: false, message: "Not logged in." });
 
-        const user = db.prepare(`SELECT id, name, email, phone, role, avatar, created_at FROM users WHERE id = ?`).get(req.session.userId);
+        const user = db.prepare(`SELECT id, name, email, phone, role, avatar, created_at, account_status FROM users WHERE id = ?`).get(req.session.userId);
 
         if (!user) {
             req.session.destroy(() => { });
             return res.status(401).json({ success: false, authenticated: false, message: "Account no longer exists." });
+        }
+
+        if (user.role === "customer" && user.account_status === "suspended") {
+            req.session.destroy(() => { });
+            return res.status(403).json({
+                success: false,
+                authenticated: false,
+                accountSuspended: true,
+                message: "This account is suspended. Contact HIRO STORE support for assistance."
+            });
         }
 
         return res.json({
@@ -1511,6 +1580,11 @@ app.post("/logout", (req, res) => {
 function requireLogin(req, res, next) {
     if (!req.session || !req.session.userId) {
         return res.status(401).json({ success: false, authenticated: false, message: "You must be logged in to access this." });
+    }
+    const account = db.prepare("SELECT role, account_status FROM users WHERE id = ?").get(req.session.userId);
+    if (account?.role === "customer" && account.account_status === "suspended") {
+        req.session.destroy(() => { });
+        return res.status(403).json({ success: false, accountSuspended: true, message: "This account is suspended. Contact HIRO STORE support for assistance." });
     }
     next();
 }
@@ -2191,27 +2265,7 @@ app.post("/api/nexus/player-check", async (req, res) => {
 
         const nexus = createNexusProductionPlayerCheckClient();
         const verification = await nexus.checkPlayer(product.nexus_product_id, safeDeliveryData);
-        const responseData = verification?.data && typeof verification.data === "object" ? verification.data : verification;
-        const verificationStatus = String(responseData?.status || "").toLowerCase();
-        const allowedStatuses = ["verified", "not_verified", "not_found", "check_failed"];
-        if (!allowedStatuses.includes(verificationStatus)) {
-            return res.json({ success: true, checkStatus: "unknown", verified: null, playerName: null,
-                message: "Nexus returned an unrecognized verification status. Please retry or contact support." });
-        }
-        const verified = verificationStatus === "verified";
-        const playerName = responseData?.username || null;
-        const messages = {
-            verified: "Nexus found this game account. Confirm the username before continuing.",
-            not_verified: "Nexus can only check the ID format for this game. Double-check your details; you may continue.",
-            not_found: "Nexus could not find this account. Check the User ID and Server ID before continuing.",
-            check_failed: "Nexus could not complete the check right now. This does not mean the account is invalid; you may retry or continue."
-        };
-        return res.json({
-            success: true, checkStatus: verificationStatus,
-            verified: verified ? true : verificationStatus === "not_found" ? false : null,
-            playerName: typeof playerName === "string" ? playerName.slice(0, 100) : null,
-            region: responseData?.region ?? null, message: messages[verificationStatus]
-        });
+        return res.json(normalizeNexusPlayerCheckResponse(verification));
     } catch (error) {
         // Log enough diagnostic context to identify local configuration/network/API failures.
         // Never log request deliveryData, Shop tokens, or other customer secrets.
@@ -2222,21 +2276,8 @@ app.post("/api/nexus/player-check", async (req, res) => {
             message: String(error.message || "Unknown error").slice(0, 240),
             cause: error.details?.cause || null
         });
-        if (Number(error.status) === 422) {
-            return res.json({ success: true, checkStatus: "unsupported", verified: null, playerName: null,
-                message: "Nexus does not support automatic account checks for this product. Double-check your details; you may continue." });
-        }
-        const missingToken = String(error.message || "").includes("NEXUS_PRODUCTION_SHOP_TOKEN");
-        const unsafeBaseUrl = String(error.message || "").includes("sandbox-locked");
-        return res.status(502).json({
-            success: false,
-            errorCode: missingToken ? "NEXUS_CONFIG_MISSING" : unsafeBaseUrl ? "NEXUS_SANDBOX_URL_REQUIRED" : error.errorCode || "NEXUS_PLAYER_CHECK_FAILED",
-            message: missingToken
-                ? "Nexus production Shop credentials are not configured on the backend. Please contact support."
-                : unsafeBaseUrl
-                    ? "Player verification is restricted to the configured Nexus production endpoint."
-                    : "Player verification is temporarily unavailable. Please try again shortly."
-        });
+        const safeError = normalizeNexusPlayerCheckError(error);
+        return res.status(safeError.httpStatus).json(safeError.body);
     }
 });
 
@@ -4792,6 +4833,12 @@ function requireCustomerFeature(feature) {
             });
         }
 
+        const account = db.prepare("SELECT role, account_status FROM users WHERE id = ?").get(req.session.userId);
+        if (!account || account.role !== "customer" || account.account_status === "suspended") {
+            req.session.destroy(() => { });
+            return res.status(403).json({ success: false, accountSuspended: account?.account_status === "suspended", message: "This customer account cannot access the requested feature." });
+        }
+
         const setting = db.prepare(`
             SELECT enabled
             FROM customer_feature_access
@@ -4816,7 +4863,8 @@ app.locals.requireCustomerFeature = requireCustomerFeature;
 
 function hiroGetAdminCustomer(userId) {
     return db.prepare(`
-        SELECT id, name, email, phone, role, email_verified, created_at
+        SELECT id, name, email, phone, role, email_verified, created_at,
+               account_status, account_status_reason, account_status_updated_at
         FROM users
         WHERE id = ? AND role = 'customer'
     `).get(userId);
@@ -4837,6 +4885,33 @@ function hiroAdminCustomerId(req, res) {
 
     return customer;
 }
+
+// Reversible account suspension/reactivation. Every transition requires a reason and is audited.
+app.patch("/api/admin/customers/:userId/status", requireAdmin, (req, res) => {
+    try {
+        const customer = hiroAdminCustomerId(req, res);
+        if (!customer) return;
+        const status = String(req.body?.status || "").trim().toLowerCase();
+        const reason = String(req.body?.reason || "").trim();
+        const admin = db.prepare("SELECT email FROM users WHERE id = ? AND role = 'admin'").get(req.session.userId);
+        const result = setCustomerAccountStatus(db, {
+            userId: customer.id,
+            status,
+            reason,
+            adminId: req.session.userId,
+            adminEmail: admin?.email || null
+        });
+        return res.json({
+            success: true,
+            message: result.status === "suspended" ? "Customer account suspended." : "Customer account reactivated.",
+            account: result
+        });
+    } catch (error) {
+        const message = error instanceof Error ? error.message : "Unable to update customer account status.";
+        const statusCode = message === "Customer not found." ? 404 : 400;
+        return res.status(statusCode).json({ success: false, message });
+    }
+});
 
 // Full customer profile, orders/payment history, notes, tags and access settings.
 app.get("/api/admin/customers/:userId/details", requireAdmin, (req, res) => {
@@ -4903,7 +4978,9 @@ app.get("/api/admin/customers/:userId/details", requireAdmin, (req, res) => {
                 phone: customer.phone,
                 emailVerified: Boolean(customer.email_verified),
                 createdAt: customer.created_at,
-                status: "Active",
+                status: customer.account_status || "active",
+                statusReason: customer.account_status_reason || null,
+                statusUpdatedAt: customer.account_status_updated_at || null,
                 orderCount,
                 totalSpending
             },
@@ -5148,6 +5225,66 @@ app.post("/api/admin/customers/:userId/send-password-reset", requireAdmin, async
     }
 });
 
+// Admin-created customer: password is random, never disclosed to staff, and the customer sets their own password via a one-time reset link.
+app.post("/api/admin/customers", requireAdmin, async (req, res) => {
+    try {
+        const name = String(req.body?.name || "").trim();
+        const email = String(req.body?.email || "").trim().toLowerCase();
+        const phone = String(req.body?.phone || "").trim();
+        if (!name || name.length > 120) return res.status(400).json({ success: false, message: "Enter a valid customer name." });
+        if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email) || email.length > 254) return res.status(400).json({ success: false, message: "Enter a valid email address." });
+        if (phone.length > 40) return res.status(400).json({ success: false, message: "Phone number is too long." });
+        if (db.prepare("SELECT id FROM users WHERE email = ?").get(email)) return res.status(409).json({ success: false, message: "An account with this email already exists." });
+
+        const randomPassword = crypto.randomBytes(48).toString("base64url");
+        const passwordHash = await bcrypt.hash(randomPassword, 12);
+        const createdAt = new Date().toISOString();
+        const result = db.prepare(`INSERT INTO users (name, email, phone, password_hash, role, created_at, email_verified) VALUES (?, ?, ?, ?, 'customer', ?, 0)`).run(name, email, phone || null, passwordHash, createdAt);
+        const userId = Number(result.lastInsertRowid);
+        const { rawToken, tokenHash } = createAuthToken();
+        const expiresAt = new Date(Date.now() + 30 * 60 * 1000).toISOString();
+        db.prepare("INSERT INTO password_reset_tokens (user_id, token_hash, expires_at, created_at) VALUES (?, ?, ?, ?)").run(userId, tokenHash, expiresAt, createdAt);
+        hiroCustomerAudit(req, userId, "customer_created_by_admin", { email });
+
+        try {
+            const resetUrl = `${FRONTEND_ORIGIN}/reset-password.html?token=${encodeURIComponent(rawToken)}`;
+            await mailTransporter.sendMail({
+                from: `"Hiro Store" <${process.env.SMTP_USER}>`, to: email,
+                subject: "Your Hiro Store account is ready",
+                html: `<p>Hello ${escapeHtmlForEmail(name)},</p><p>An administrator created a Hiro Store account for you.</p><p><a href="${resetUrl}">Set your password</a></p><p>This secure link expires in 30 minutes. Your email remains unverified until you complete email verification.</p>`
+            });
+            return res.status(201).json({ success: true, message: "Customer account created. A secure password setup link was emailed; email verification is still required.", customer: { id: userId, name, email, emailVerified: false } });
+        } catch (mailError) {
+            console.error("Admin-created customer setup email failed:", mailError);
+            return res.status(201).json({ success: true, emailSent: false, message: "Customer account was created, but the setup email could not be sent. Use Send password reset from the customer record after email service is fixed.", customer: { id: userId, name, email, emailVerified: false } });
+        }
+    } catch (error) {
+        console.error("Admin customer creation error:", error);
+        return res.status(500).json({ success: false, message: "Unable to create customer account." });
+    }
+});
+
+// Manual verification is an audited exception, not an automatic trust bypass. Require a reason and evidence reference.
+app.post("/api/admin/customers/:userId/verify", requireAdmin, (req, res) => {
+    try {
+        const customer = hiroAdminCustomerId(req, res);
+        if (!customer) return;
+        const reason = String(req.body?.reason || "").trim();
+        if (reason.length < 10 || reason.length > 500) return res.status(400).json({ success: false, message: "A verification reason of 10–500 characters is required." });
+        if (Number(customer.email_verified) === 1) return res.status(409).json({ success: false, message: "This customer is already verified." });
+        const update = db.transaction(() => {
+            db.prepare("UPDATE users SET email_verified = 1 WHERE id = ? AND role = 'customer'").run(customer.id);
+            db.prepare("UPDATE email_verification_tokens SET used = 1 WHERE user_id = ? AND used = 0").run(customer.id);
+            hiroCustomerAudit(req, customer.id, "email_verified_manually_by_admin", { reason });
+        });
+        update();
+        return res.json({ success: true, message: "Customer marked as verified. The admin reason was recorded." });
+    } catch (error) {
+        console.error("Manual customer verification error:", error);
+        return res.status(500).json({ success: false, message: "Unable to verify customer." });
+    }
+});
+
 // Customer-management schema and routes end.
 
 /* =========================================================
@@ -5164,6 +5301,9 @@ app.get("/api/admin/customers", requireAdmin, (req, res) => {
                 u.phone,
                 u.role,
                 u.email_verified,
+                u.account_status,
+                u.account_status_reason,
+                u.account_status_updated_at,
                 u.created_at,
                 COUNT(o.id) AS order_count,
                 COALESCE(SUM(CASE WHEN o.status NOT IN ('Failed', 'Cancelled', 'Refunded') THEN o.amount_charged / 100.0 ELSE 0 END), 0) AS total_spending,
@@ -5187,7 +5327,10 @@ app.get("/api/admin/customers", requireAdmin, (req, res) => {
                 totalSpending: Number(customer.total_spending || 0),
                 lastOrder: customer.last_order,
                 createdAt: customer.created_at,
-                status: Number(customer.email_verified) === 1 ? "Verified" : "Unverified",
+                status: customer.account_status || "active",
+                statusReason: customer.account_status_reason || null,
+                statusUpdatedAt: customer.account_status_updated_at || null,
+                verificationStatus: Number(customer.email_verified) === 1 ? "Verified" : "Unverified",
                 emailVerified: Boolean(customer.email_verified)
             }))
         });
