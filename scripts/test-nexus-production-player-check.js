@@ -27,7 +27,7 @@ async function main() {
     const rl = readline.createInterface({ input: stdin, output: stdout });
     try {
         const productId = (await rl.question("Standard MLBB product ID [mlbb:diamonds-global:5532]: ")).trim()
-            || "mlbb:diamonds-indonesia:3";
+            || "mlbb:diamonds-global:5532";
         if (!/^mlbb:(?!.*(?:code|unassigned))[^:]+:[^:]+$/i.test(productId)) {
             throw new Error("Use a standard MLBB product ID with Player ID and Server fields; code/unassigned products are not supported by this check.");
         }
