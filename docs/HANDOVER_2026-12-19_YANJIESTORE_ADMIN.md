@@ -21,13 +21,14 @@ Base: `feature/nexus-v3-sandbox`
 - Added failed-item recovery for paid customer orders only, and only when the latest supplier attempt is confirmed failed. A retry is a new supplier attempt linked to the original customer order/item; it does not create a new customer payment.
 - Pending/unknown supplier outcomes are locked against resend until the existing external ID is reconciled. A manual order with an unknown submission outcome blocks further manual submissions until reconciled.
 - Latest supplier status is synchronised to its order item; older supplier attempts cannot overwrite newer attempt state. Terminal webhook/poll results release only the matching recovery lock. Recovery re-maps saved delivery fields against the current Nexus product schema and has an audit trail.
+- Verified Nexus webhooks and Admin polling both update manual-order status/history; manual delivery credentials are not returned by the manual-order list API.
 
 ## Tests and validation
 
 - Added `tests/yanjiestore-player-checker.test.js`.
 - Added `tests/admin-manual-order-store.test.js`.
 - Updated `.github/workflows/branch-validation.yml` to syntax-check the new modules and include both new test files.
-- GitHub Actions Branch validation run **#230 passed** on commit `cafa408f2dcc22a5e23d8727ce8d5f00b1090a28`: Express syntax checks, new integration module syntax checks, selected backend tests, Nexus catalogue validation and storefront production build.
+- GitHub Actions Branch validation run **#232 passed** on commit `cfd047dd8018408eb3bc87abc8e2f2fdf13bd85d`: Express syntax checks, new integration module syntax checks, selected backend tests (including response-size and recovery-lock tests), Nexus catalogue validation and storefront production build.
 - Still required: verify the parser against an actual permitted Yanjiestore response and exercise schema migration, manual order, supplier reconciliation and recovery end-to-end against the disposable SQLite database.
 
 ## Safety boundary
