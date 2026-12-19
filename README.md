@@ -684,3 +684,19 @@ Suggested starting point after Player ID verification is diagnosed: Overview, th
 - Some Malaysia and Singapore products, and voucher-code products, are not covered yet and return HTTP 422 `unsupported`. The storefront must skip the automatic check for these and allow the buyer to continue with a clear warning. Do not treat an unsupported result as verified.
 - If a specific product returns `unsupported` and verification is required, send its exact Nexus product ID to the supplier for coverage review.
 - The current server and storefront already send the selected product ID with its delivery data, handle `unsupported` as a non-confirming continue outcome, and keep `not_found` blocked. No broad game-level verification assumption should be introduced.
+
+
+### Production Nexus player verification enabled (2026-12-19)
+
+The Nexus developer confirmed that player checks are served by the production environment and require the production Shop credentials. Customer MLBB verification now uses:
+
+- Host: `https://nexus.amadeustech.dev`
+- Route: `POST /api/v3/utils/player/check`
+- Header: `Authorization: Shop <production-shop-id>:<production-token>`
+- Backend environment variable: `NEXUS_PRODUCTION_SHOP_TOKEN=<shop-id>:<token>`
+
+The dedicated module `lib/nexus-production-player-check.js` is pinned to the production host and exposes only `checkPlayer()`. It does not expose order creation, balance reads, catalogue writes or shop-setting operations. The customer player-check route uses this dedicated client. The existing sandbox client remains isolated for optional Admin diagnostics only; its credentials are not used for customer verification.
+
+Keep the production credential only in the untracked local `.env`; never paste it into chat, commit it, log it or expose it to the browser. A current production Shop token must be copied from **My shops** in the production Control Panel at `https://nexus.amadeustech.dev`. The full stored value is `shopId:token`; the backend adds the `Shop ` prefix.
+
+Verification remains a validation request only. It does not create a Nexus order, charge a customer, enable checkout or trigger fulfilment. Monnify payments and Nexus supplier order creation remain disabled. The production player-check integration still requires local browser testing with the user's production Shop credentials; automated tests use fake credentials and do not call Nexus.
