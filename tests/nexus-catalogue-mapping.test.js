@@ -56,3 +56,13 @@ test("a product needs region, fulfilment and positive NGN price approvals before
   assert.equal(isExplicitlyPurchasable(product, { regionConfirmed: true, fulfilmentConfirmed: false, retailPriceNgn: 1000 }), false);
   assert.equal(isExplicitlyPurchasable(product, { regionConfirmed: true, fulfilmentConfirmed: true, retailPriceNgn: 0 }), false);
 });
+
+
+test("MLBB mapping excludes Mobile Legends: Adventure products and categories", () => {
+  assert.ok(products.every(product => String(product.id || "").startsWith("mlbb:")));
+  assert.equal(products.filter(product =>
+    /mobile legends:\\s*adventure|adventure/i.test([product.id, product.name, product.categoryId].join(" "))
+  ).length, 0);
+  assert.ok(Object.keys(SOURCE_CATEGORY_TO_DESTINATION).every(categoryId => categoryId.startsWith("mlbb:")));
+  assert.ok(Object.values(SOURCE_CATEGORY_TO_DESTINATION).every(destinationId => !/adventure/i.test(destinationId)));
+});
