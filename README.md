@@ -609,7 +609,7 @@ Player verification is temporarily unavailable. Please try again shortly.
 
 This is the generic response returned when the backend verification request throws an error. It is not evidence that the entered Player ID is invalid. The current backend catches configuration, network, timeout and Nexus API errors and deliberately returns a generic customer-facing message.
 
-Check the local backend terminal immediately after clicking Verify Player ID. The server currently logs the error code, HTTP status or error class, but this may not be enough to identify a missing configuration value. Likely checks, without revealing any secret:
+Check the local backend terminal immediately after clicking Verify Player ID. The backend diagnostic logging has been improved to show the safe error code, HTTP status, error class, short error message and network/timeout cause. It deliberately does not log Player ID/Server ID values or credentials. Likely checks, without revealing any secret:
 - Confirm the backend process has loaded the root untracked .env.
 - Confirm NEXUS_SHOP_TOKEN is present in that backend process environment. Never paste or print the token.
 - Confirm NEXUS_BASE_URL is https://nexus-sandbox.amadeustech.dev, not the production host.
@@ -655,3 +655,5 @@ Suggested starting point after Player ID verification is diagnosed: Overview, th
 5. Keep the README updated after each completed section, meaningful test run, architecture decision or scope change.
 
 **Current release boundary:** customer checkout is still unavailable; Nexus player verification is not yet confirmed working locally; supplier order creation, Monnify checkout, production Nexus writes and deployment remain disabled.
+
+- Added safe Nexus player-check diagnostics in `server.js` (commit `38171dc3bd2274581aefce3bad6e7219e407b988`): the backend log now records a bounded error message and network/timeout cause without logging customer delivery fields or supplier credentials. Missing Shop token and a non-sandbox URL now return distinct safe error codes/messages. This improves diagnosis but does not itself prove the local player check works.
