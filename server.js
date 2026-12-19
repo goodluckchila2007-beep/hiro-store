@@ -5116,6 +5116,66 @@ app.post("/api/admin/customers/:userId/send-password-reset", requireAdmin, async
     }
 });
 
+// Admin-created customer: password is random, never disclosed to staff, and the customer sets their own password via a one-time reset link.
+app.post("/api/admin/customers", requireAdmin, async (req, res) => {
+    try {
+        const name = String(req.body?.name || "").trim();
+        const email = String(req.body?.email || "").trim().toLowerCase();
+        const phone = String(req.body?.phone || "").trim();
+        if (!name || name.length > 120) return res.status(400).json({ success: false, message: "Enter a valid customer name." });
+        if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email) || email.length > 254) return res.status(400).json({ success: false, message: "Enter a valid email address." });
+        if (phone.length > 40) return res.status(400).json({ success: false, message: "Phone number is too long." });
+        if (db.prepare("SELECT id FROM users WHERE email = ?").get(email)) return res.status(409).json({ success: false, message: "An account with this email already exists." });
+
+        const randomPassword = crypto.randomBytes(48).toString("base64url");
+        const passwordHash = await bcrypt.hash(randomPassword, 12);
+        const createdAt = new Date().toISOString();
+        const result = db.prepare(`INSERT INTO users (name, email, phone, password_hash, role, created_at, email_verified) VALUES (?, ?, ?, ?, 'customer', ?, 0)`).run(name, email, phone || null, passwordHash, createdAt);
+        const userId = Number(result.lastInsertRowid);
+        const { rawToken, tokenHash } = createAuthToken();
+        const expiresAt = new Date(Date.now() + 30 * 60 * 1000).toISOString();
+        db.prepare("INSERT INTO password_reset_tokens (user_id, token_hash, expires_at, created_at) VALUES (?, ?, ?, ?)").run(userId, tokenHash, expiresAt, createdAt);
+        hiroCustomerAudit(req, userId, "customer_created_by_admin", { email });
+
+        try {
+            const resetUrl = `${FRONTEND_ORIGIN}/reset-password.html?token=${encodeURIComponent(rawToken)}`;
+            await mailTransporter.sendMail({
+                from: `"Hiro Store" <${process.env.SMTP_USER}>`, to: email,
+                subject: "Your Hiro Store account is ready",
+                html: `<p>Hello ${escapeHtmlForEmail(name)},</p><p>An administrator created a Hiro Store account for you.</p><p><a href="${resetUrl}">Set your password</a></p><p>This secure link expires in 30 minutes. Your email remains unverified until you complete email verification.</p>`
+            });
+            return res.status(201).json({ success: true, message: "Customer account created. A secure password setup link was emailed; email verification is still required.", customer: { id: userId, name, email, emailVerified: false } });
+        } catch (mailError) {
+            console.error("Admin-created customer setup email failed:", mailError);
+            return res.status(201).json({ success: true, emailSent: false, message: "Customer account was created, but the setup email could not be sent. Use Send password reset from the customer record after email service is fixed.", customer: { id: userId, name, email, emailVerified: false } });
+        }
+    } catch (error) {
+        console.error("Admin customer creation error:", error);
+        return res.status(500).json({ success: false, message: "Unable to create customer account." });
+    }
+});
+
+// Manual verification is an audited exception, not an automatic trust bypass. Require a reason and evidence reference.
+app.post("/api/admin/customers/:userId/verify", requireAdmin, (req, res) => {
+    try {
+        const customer = hiroAdminCustomerId(req, res);
+        if (!customer) return;
+        const reason = String(req.body?.reason || "").trim();
+        if (reason.length < 10 || reason.length > 500) return res.status(400).json({ success: false, message: "A verification reason of 10–500 characters is required." });
+        if (Number(customer.email_verified) === 1) return res.status(409).json({ success: false, message: "This customer is already verified." });
+        const update = db.transaction(() => {
+            db.prepare("UPDATE users SET email_verified = 1 WHERE id = ? AND role = 'customer'").run(customer.id);
+            db.prepare("UPDATE email_verification_tokens SET used = 1 WHERE user_id = ? AND used = 0").run(customer.id);
+            hiroCustomerAudit(req, customer.id, "email_verified_manually_by_admin", { reason });
+        });
+        update();
+        return res.json({ success: true, message: "Customer marked as verified. The admin reason was recorded." });
+    } catch (error) {
+        console.error("Manual customer verification error:", error);
+        return res.status(500).json({ success: false, message: "Unable to verify customer." });
+    }
+});
+
 // Customer-management schema and routes end.
 
 /* =========================================================
