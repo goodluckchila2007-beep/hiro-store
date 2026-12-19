@@ -11,7 +11,7 @@ import { useToast } from '@/components/ui/toast-provider';
 
 type Product = {
   id: number; categoryId: string; offerId: string; title: string;
-  retailPriceNgn: number; available: number; supplierPriceUsd?: number; supplierNote?: string; regionRestriction?: string;
+  retailPriceNgn: number; available: number; amountType?: { type?: string; min?: number; step?: number } | null; supplierPriceUsd?: number; supplierNote?: string; regionRestriction?: string;
 };
 type CartLine = { key: string; category: GameCategory; product: Product; qty: number };
 type IdentityCheck = { status: 'checking' | 'found' | 'not_found' | 'unavailable' | 'error'; message: string; nickname?: string | null; accountCountry?: string | null };
@@ -200,7 +200,7 @@ export default function HomePage() {
     const line = { key, category: selectedCategory, product: selectedProduct, qty: 1 };
     setCart(current => {
       const existing = current.find(item => item.key === key);
-      if (existing) return current.map(item => item.key === key ? { ...item, qty: Math.min(20, item.qty + 1) } : item);
+      if (existing) return current.map(item => item.key === key ? { ...item, qty: selectedProduct.amountType?.type === 'one' ? 1 : Math.min(20, item.qty + (selectedProduct.amountType?.step || 1)) } : item);
       return [...current, line];
     });
     setCartFields(current => ({ ...current, [key]: { ...selectedFields } }));
@@ -244,7 +244,16 @@ export default function HomePage() {
   }
 
   function changeCartQuantity(key: string, qty: number) {
-    setCart(lines => lines.map(line => line.key === key ? { ...line, qty: Math.max(1, Math.min(20, qty || 1)) } : line));
+    setCart(lines => lines.map(line => {
+      if (line.key !== key) return line;
+      const rule = line.product.amountType;
+      if (rule?.type === 'one') return { ...line, qty: 1 };
+      const min = Math.max(1, Number(rule?.min || 1));
+      const step = Math.max(1, Number(rule?.step || 1));
+      const bounded = Math.max(min, Math.min(20, Number.isFinite(qty) ? qty : min));
+      const aligned = min + Math.round((bounded - min) / step) * step;
+      return { ...line, qty: Math.max(min, Math.min(20, aligned)) };
+    }));
   }
 
   function removeCartLine(key: string) {
@@ -402,7 +411,7 @@ export default function HomePage() {
         <div className="section-kicker">YOUR CART / MONNIFY SANDBOX</div><h2 id="checkout-title">Your selected packs.</h2>
         {cart.length === 0 ? <div className="empty-state">Your cart is empty. Choose a game offer to get started.</div> : <form onSubmit={checkout}>
           {cart.map(line => <div className="cart-line" key={line.key}><div className="cart-line-heading"><div><b>{line.product.title}</b><small>{line.category.name} · {line.category.restriction}</small><small className="cart-restriction">{line.product.regionRestriction || line.product.supplierNote || line.category.restriction}</small></div><button type="button" onClick={() => removeCartLine(line.key)}>Remove</button></div>
-            <div className="cart-line-bottom"><label className="form-field">Quantity<input type="number" min="1" max="20" value={line.qty} onChange={event => changeCartQuantity(line.key, Number(event.target.value))} /></label><b>{money(Number(line.product.retailPriceNgn) * line.qty)}</b></div>
+            <div className="cart-line-bottom"><label className="form-field">Quantity<input type="number" min={line.product.amountType?.type === "multiple" ? line.product.amountType.min || 1 : 1} step={line.product.amountType?.type === "multiple" ? line.product.amountType.step || 1 : 1} max="20" disabled={line.product.amountType?.type === "one"} value={line.qty} onChange={event => changeCartQuantity(line.key, Number(event.target.value))} /></label><b>{money(Number(line.product.retailPriceNgn) * line.qty)}</b></div>
           </div>)}
           <label className="form-field">Coupon code (optional)<input value={couponCode} onChange={event => setCouponCode(event.target.value.toUpperCase())} placeholder="Enter coupon code" /></label>
           {coinsEnabled && coinBalance > 0 && <label className="form-field">Hiro Coins to redeem (available: {coinBalance.toLocaleString('en-NG')})<input type="number" min="0" max={coinBalance} value={coinsToRedeem || ''} onChange={event => setCoinsToRedeem(Math.max(0, Math.min(coinBalance, Number(event.target.value) || 0)))} placeholder="0" /></label>}
