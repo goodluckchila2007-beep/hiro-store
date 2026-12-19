@@ -7,13 +7,14 @@ This README is the project's handover log. Update it after every meaningful impl
 ## Project at a glance
 
 - **Repository:** `goodluckchila2007-beep/hiro-store`
-- **Active working branch:** `feature/nexus-v3-sandbox`
+- **Base development branch:** `feature/nexus-v3-sandbox`.
+- **Current consolidation branch:** `fix/hiro-store-catalogue-and-checkout` (PR #5; merge pending CI).
 - **Local Windows path:** `C:\Users\DELL\Downloads\hiro-store`
 - **Customer storefront:** Next.js App Router application in `storefront-next/`.
 - **API:** Node.js and Express in `server.js`.
 - **Data:** SQLite.
-- **Current integration approach:** production Nexus is used only for the dedicated, read-only customer Player ID check; the 340-product production catalogue snapshot was inspected read-only. Nexus order creation/fulfilment and Monnify checkout remain disabled. Optional Admin diagnostics may still use the isolated sandbox client.
-- **Payments:** Monnify sandbox API client foundation is implemented; checkout/payment-attempt persistence and webhook routes remain pending.
+- **Current integration approach:** the production Nexus catalogue snapshot is imported from the committed 340-product mapping. Products remain inactive until individually priced and approved; the storefront can display inactive products as non-purchasable Coming soon offers. Production Nexus order creation/fulfilment remains disabled.
+- **Payments:** Monnify sandbox checkout, payment-attempt persistence, server-side transaction verification and webhook reconciliation are implemented in PR #5. Live sandbox browser verification remains pending; no production payment is enabled.
 - **Deployment:** Not approved; no deployment has been performed as part of this work.
 
 ## Product scope and decisions
@@ -165,6 +166,26 @@ HIRO STORE will also allow users to submit game accounts for sale. This is a sep
 - Nexus integration notes: `docs/NEXUS_SANDBOX.md`.
 - Local environment secrets belong in the untracked root `.env`.
 - Existing legacy Paystack/payment references and historical records must be preserved unless the user explicitly approves a carefully scoped migration/removal.
+
+## Consolidated implementation in PR #5 (2026-12-19)
+
+PR #5: https://github.com/goodluckchila2007-beep/hiro-store/pull/5
+
+- Adds the missing Admin **Load 340 Nexus products / Refresh Nexus catalogue** action, backed by `POST /api/admin/catalogue/import-nexus`.
+- Imports all 340 mapped products into SQLite while preserving source IDs, USD prices, delivery fields, amount rules, region/policy metadata and release metadata.
+- The storefront API returns imported Nexus products even while inactive. The storefront renders inactive/unpriced/unapproved records as **Coming soon** cards; it does not expose a purchase action for them.
+- Admin catalogue approval requires a retail NGN price plus release, region and fulfilment confirmations with an evidence note. Product activation remains blocked until those checks pass. Refreshing source data resets relevant approvals when supplier requirements change.
+- Standard MLBB direct-top-up products require the supplier's `player_id` and `server` delivery fields. The storefront's Zone / Server ID input is mapped to Nexus's `server` key. The backend validates required fields against the imported product's actual `deliveryData` before calling the dedicated production read-only player-check client.
+- Products with no delivery fields (including code products) are not forced into the Player ID / Server ID flow; their separate fulfilment path remains restricted.
+- Adds Monnify sandbox checkout and payment persistence. A payment is marked paid only after server-side verification confirms the expected amount and NGN currency. Redirects and webhook payloads alone are not proof.
+- A successful Monnify payment does **not** automatically create a Nexus order. Automatic production fulfilment remains disabled.
+- Adds Admin Payments and Orders & Fulfilment workspaces, plus guarded manual Nexus sandbox-order handling.
+- Adds the Yanjiestore account identity checker as a separate workflow; it is not substituted for MLBB Nexus Player ID verification.
+- The PR preserves the merged Admin visual theme and adds full-suite backend CI plus storefront build and responsive browser checks.
+
+**Validation status:** the full backend test suite and Nexus catalogue structural preflight passed on the consolidation branch. Storefront production build and browser smoke checks are running in GitHub Actions. The real Monnify sandbox walkthrough and a live production Player ID check have not been completed in this environment.
+
+**Local configuration:** keep all secrets in the existing untracked root `.env`. The Monnify sandbox flow may require `MONNIFY_CONTRACT_CODE` and the other sandbox configuration values documented in `.env.example`; never paste credentials into chat or commit them. No local `.env` was changed by this PR.
 
 ## Nexus sandbox work completed
 

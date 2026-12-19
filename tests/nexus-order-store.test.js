@@ -15,6 +15,8 @@ const {
 function setup() {
     const db = new Database(":memory:");
     ensureNexusOrderSchema(db);
+    db.exec("CREATE TABLE order_items (id INTEGER PRIMARY KEY, fulfillment_status TEXT, fulfillment_error TEXT)");
+    db.prepare("INSERT INTO order_items (id, fulfillment_status) VALUES (1, 'Processing')").run();
     const hash = crypto.createHash("sha256").update("request-without-persisting-secrets").digest("hex");
     recordSupplierOrder(db, {
         internalOrderId: "hiro-100",
@@ -59,6 +61,7 @@ test("applies a matching signed-event payload once and ignores duplicate deliver
     assert.equal(first.applied, true);
     assert.equal(duplicate.duplicate, true);
     assert.equal(db.prepare("SELECT supplier_status FROM supplier_orders").get().supplier_status, "completed");
+    assert.equal(db.prepare("SELECT fulfillment_status FROM order_items WHERE id = 1").get().fulfillment_status, "Completed");
     assert.equal(db.prepare("SELECT count(*) AS n FROM supplier_webhook_events").get().n, 1);
     db.close();
 });
@@ -76,6 +79,17 @@ test("does not allow older pending webhook to overwrite completed status", () =>
     });
     assert.equal(older.stale, true);
     assert.equal(db.prepare("SELECT supplier_status FROM supplier_orders").get().supplier_status, "completed");
+    db.close();
+});
+
+test("terminal webhook releases only the matching recovery lock", () => {
+    const { db, hash } = setup();
+    db.exec("CREATE TABLE admin_order_recovery_locks (order_item_id INTEGER PRIMARY KEY, external_id TEXT NOT NULL UNIQUE, created_at TEXT NOT NULL)");
+    db.prepare("INSERT INTO admin_order_recovery_locks (order_item_id, external_id, created_at) VALUES (1, ?, ?)").run("hiro-100-item-1", "2026-12-17T09:00:00.000Z");
+    const event = webhook("failed", "2026-12-17T10:00:00.000Z");
+    const payloadHash = crypto.createHash("sha256").update(JSON.stringify(event)).digest("hex");
+    recordNexusWebhook(db, { event, payloadHash });
+    assert.equal(db.prepare("SELECT count(*) AS n FROM admin_order_recovery_locks").get().n, 0);
     db.close();
 });
 
@@ -103,6 +117,39 @@ test("applies a polled order snapshot to a known supplier order", () => {
     const result = applyNexusOrderSnapshot(db, order.externalId, [order]);
     assert.equal(result.applied, true);
     assert.equal(db.prepare("SELECT supplier_status FROM supplier_orders").get().supplier_status, "completed");
+    db.close();
+});
+
+
+test("an older supplier attempt cannot overwrite the latest attempt's item status", () => {
+    const { db, hash } = setup();
+    recordSupplierOrder(db, {
+        internalOrderId: "hiro-100", orderItemId: 1, externalId: "hiro-100-item-2",
+        productId: "test-product", amount: 1, requestPayloadHash: hash,
+        createdAt: "2099-12-18T10:00:00.000Z"
+    });
+    const event = webhook("failed", "2026-12-19T10:00:00.000Z");
+    const payloadHash = crypto.createHash("sha256").update("old-attempt-failed").digest("hex");
+    const result = recordNexusWebhook(db, { event, payloadHash });
+    assert.equal(result.applied, true);
+    assert.equal(db.prepare("SELECT fulfillment_status FROM order_items WHERE id = 1").get().fulfillment_status, "Processing");
+    db.close();
+});
+
+test("late pending create response cannot overwrite a completed webhook", () => {
+    const { db } = setup();
+    const event = webhook("completed", "2026-12-17T10:00:00.000Z");
+    const payloadHash = crypto.createHash("sha256").update(JSON.stringify(event)).digest("hex");
+    recordNexusWebhook(db, { event, payloadHash });
+    const lateCreateResponse = {
+        id: "nexus-1", externalId: "hiro-100-item-1",
+        status: "pending", updatedAt: "2026-12-17T10:01:00.000Z"
+    };
+    const result = applyNexusOrderSnapshot(db, lateCreateResponse.externalId, lateCreateResponse);
+    assert.equal(result.applied, false);
+    assert.equal(result.stale, true);
+    assert.equal(db.prepare("SELECT supplier_status FROM supplier_orders").get().supplier_status, "completed");
+    assert.equal(db.prepare("SELECT fulfillment_status FROM order_items WHERE id = 1").get().fulfillment_status, "Completed");
     db.close();
 });
 
