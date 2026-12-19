@@ -29,6 +29,15 @@ test("checker sends the expected query parameters without exposing provider deta
     assert.equal(result.accountCountry, "Philippines");
 });
 
+test("rejects oversized provider responses without parsing them", async () => {
+    const checker = createYanjiestorePlayerChecker({
+        fetch: async () => new Response("x".repeat(256 * 1024 + 1), { status: 200 })
+    });
+    const result = await checker.checkAccount("12345678", "1234");
+    assert.equal(result.status, "unavailable");
+    assert.equal(result.nickname, null);
+});
+
 test("rejects malformed IDs and non-approved endpoints", async () => {
     const checker = createYanjiestorePlayerChecker({ fetch: async () => { throw new Error("should not fetch"); } });
     await assert.rejects(() => checker.checkAccount("abc", "1234"), { code: "INVALID_PLAYER_DETAILS" });
