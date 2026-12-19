@@ -3597,7 +3597,7 @@ app.get("/api/admin/orders/:orderId", requireAdmin, (req, res) => {
         }
         const items = db.prepare(`
             SELECT id, title, price, quantity, category_id, offer_id, supplier_price_usd,
-                supplier_cost_ngn, player_id, server_id, player_fields_json,
+                supplier_cost_ngn, player_id, server_id, player_name, player_region, player_fields_json,
                 fulfillment_status, fulfillment_error, fzr_order_id, fzr_status, fzr_fail_reason
             FROM order_items WHERE order_id = ? ORDER BY id ASC
         `).all(orderId);
@@ -3625,6 +3625,7 @@ app.get("/api/admin/orders/:orderId", requireAdmin, (req, res) => {
             success: true,
             order: {
                 orderId: order.order_id,
+                userId: order.user_id || null,
                 reference: order.reference,
                 customer: { name: order.customer_name || "", email: order.customer_email || order.email || "", phone: order.customer_phone || order.phone || "" },
                 email: order.email || "",
@@ -3641,6 +3642,7 @@ app.get("/api/admin/orders/:orderId", requireAdmin, (req, res) => {
                     priceNgn: Number(item.price || 0), quantity: Number(item.quantity || 1),
                     playerFields: (() => { try { return JSON.parse(item.player_fields_json || "{}"); } catch { return {}; } })(),
                     playerId: item.player_id || null, serverId: item.server_id || null,
+                    playerName: item.player_name || null, playerRegion: item.player_region || null,
                     supplierPriceUsd: Number(item.supplier_price_usd || 0), supplierCostNgn: Number(item.supplier_cost_ngn || 0),
                     fulfilmentStatus: item.fulfillment_status || "Pending", fulfilmentError: item.fulfillment_error || item.fzr_fail_reason || null
                 })),
