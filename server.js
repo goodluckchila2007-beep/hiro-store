@@ -1,5 +1,6 @@
 const path = require("path");
 const { createRewardsLedger } = require("./lib/rewards-ledger");
+const { createMonnifyPaymentRoutes } = require("./lib/monnify-payment-routes");
 const { NexusClient, verifyNexusWebhook } = require("./lib/nexus-client");
 const { createYanjiestorePlayerChecker } = require("./lib/yanjiestore-player-checker");
 const { createNexusProductionPlayerCheckClient: createNexusProductionPlayerCheckClientFromEnvironment } = require("./lib/nexus-production-player-check");
@@ -122,7 +123,7 @@ app.use(express.json({
     // Nexus signs the exact incoming bytes. Preserve them before JSON parsing
     // so the webhook route can authenticate the original payload.
     verify: (req, res, buffer) => {
-        if (req.originalUrl.startsWith("/api/webhooks/nexus/")) {
+        if (req.originalUrl.startsWith("/api/webhooks/nexus/") || req.originalUrl.startsWith("/api/webhooks/monnify/")) {
             req.rawBody = Buffer.from(buffer);
         }
     }
@@ -1824,6 +1825,16 @@ function requireAdmin(req, res, next) {
     req.session.userRole = user.role;
     next();
 }
+
+createMonnifyPaymentRoutes({
+    app,
+    db,
+    requireLogin,
+    requireAdmin,
+    evaluateCheckoutRewards,
+    commitCheckoutRewards,
+    frontendOrigin: FRONTEND_ORIGIN
+});
 
 // Dedicated administrator sign-in using server-only environment credentials.
 app.post("/api/admin/login", authLimiter, async (req, res) => {
