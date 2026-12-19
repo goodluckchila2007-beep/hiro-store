@@ -151,6 +151,11 @@ export default function HomePage() {
     setNotice('');
   }
 
+  function updateSelectedField(fieldKey: string, value: string) {
+    setSelectedFields(current => ({ ...current, [fieldKey]: value }));
+    if (selectedKey) setPlayerChecks(current => { const next = { ...current }; delete next[selectedKey]; return next; });
+  }
+
   function addSelectedToCart() {
     if (!selectedProduct || !selectedCategory || !selectedKey || playerChecks[selectedKey]?.status !== 'verified') return;
     const key = selectedKey;
@@ -296,8 +301,8 @@ export default function HomePage() {
         <div className="section-kicker">SELECTED PACK / {selectedCategory.region}</div><h2 id="checkout-title">Confirm your game account.</h2>
         <div className="selected-pack-summary"><div><small>{selectedCategory.name}</small><b>{selectedProduct.title}</b></div><strong>{money(Number(selectedProduct.retailPriceNgn))}</strong></div>
         <p className="form-hint">Enter your User ID and Server ID once. Hiro remembers them for this region in this browser session, so you can choose another pack without typing them again.</p>
-        {selectedCategory.fields.map(field => <label className="form-field" key={field.key}>{field.label}{field.required && <i>*</i>}{field.type === 'select' ? <select required={field.required} value={selectedFields[field.key] || ''} onChange={event => setSelectedFields(current => ({ ...current, [field.key]: event.target.value }))}><option value="">Choose {field.label}</option>{field.options?.map(option => <option key={option} value={option}>{option}</option>)}</select> : <input required={field.required} value={selectedFields[field.key] || ''} onChange={event => setSelectedFields(current => ({ ...current, [field.key]: event.target.value }))} placeholder={`Enter ${field.label}`} />}</label>)}
-        {savedGameAccounts.some(account => account.categoryId === selectedCategory.id) && <label className="form-field saved-account-select">Use a saved game account<select defaultValue="" onChange={event => { const account = savedGameAccounts.find(item => String(item.id) === event.target.value); if (account) setSelectedFields(account.fields); }}><option value="">Use entered details</option>{savedGameAccounts.filter(account => account.categoryId === selectedCategory.id).map(account => <option key={account.id} value={account.id}>{account.label}</option>)}</select></label>}
+        {selectedCategory.fields.map(field => <label className="form-field" key={field.key}>{field.label}{field.required && <i>*</i>}{field.type === 'select' ? <select required={field.required} value={selectedFields[field.key] || ''} onChange={event => updateSelectedField(field.key, event.target.value)}><option value="">Choose {field.label}</option>{field.options?.map(option => <option key={option} value={option}>{option}</option>)}</select> : <input required={field.required} value={selectedFields[field.key] || ''} onChange={event => setSelectedFields(current => ({ ...current, [field.key]: event.target.value }))} placeholder={`Enter ${field.label}`} />}</label>)}
+        {savedGameAccounts.some(account => account.categoryId === selectedCategory.id) && <label className="form-field saved-account-select">Use a saved game account<select defaultValue="" onChange={event => { const account = savedGameAccounts.find(item => String(item.id) === event.target.value); if (account) { setSelectedFields(account.fields); if (selectedKey) setPlayerChecks(current => { const next = { ...current }; delete next[selectedKey]; return next; }); } }}><option value="">Use entered details</option>{savedGameAccounts.filter(account => account.categoryId === selectedCategory.id).map(account => <option key={account.id} value={account.id}>{account.label}</option>)}</select></label>}
         {selectedCategory.fields.some(field => field.key === 'player_id') && <div className="player-validation">
           <button type="button" className="verify-player-btn" onClick={() => verifyPlayer({ key: selectedKey, category: selectedCategory, product: selectedProduct, qty: 1 }, selectedFields)} disabled={playerChecks[selectedKey]?.status === 'checking' || selectedCategory.fields.some(field => field.required && !selectedFields[field.key]?.trim())}>
             {playerChecks[selectedKey]?.status === 'checking' ? 'Verifying account…' : playerChecks[selectedKey]?.status === 'verified' ? 'Verified ✓' : 'Verify Player ID'}
