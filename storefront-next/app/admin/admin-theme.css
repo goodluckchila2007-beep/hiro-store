@@ -304,3 +304,27 @@
  .hiro-admin-catalogue .nexus-product-controls .nexus-active-switch{padding:4px 0}
  .hiro-admin-catalogue .nexus-product-controls .nexus-save-button{width:100%}
 }
+
+
+/* Explicitly win over the legacy dark-admin selectors in globals.css. */
+.hiro-admin-shell .hiro-admin-stat-grid article b{
+  color:#172b4d!important;text-shadow:none;font-weight:750
+}
+.hiro-admin-shell .hiro-admin-stat-grid article small{color:#78879d!important}
+.hiro-admin-shell .hiro-admin-summary-grid div{background:#f8fafd;border-color:#edf1f6}
+.hiro-admin-shell .hiro-admin-summary-grid div span{color:#78879d!important}
+.hiro-admin-shell .hiro-admin-summary-grid div b{color:#253c5a!important}
+.hiro-admin-shell .hiro-admin-panel h2{color:#203754!important}
+.hiro-admin-shell .hiro-admin-panel-head>span{color:#8190a4!important}
+.hiro-admin-shell .hiro-admin-table-wrap th{background:#f7f9fc;color:#8190a4}
+.hiro-admin-shell .hiro-admin-table-wrap td{color:#53647c}
+.hiro-admin-shell .hiro-admin-table-wrap td b{color:#2b405d}
+.hiro-admin-shell .hiro-admin-muted{color:#77869b!important}
+.hiro-admin-shell .hiro-admin-sidebar nav button{color:#607089}
+.hiro-admin-shell .hiro-admin-sidebar nav button.active{color:#225da7}
+.hiro-admin-shell .hiro-admin-top b{color:#40516a}
+.hiro-admin-shell .hiro-admin-heading h1{color:#172b4d}
+.hiro-admin-shell .hiro-admin-panel,.hiro-admin-shell .hiro-admin-stat-grid article{
+  background:#fff;border-color:#e6ebf2;box-shadow:0 3px 14px rgba(23,43,77,.035)
+}
+.hiro-admin-shell .hiro-admin-summary-grid div{background:#f8fafd}
