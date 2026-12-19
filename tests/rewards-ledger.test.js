@@ -3,7 +3,6 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const Database = require('better-sqlite3');
 const { createRewardsLedger } = require('../lib/rewards-ledger');
-const { getCategory } = require('../lib/fzr-catalogue');
 
 function fixture() {
   const db = new Database(':memory:');
@@ -21,7 +20,7 @@ function fixture() {
     ['coins_enabled', '1'], ['coin_earn_per_100_ngn', '2'], ['coin_value_ngn', '2'],
     ['coin_max_redemption_percent', '20'], ['coins_stack_with_coupons', '0']
   ]);
-  const ledger = createRewardsLedger({ db, getSetting: (key, fallback) => settings.has(key) ? settings.get(key) : fallback, getCategory });
+  const ledger = createRewardsLedger({ db, getSetting: (key, fallback) => settings.has(key) ? settings.get(key) : fallback });
   return { db, settings, ledger };
 }
 
