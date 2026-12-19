@@ -32,9 +32,11 @@ export default function HomePage() {
   const [cartFields, setCartFields] = useState<Record<string, Record<string, string>>>({});
   const [playerChecks, setPlayerChecks] = useState<Record<string, PlayerCheck>>({});
   const [cartOpen, setCartOpen] = useState(false);
+  const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
+  const [selectedCategory, setSelectedCategory] = useState<GameCategory | null>(null);
+  const [selectedFields, setSelectedFields] = useState<Record<string, string>>({});
+  const [cartFlight, setCartFlight] = useState(false);
   const [cartLoaded, setCartLoaded] = useState(false);
-  const [email, setEmail] = useState('');
-  const [phone, setPhone] = useState('');
   const [notice, setNotice] = useState('');
   const [globalNotice, setGlobalNotice] = useState('');
   const [authenticated, setAuthenticated] = useState(false);
@@ -79,7 +81,7 @@ export default function HomePage() {
   useEffect(() => {
     fetch(`${API}/me`, { credentials: 'include' })
       .then(r => r.ok ? r.json() : null)
-      .then(data => { setAuthenticated(Boolean(data?.authenticated)); if (data?.user?.email) setEmail(data.user.email); if (data?.user?.phone) setPhone(data.user.phone); if (data?.authenticated) { fetch(`${API}/api/account/rewards`, { credentials: 'include' }).then(r => r.ok ? r.json() : null).then(wallet => { setCoinBalance(Number(wallet?.coins?.balance || 0)); setCoinsEnabled(Boolean(wallet?.coins?.enabled)); }).catch(() => undefined); apiFetch('/api/account/wishlist', { credentials: 'include' }).then(r => r.ok ? r.json() : null).then(saved => { if (Array.isArray(saved?.items)) setWishlistItems(saved.items); }).catch(() => undefined); fetch(`${API}/api/account/game-accounts`, { credentials: 'include' }).then(r => r.ok ? r.json() : null).then(saved => { if (Array.isArray(saved?.accounts)) setSavedGameAccounts(saved.accounts); }).catch(() => undefined); } })
+      .then(data => { setAuthenticated(Boolean(data?.authenticated)); if (data?.authenticated) { fetch(`${API}/api/account/rewards`, { credentials: 'include' }).then(r => r.ok ? r.json() : null).then(wallet => { setCoinBalance(Number(wallet?.coins?.balance || 0)); setCoinsEnabled(Boolean(wallet?.coins?.enabled)); }).catch(() => undefined); apiFetch('/api/account/wishlist', { credentials: 'include' }).then(r => r.ok ? r.json() : null).then(saved => { if (Array.isArray(saved?.items)) setWishlistItems(saved.items); }).catch(() => undefined); fetch(`${API}/api/account/game-accounts`, { credentials: 'include' }).then(r => r.ok ? r.json() : null).then(saved => { if (Array.isArray(saved?.accounts)) setSavedGameAccounts(saved.accounts); }).catch(() => undefined); } })
       .catch(() => undefined);
   }, []);
 
@@ -105,8 +107,15 @@ export default function HomePage() {
   ), [categories, query]);
   const active = categories.find(category => category.id === activeCategory) || launchCategories[0];
 
-  async function verifyPlayer(line: CartLine) {
-    const deliveryData = cartFields[line.key] || {};
+  const selectedKey = selectedCategory && selectedProduct ? `${selectedCategory.id}:${selectedProduct.offerId}` : '';
+
+  useEffect(() => {
+    if (!selectedCategory || !cartLoaded) return;
+    const storageKey = `hiro-player-details-v1:${selectedCategory.id}`;
+    if (Object.values(selectedFields).some(value => value.trim())) sessionStorage.setItem(storageKey, JSON.stringify(selectedFields));
+  }, [selectedFields, selectedCategory, cartLoaded]);
+
+  async function verifyPlayer(line: CartLine, deliveryData: Record<string, string> = cartFields[line.key] || {}) {
     // The storefront labels this input "Zone / Server ID"; Nexus names the same field "server".
     const nexusDeliveryData = { ...deliveryData, server: deliveryData.server || deliveryData.server_id || '' };
     setPlayerChecks(current => ({ ...current, [line.key]: { status: 'checking', message: 'Checking your game account with Nexus…' } }));
@@ -132,19 +141,37 @@ export default function HomePage() {
   }
 
   function openCheckout(product: Product) {
-    setLastAddedOffer(product.offerId);
-    window.setTimeout(() => setLastAddedOffer(current => current === product.offerId ? '' : current), 1200);
-    toast({ title: 'Added to cart', description: product.title, kind: 'success' });
-    const key = `${active.id}:${product.offerId}`;
-    setCart(current => {
-      const existing = current.find(line => line.key === key);
-      if (existing) return current.map(line => line.key === key ? { ...line, qty: Math.min(20, line.qty + 1) } : line);
-      return [...current, { key, category: active, product, qty: 1 }];
-    });
+    const storageKey = `hiro-player-details-v1:${active.id}`;
+    let remembered: Record<string, string> = {};
+    try { const saved = sessionStorage.getItem(storageKey); if (saved) remembered = JSON.parse(saved); } catch { /* Ignore invalid session data. */ }
+    setSelectedCategory(active);
+    setSelectedProduct(product);
+    setSelectedFields(remembered);
     setCartOpen(true);
+    setNotice('');
+  }
+
+  function addSelectedToCart() {
+    if (!selectedProduct || !selectedCategory || !selectedKey || playerChecks[selectedKey]?.status !== 'verified') return;
+    const key = selectedKey;
+    const line = { key, category: selectedCategory, product: selectedProduct, qty: 1 };
+    setCart(current => {
+      const existing = current.find(item => item.key === key);
+      if (existing) return current.map(item => item.key === key ? { ...item, qty: Math.min(20, item.qty + 1) } : item);
+      return [...current, line];
+    });
+    setCartFields(current => ({ ...current, [key]: { ...selectedFields } }));
+    setLastAddedOffer(selectedProduct.offerId);
+    setCartFlight(true);
+    window.setTimeout(() => { setLastAddedOffer(current => current === selectedProduct.offerId ? '' : current); setCartFlight(false); }, 850);
+    toast({ title: 'Added to cart', description: selectedProduct.title, kind: 'success' });
+    setSelectedProduct(null);
+    setSelectedCategory(null);
+    setSelectedFields({});
     setCouponCode('');
     setCoinsToRedeem(0);
     setNotice('');
+    setCartOpen(true);
   }
 
   async function toggleWishlist(product: Product) {
@@ -196,7 +223,7 @@ export default function HomePage() {
       <header className="topbar">
         <Link className="brand" href="/" aria-label="Hiro Store home"><span className="brand-mark">H</span><span>hiro<span className="brand-light">store</span><small>YOUR GAME. YOUR WORLD.</small></span></Link>
         <nav className="main-nav"><a href="#games">Games</a><a href="#regions">Regions</a><a href="/accounts">Game Accounts</a><a href="/sell-account">Sell an Account</a><a href="/support">Customer Support</a><a href="#why-hiro">Why Hiro</a></nav>
-        <div className="top-actions"><span className="currency-pill">₦ NGN</span><button className="cart-link" onClick={() => setCartOpen(true)} >Cart <b>{cart.reduce((sum, line) => sum + line.qty, 0)}</b></button><Link className="account-link" href="/account"><span className="account-icon">◉</span><span>{authenticated ? 'My account' : 'Sign in'}</span></Link></div>
+        <div className="top-actions"><span className="currency-pill">₦ NGN</span><button className="cart-link" onClick={() => { setSelectedProduct(null); setSelectedCategory(null); setCartOpen(true); }} aria-label={`Open cart with ${cart.reduce((sum, line) => sum + line.qty, 0)} items`}><span className="cart-link-icon" aria-hidden="true">🛒</span><span>Cart</span><b>{cart.reduce((sum, line) => sum + line.qty, 0)}</b></button><Link className="account-link" href="/account"><span className="account-icon">◉</span><span>{authenticated ? 'My account' : 'Sign in'}</span></Link></div>
       </header>
 
       <main>
@@ -242,7 +269,7 @@ export default function HomePage() {
           <div className="offers-grid">
             {loadingProducts && <div className="empty-state">Loading available offers…</div>}
             {!loadingProducts && products.filter(product => active.purchaseEnabled && product.available && Number(product.retailPriceNgn) > 0).map(product => <article className="offer-card" key={`${product.categoryId}-${product.offerId}`}>
-              <div className="offer-card-top"><span className="offer-tag">{active.region} REGION</span><span className="offer-spark">✦</span></div><h3>{product.title}</h3><p className="offer-restriction">{product.regionRestriction || product.supplierNote || active.restriction}</p><div className="offer-price">{money(Number(product.retailPriceNgn))}</div><div className="offer-actions"><button className="wishlist-btn" aria-label="Save to wishlist" aria-pressed={wishlistItems.some(item => item.categoryId === active.id && item.offerId === product.offerId)} onClick={() => toggleWishlist(product)}>{wishlistItems.some(item => item.categoryId === active.id && item.offerId === product.offerId) ? '♥' : '♡'}</button><button className={`buy-btn ${lastAddedOffer === product.offerId ? 'is-added' : ''}`} onClick={() => openCheckout(product)}>{lastAddedOffer === product.offerId ? 'Added ✓' : 'Add to cart'} <span>↗</span></button></div>
+              <div className="offer-card-top"><span className="offer-tag">{active.region} REGION</span><span className="offer-spark">✦</span></div><h3>{product.title}</h3><p className="offer-restriction">{product.regionRestriction || product.supplierNote || active.restriction}</p><div className="offer-price">{money(Number(product.retailPriceNgn))}</div><div className="offer-actions"><button className="wishlist-btn" aria-label="Save to wishlist" aria-pressed={wishlistItems.some(item => item.categoryId === active.id && item.offerId === product.offerId)} onClick={() => toggleWishlist(product)}>{wishlistItems.some(item => item.categoryId === active.id && item.offerId === product.offerId) ? '♥' : '♡'}</button><button className={`buy-btn ${lastAddedOffer === product.offerId ? 'is-added' : ''}`} onClick={() => openCheckout(product)}>{lastAddedOffer === product.offerId ? 'Added ✓' : 'Choose pack'} <span>↗</span></button></div>
             </article>)}
             {!loadingProducts && products.filter(product => active.purchaseEnabled && product.available && Number(product.retailPriceNgn) > 0).length === 0 && <div className="empty-state wide">Offers for this region will appear here as they are activated and priced. Choose another region above to explore.</div>}
           </div>
@@ -264,28 +291,34 @@ export default function HomePage() {
     <footer className="footer"><Link className="brand footer-brand" href="/"><span className="brand-mark">H</span><span>hiro<span className="brand-light">store</span><small>YOUR GAME. YOUR WORLD.</small></span></Link><span>© {new Date().getFullYear()} Hiro Store. Built for players.</span><div><Link href="/account">Account</Link><a href="/privacy-policy.html">Privacy</a><a href="/terms.html">Terms</a></div></footer>
     </div>
 
-    {cartOpen && <div className="modal-backdrop" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) setCartOpen(false); }}><section className="checkout-modal cart-modal" role="dialog" aria-modal="true" aria-labelledby="checkout-title"><button className="modal-close" onClick={() => setCartOpen(false)} aria-label="Close">×</button><div className="section-kicker">YOUR CART / SECURE CHECKOUT</div><h2 id="checkout-title">Ready when you are.</h2>
-      {cart.length === 0 ? <div className="empty-state">Your cart is empty. Choose a game offer to get started.</div> : <form onSubmit={checkout}>
-      {cart.map(line => <div className="cart-line" key={line.key}><div className="cart-line-heading"><div><b>{line.product.title}</b><small>{line.category.name} · {line.category.restriction}</small><small className="cart-restriction">{line.product.regionRestriction || line.product.supplierNote || line.category.restriction}</small></div><button type="button" onClick={() => removeCartLine(line.key)}>Remove</button></div>
-        {savedGameAccounts.some(account => account.categoryId === line.category.id) && <label className="form-field saved-account-select">Use a saved game account<select defaultValue="" onChange={event => applySavedGameAccount(line.key, event.target.value)}><option value="">Enter details manually</option>{savedGameAccounts.filter(account => account.categoryId === line.category.id).map(account => <option key={account.id} value={account.id}>{account.label}</option>)}</select></label>}
-        {line.category.fields.map(field => <label className="form-field" key={`${line.key}-${field.key}`}>{field.label}{field.required && <i>*</i>}{field.type === 'select' ? <select required={field.required} value={cartFields[line.key]?.[field.key] || ''} onChange={event => updateCartField(line.key, field.key, event.target.value)}><option value="">Choose {field.label}</option>{field.options?.map(option => <option key={option} value={option}>{option}</option>)}</select> : <input required={field.required} value={cartFields[line.key]?.[field.key] || ''} onChange={event => updateCartField(line.key, field.key, event.target.value)} placeholder={`Enter ${field.label}`} />}</label>)}
-        {line.category.fields.some(field => field.key === 'player_id') && <div className="player-validation">
-          <button type="button" className="verify-player-btn" onClick={() => verifyPlayer(line)} disabled={playerChecks[line.key]?.status === 'checking'}>
-            {playerChecks[line.key]?.status === 'checking' ? 'Verifying account…' : playerChecks[line.key]?.status === 'verified' ? 'Verified ✓' : 'Verify Player ID'}
+    {cartOpen && <div className="modal-backdrop" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) { setCartOpen(false); setSelectedProduct(null); setSelectedCategory(null); } }}><section className="checkout-modal cart-modal" role="dialog" aria-modal="true" aria-labelledby="checkout-title"><button className="modal-close" onClick={() => { setCartOpen(false); setSelectedProduct(null); setSelectedCategory(null); }} aria-label="Close">×</button>
+      {selectedProduct && selectedCategory ? <>
+        <div className="section-kicker">SELECTED PACK / {selectedCategory.region}</div><h2 id="checkout-title">Confirm your game account.</h2>
+        <div className="selected-pack-summary"><div><small>{selectedCategory.name}</small><b>{selectedProduct.title}</b></div><strong>{money(Number(selectedProduct.retailPriceNgn))}</strong></div>
+        <p className="form-hint">Enter your User ID and Server ID once. Hiro remembers them for this region in this browser session, so you can choose another pack without typing them again.</p>
+        {selectedCategory.fields.map(field => <label className="form-field" key={field.key}>{field.label}{field.required && <i>*</i>}{field.type === 'select' ? <select required={field.required} value={selectedFields[field.key] || ''} onChange={event => setSelectedFields(current => ({ ...current, [field.key]: event.target.value }))}><option value="">Choose {field.label}</option>{field.options?.map(option => <option key={option} value={option}>{option}</option>)}</select> : <input required={field.required} value={selectedFields[field.key] || ''} onChange={event => setSelectedFields(current => ({ ...current, [field.key]: event.target.value }))} placeholder={`Enter ${field.label}`} />}</label>)}
+        {savedGameAccounts.some(account => account.categoryId === selectedCategory.id) && <label className="form-field saved-account-select">Use a saved game account<select defaultValue="" onChange={event => { const account = savedGameAccounts.find(item => String(item.id) === event.target.value); if (account) setSelectedFields(account.fields); }}><option value="">Use entered details</option>{savedGameAccounts.filter(account => account.categoryId === selectedCategory.id).map(account => <option key={account.id} value={account.id}>{account.label}</option>)}</select></label>}
+        {selectedCategory.fields.some(field => field.key === 'player_id') && <div className="player-validation">
+          <button type="button" className="verify-player-btn" onClick={() => verifyPlayer({ key: selectedKey, category: selectedCategory, product: selectedProduct, qty: 1 }, selectedFields)} disabled={playerChecks[selectedKey]?.status === 'checking' || selectedCategory.fields.some(field => field.required && !selectedFields[field.key]?.trim())}>
+            {playerChecks[selectedKey]?.status === 'checking' ? 'Verifying account…' : playerChecks[selectedKey]?.status === 'verified' ? 'Verified ✓' : 'Verify Player ID'}
           </button>
-          {playerChecks[line.key] && <p className={`validation-message ${playerChecks[line.key].status}`} role="status">
-            {playerChecks[line.key].message}
-            {playerChecks[line.key].playerName ? <strong> · {playerChecks[line.key].playerName}</strong> : null}
-          </p>}
-          <small>We check the User ID and Server ID with the Nexus sandbox. Your account name is shown only when the supplier returns it.</small>
+          {playerChecks[selectedKey] && <p className={`validation-message ${playerChecks[selectedKey].status}`} role="status">{playerChecks[selectedKey].message}{playerChecks[selectedKey].playerName ? <strong> · {playerChecks[selectedKey].playerName}</strong> : null}</p>}
+          <small>Verification is checked against the selected Nexus product. We will not assume another product is verified automatically.</small>
         </div>}
-        <div className="cart-line-bottom"><label className="form-field">Quantity<input type="number" min="1" max="20" value={line.qty} onChange={event => changeCartQuantity(line.key, Number(event.target.value))} /></label><b>{money(Number(line.product.retailPriceNgn) * line.qty)}</b></div>
-      </div>)}
-      <label className="form-field">Email<input required type="email" value={email} onChange={event => setEmail(event.target.value)} placeholder="you@example.com" /></label><label className="form-field">Phone number<input value={phone} onChange={event => setPhone(event.target.value)} placeholder="Optional" /></label>
-      <label className="form-field">Coupon code (optional)<input value={couponCode} onChange={event => setCouponCode(event.target.value.toUpperCase())} placeholder="Enter coupon code" /></label>
-      {coinsEnabled && coinBalance > 0 && <label className="form-field">Hiro Coins to redeem (available: {coinBalance.toLocaleString('en-NG')})<input type="number" min="0" max={coinBalance} value={coinsToRedeem || ''} onChange={event => setCoinsToRedeem(Math.max(0, Math.min(coinBalance, Number(event.target.value) || 0)))} placeholder="0" /></label>}
-      <div className="checkout-total"><span>Estimated total before discounts</span><b>{money(cart.reduce((sum, line) => sum + Number(line.product.retailPriceNgn) * line.qty, 0))}</b></div>
-      {notice && <p className="form-notice" role="status">{notice}</p>}<button className="primary-btn checkout-submit" type="submit" disabled>Checkout temporarily unavailable</button><small className="checkout-disclaimer">Hiro confirms product prices, coupon eligibility and coin balance on the server. Each purchased unit becomes its own fulfilment item.</small>
-    </form>}</section></div>}
+        <button type="button" className="primary-btn checkout-submit" onClick={addSelectedToCart} disabled={selectedCategory.fields.some(field => field.required && !selectedFields[field.key]?.trim()) || (selectedCategory.fields.some(field => field.key === 'player_id') && playerChecks[selectedKey]?.status !== 'verified')}>Add verified pack to cart</button>
+      </> : <>
+        <div className="section-kicker">YOUR CART / PAYMENT NOT ENABLED</div><h2 id="checkout-title">Your selected packs.</h2>
+        {cart.length === 0 ? <div className="empty-state">Your cart is empty. Choose a game offer to get started.</div> : <form onSubmit={checkout}>
+          {cart.map(line => <div className="cart-line" key={line.key}><div className="cart-line-heading"><div><b>{line.product.title}</b><small>{line.category.name} · {line.category.restriction}</small><small className="cart-restriction">{line.product.regionRestriction || line.product.supplierNote || line.category.restriction}</small></div><button type="button" onClick={() => removeCartLine(line.key)}>Remove</button></div>
+            <div className="cart-line-bottom"><label className="form-field">Quantity<input type="number" min="1" max="20" value={line.qty} onChange={event => changeCartQuantity(line.key, Number(event.target.value))} /></label><b>{money(Number(line.product.retailPriceNgn) * line.qty)}</b></div>
+          </div>)}
+          <label className="form-field">Coupon code (optional)<input value={couponCode} onChange={event => setCouponCode(event.target.value.toUpperCase())} placeholder="Enter coupon code" /></label>
+          {coinsEnabled && coinBalance > 0 && <label className="form-field">Hiro Coins to redeem (available: {coinBalance.toLocaleString('en-NG')})<input type="number" min="0" max={coinBalance} value={coinsToRedeem || ''} onChange={event => setCoinsToRedeem(Math.max(0, Math.min(coinBalance, Number(event.target.value) || 0)))} placeholder="0" /></label>}
+          <div className="checkout-total"><span>Estimated total</span><b>{money(cart.reduce((sum, line) => sum + Number(line.product.retailPriceNgn) * line.qty, 0))}</b></div>
+          {notice && <p className="form-notice" role="status">{notice}</p>}<button className="primary-btn checkout-submit" type="submit" disabled>Payment is not available yet</button><small className="checkout-disclaimer">This cart is for reviewing selected packs only. No payment will be started or accepted.</small>
+        </form>}
+      </>}
+    </section></div>}
+    {cartFlight && <div className="cart-flight" aria-hidden="true">✦</div>}
   </>;
 }
