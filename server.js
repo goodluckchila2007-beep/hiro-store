@@ -2150,6 +2150,65 @@ function createNexusSandboxClient() {
     return nexus;
 }
 
+/* Customer-side MLBB account verification. Credentials stay on the server. */
+app.post("/api/nexus/player-check", async (req, res) => {
+    try {
+        const productId = String(req.body?.productId || "").trim();
+        const deliveryData = req.body?.deliveryData;
+        if (!productId || productId.length > 180 || !deliveryData || typeof deliveryData !== "object" || Array.isArray(deliveryData)) {
+            return res.status(400).json({ success: false, message: "Enter your User ID and Server ID before verification." });
+        }
+
+        const product = db.prepare(`
+            SELECT nexus_product_id, nexus_delivery_data_json
+            FROM products
+            WHERE nexus_product_id = ? AND available = 1
+            LIMIT 1
+        `).get(productId);
+        if (!product) return res.status(404).json({ success: false, message: "This offer is not currently available for verification." });
+
+        let requiredFields = [];
+        try { requiredFields = JSON.parse(product.nexus_delivery_data_json || "[]"); } catch { requiredFields = []; }
+        if (!Array.isArray(requiredFields) || !requiredFields.length) {
+            return res.status(409).json({ success: false, message: "This product does not support player verification." });
+        }
+        for (const field of requiredFields) {
+            if (field?.required && !String(deliveryData[field.id] || "").trim()) {
+                return res.status(400).json({ success: false, message: `Enter your ${field.label || field.id}.` });
+            }
+        }
+        const safeDeliveryData = {};
+        for (const field of requiredFields) {
+            if (field?.id && Object.prototype.hasOwnProperty.call(deliveryData, field.id)) {
+                safeDeliveryData[field.id] = String(deliveryData[field.id]).trim().slice(0, 100);
+            }
+        }
+
+        const nexus = createNexusSandboxClient();
+        const verification = await nexus.checkPlayer(product.nexus_product_id, safeDeliveryData);
+        const responseData = verification?.data && typeof verification.data === "object" ? verification.data : verification;
+        const verified = responseData?.verified === true || responseData?.valid === true || responseData?.success === true;
+        const invalid = responseData?.verified === false || responseData?.valid === false || responseData?.success === false;
+        const playerName = responseData?.playerName || responseData?.player_name || responseData?.player?.name || responseData?.name || null;
+        return res.json({
+            success: true,
+            verified: verified ? true : invalid ? false : null,
+            playerName: typeof playerName === "string" ? playerName.slice(0, 100) : null,
+            message: typeof responseData?.message === "string" ? responseData.message.slice(0, 240) :
+                verified ? "Player account verified by Nexus." :
+                invalid ? "Nexus could not verify this player account. Check the User ID and Server ID." :
+                "Nexus responded, but did not return a clear verification status. Please retry or contact support."
+        });
+    } catch (error) {
+        logger.warn("Nexus player verification failed:", error.errorCode || error.status || error.name);
+        return res.status(502).json({
+            success: false,
+            errorCode: error.errorCode || "NEXUS_PLAYER_CHECK_FAILED",
+            message: "Player verification is temporarily unavailable. Please try again shortly."
+        });
+    }
+});
+
 app.post("/api/webhooks/nexus/:pathSecret", (req, res) => {
     const configured = String(process.env.NEXUS_WEBHOOK_PATH_SECRET || "");
     if (!configured || req.params.pathSecret !== configured) return res.status(404).json({ success: false });
