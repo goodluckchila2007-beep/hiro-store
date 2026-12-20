@@ -14,6 +14,7 @@ const { ensureNexusOrderSchema, recordNexusWebhook, applyNexusOrderSnapshot } = 
 const { recordSupplierOrder } = require("./lib/nexus-order-store");
 const { expireUnpaidGameAccountTransactions } = require("./lib/game-account-transactions");
 const { encryptSensitiveField, decryptSensitiveField, migrateLegacySellerBankDetails } = require("./lib/sensitive-data");
+const { ensureCapitalManagementSchema, createCapitalEntry, getCapitalManagementSummary } = require("./lib/capital-management");
 const { ensureAdminManualOrderSchema, createManualOrderIntent, updateManualOrderSubmission, listManualOrders } = require("./lib/admin-manual-order-store");
 const { ensureNexusCatalogueSchema, importNexusSnapshot, updateNexusProduct } = require("./lib/nexus-admin-catalogue");
 const nexusProductionMapping = require("./mlbb-products-mapping.json");
@@ -714,6 +715,7 @@ console.log("Customer support conversations and messages ready.");
 
 /* Additive seller marketplace schema and review evidence migration. */
 ensureGameAccountSchema(db);
+ensureCapitalManagementSchema(db);
 
 /* =========================================================
    SETTING TABLE
@@ -2239,6 +2241,31 @@ app.patch("/api/admin/game-account-enquiries/:id", requireAdmin, (req, res) => {
     } catch (error) {
         logger.error("Admin buyer enquiry update error:", error.message);
         return res.status(500).json({ success: false, message: "Unable to update enquiry." });
+    }
+});
+
+app.get("/api/admin/capital", requireAdmin, (req, res) => {
+    try {
+        return res.json({ success: true, ...getCapitalManagementSummary(db) });
+    } catch (error) {
+        logger.error("Capital management summary failed:", error.message);
+        return res.status(500).json({ success: false, message: "Unable to load capital management records." });
+    }
+});
+
+app.post("/api/admin/capital", requireAdmin, (req, res) => {
+    try {
+        const result = createCapitalEntry(db, {
+            entryType: req.body?.entryType, currency: req.body?.currency,
+            amount: req.body?.amount, exchangeRate: req.body?.exchangeRate,
+            note: req.body?.note, actorUserId: req.session.userId
+        });
+        if (!result.ok) return res.status(result.status).json({ success: false, message: result.message });
+        logger.info("Admin recorded capital ledger entry.", { actorUserId: req.session.userId, entryType: req.body?.entryType, amountNgn: result.amountNgn });
+        return res.status(201).json({ success: true, id: result.id, amountNgn: result.amountNgn, message: "Capital entry recorded." });
+    } catch (error) {
+        logger.error("Capital management entry failed:", error.message);
+        return res.status(500).json({ success: false, message: "Unable to record capital entry." });
     }
 });
 
