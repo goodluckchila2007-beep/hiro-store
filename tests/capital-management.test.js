@@ -7,6 +7,7 @@ const { ensureCapitalManagementSchema, createCapitalEntry, getCapitalManagementS
 
 test("capital entries preserve the exchange rate used and convert USD to NGN", () => {
   const db = new Database(":memory:");
+  db.exec("CREATE TABLE orders (order_id TEXT PRIMARY KEY, amount_charged INTEGER, paid_at TEXT, status TEXT); CREATE TABLE order_items (id INTEGER PRIMARY KEY, order_id TEXT, supplier_price_usd REAL, supplier_cost_ngn INTEGER, quantity INTEGER);");
   ensureCapitalManagementSchema(db);
   const investment = createCapitalEntry(db, { entryType: "investment", currency: "USD", amount: 100, exchangeRate: 1500, note: "Initial capital", actorUserId: 1 });
   const expense = createCapitalEntry(db, { entryType: "expense", currency: "NGN", amount: 10000, note: "Business expense", actorUserId: 1 });
