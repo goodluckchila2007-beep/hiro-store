@@ -2020,7 +2020,7 @@ app.post("/api/game-account-listings", (req, res) => {
                 try {
                     const url = new URL(value);
                     return url.protocol === "https:" && !url.username && !url.password &&
-                        /\\.(jpe?g|png|webp|avif)$/i.test(url.pathname) && value.length <= 1000;
+                        /\.(jpe?g|png|webp|avif)$/i.test(url.pathname) && value.length <= 1000;
                 } catch { return false; }
             });
         const bankEncryptionKey = resolveKey();
