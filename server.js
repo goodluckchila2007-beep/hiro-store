@@ -163,7 +163,9 @@ app.use(session({
     cookie: {
         httpOnly: true,
         secure: isProduction,
-        sameSite: isProduction ? "strict" : "lax",
+        // Monnify returns the buyer through a top-level cross-site GET; Lax sends the session cookie on that safe navigation.
+        // Unsafe requests remain protected by the CSRF token and origin checks.
+        sameSite: "lax",
         maxAge:
             7 * 24 * 60 * 60 * 1000
     }
