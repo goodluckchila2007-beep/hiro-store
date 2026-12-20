@@ -240,6 +240,8 @@ export default function HomePage() {
   }
 
   function applySavedGameAccount(lineKey: string, accountId: string) {
+    const line = cart.find(item => item.key === lineKey);
+    if (line) verificationVersion.current[line.category.id] = (verificationVersion.current[line.category.id] || 0) + 1;
     const account = savedGameAccounts.find(item => String(item.id) === accountId);
     setCartFields(values => ({ ...values, [lineKey]: account ? { ...account.fields } : {} }));
     setCart(lines => lines.map(line => line.key === lineKey ? { ...line, playerVerificationToken: undefined } : line));
@@ -247,6 +249,8 @@ export default function HomePage() {
   }
 
   function updateCartField(lineKey: string, fieldKey: string, value: string) {
+    const line = cart.find(item => item.key === lineKey);
+    if (line) verificationVersion.current[line.category.id] = (verificationVersion.current[line.category.id] || 0) + 1;
     setCartFields(values => ({ ...values, [lineKey]: { ...(values[lineKey] || {}), [fieldKey]: value } }));
     setCart(lines => lines.map(line => line.key === lineKey ? { ...line, playerVerificationToken: undefined } : line));
     setPlayerChecks(current => Object.fromEntries(Object.entries(current).filter(([key]) => key !== lineKey)));
