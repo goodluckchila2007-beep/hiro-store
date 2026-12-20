@@ -2211,11 +2211,19 @@ const nexusPlayerCheckLimiter = rateLimit({
     legacyHeaders: false,
     message: { success: false, message: "Too many player checks. Please wait a minute before trying again." }
 });
+const nexusPlayerCheckShopLimiter = rateLimit({
+    windowMs: 60 * 1000,
+    max: 30,
+    keyGenerator: () => "hiro-store-production-shop",
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { success: false, message: "The store has reached its Nexus player-check limit. Please retry shortly." }
+});
 const nexusPlayerCheckCache = new Map();
 const NEXUS_PLAYER_CHECK_CACHE_TTL_MS = 5 * 60 * 1000;
 const NEXUS_PLAYER_CHECK_CACHE_MAX_ENTRIES = 500;
 
-app.post("/api/nexus/player-check", nexusPlayerCheckLimiter, async (req, res) => {
+app.post("/api/nexus/player-check", nexusPlayerCheckLimiter, nexusPlayerCheckShopLimiter, async (req, res) => {
     try {
         const productId = String(req.body?.productId || "").trim();
         const deliveryData = req.body?.deliveryData;
