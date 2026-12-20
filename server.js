@@ -2116,6 +2116,12 @@ app.patch("/api/admin/game-account-listings/:id", requireAdmin, (req, res) => {
         const ownershipRef = normalizeEvidenceReference(checks.ownershipEvidenceRef ?? listing.ownership_evidence_ref);
         const transferRef = normalizeEvidenceReference(checks.transferPolicyEvidenceRef ?? listing.transfer_policy_evidence_ref);
         if (status === "approved") {
+            let listingPhotos = [];
+            try { listingPhotos = JSON.parse(listing.photos_json || "[]"); } catch {}
+            if (!Number.isSafeInteger(Number(listing.skin_count)) || !listing.highest_rank || !listing.account_region ||
+                !Array.isArray(listingPhotos) || listingPhotos.length < 4 || listingPhotos.length > 5) {
+                return res.status(409).json({ success: false, message: "Approval blocked. Listing must include skin count, highest rank, account region and 4–5 photos." });
+            }
             const approval = evaluateListingApproval({
                 identityVerified: identity, ownershipVerified: ownership, transferPolicyConfirmed: transfer,
                 identityEvidenceRef: identityRef, ownershipEvidenceRef: ownershipRef, transferPolicyEvidenceRef: transferRef
