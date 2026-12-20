@@ -3636,6 +3636,24 @@ app.get("/api/coupons/active", (req, res) => {
    GET ORDER HISTORY
 ========================================================= */
 
+function getOrderPaymentStatus(orderId, paidAt) {
+    const payment = db.prepare("SELECT status FROM monnify_transactions WHERE order_id = ? ORDER BY created_at DESC, id DESC LIMIT 1").get(orderId);
+    if (!payment) return paidAt ? "Paid" : "Unconfirmed";
+    const labels = {
+        PAID: "Paid",
+        PENDING: "Pending",
+        INITIALIZING: "Initializing",
+        INITIALIZATION_FAILED: "Initialization failed · needs review",
+        AMOUNT_MISMATCH: "Amount mismatch · needs review",
+        UNKNOWN: "Unknown · needs review",
+        FAILED: "Failed",
+        EXPIRED: "Expired",
+        CANCELLED: "Cancelled",
+        REVERSED: "Reversed"
+    };
+    return labels[String(payment.status || "").toUpperCase()] || String(payment.status || "Unconfirmed");
+}
+
 app.get("/orders", requireLogin, (req, res) => {
     try {
         const currentUser = db.prepare(`SELECT email FROM users WHERE id = ?`).get(req.session.userId);
@@ -3693,7 +3711,7 @@ app.get("/orders", requireLogin, (req, res) => {
                 amountCharged: amountChargedKobo / 100,
                 currency: order.currency,
                 status: displayStatus,
-                paymentStatus: order.status,
+                paymentStatus: getOrderPaymentStatus(order.order_id, order.paid_at),
                 paidAt: order.paid_at,
                 createdAt: order.created_at,
                 items: items.map(item => ({
@@ -3805,7 +3823,7 @@ app.get("/api/admin/orders", requireAdmin, (req, res) => {
 
                 currency: order.currency,
                 status: computeOrderDisplayStatus(order, items),
-                paymentStatus: order.status,
+                paymentStatus: getOrderPaymentStatus(order.order_id, order.paid_at),
                 paidAt: order.paid_at,
 
                 items: items.map(item => ({
@@ -3934,7 +3952,7 @@ app.get("/api/admin/orders/:orderId", requireAdmin, (req, res) => {
                 customer: { name: order.customer_name || "", email: order.customer_email || order.email || "", phone: order.customer_phone || order.phone || "" },
                 email: order.email || "",
                 phone: order.phone || "",
-                paymentStatus: order.status,
+                paymentStatus: getOrderPaymentStatus(order.order_id, order.paid_at),
                 paymentAmountNgn: amountCharged / 100,
                 orderTotalNgn: Number(order.order_total || 0),
                 currency: order.currency || "NGN",
