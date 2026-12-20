@@ -1831,7 +1831,7 @@ async function fulfillPaidOrder(orderId) {
         return { submitted: 0, skipped: "order is not confirmed paid" };
     }
     const items = db.prepare(`
-        SELECT oi.*, p.nexus_product_id, p.supplier_price_usd AS current_supplier_price_usd,
+        SELECT oi.*, p.nexus_product_id,
                p.available AS product_enabled, p.nexus_available, p.nexus_is_released,
                p.nexus_supplier_availability_confirmed, p.nexus_release_confirmed,
                p.nexus_region_confirmed, p.nexus_fulfilment_confirmed,
@@ -1885,8 +1885,14 @@ async function fulfillPaidOrder(orderId) {
         }
         const externalId = "hiro-" + String(orderId).toLowerCase() + "-" + String(item.id);
         const amount = Number(item.quantity);
-        const maxTotalPrice = Number(item.current_supplier_price_usd || item.supplier_price_usd || 0) * amount;
-        const requestPayload = { product: item.nexus_product_id, externalId, amount, deliveryData: cleanDeliveryData, allowSplit: false };
+        const supplierUnitPriceUsd = Number(item.supplier_price_usd || 0);
+        const maxTotalPrice = supplierUnitPriceUsd * amount;
+        if (!Number.isSafeInteger(amount) || amount < 1 || !Number.isFinite(maxTotalPrice) || maxTotalPrice <= 0) {
+            db.prepare("UPDATE order_items SET fulfillment_status = 'Review Required', fulfillment_error = ? WHERE id = ?")
+                .run("The order has no valid supplier-price snapshot from checkout. Reconcile the cost before any supplier order is created.", item.id);
+            continue;
+        }
+        const requestPayload = { product: item.nexus_product_id, externalId, amount, maxTotalPrice, deliveryData: cleanDeliveryData, allowSplit: false };
         const requestHash = crypto.createHash("sha256").update(JSON.stringify(requestPayload)).digest("hex");
         try {
             recordSupplierOrder(db, {
@@ -1925,7 +1931,7 @@ async function fulfillPaidOrder(orderId) {
             }
         }
     }
-    if (hasNexusItems) db.prepare("UPDATE orders SET status = CASE WHEN status = 'Paid' THEN 'Processing' ELSE status END WHERE order_id = ? AND paid_at IS NOT NULL").run(orderId);
+    if (submitted > 0) db.prepare("UPDATE orders SET status = CASE WHEN status = 'Paid' THEN 'Processing' ELSE status END WHERE order_id = ? AND paid_at IS NOT NULL").run(orderId);
     return { submitted };
 }
 
