@@ -762,6 +762,9 @@ if (getSetting("max_quantity", null) === null) {
 if (getSetting("pending_order_expiry_hours", null) === null) {
     setSetting("pending_order_expiry_hours", "24");
 }
+if (getSetting("account_transaction_expiry_hours", null) === null) {
+    setSetting("account_transaction_expiry_hours", "24");
+}
 
 if (getSetting("store_announcement", null) === null) {
     setSetting("store_announcement", "");
@@ -4262,6 +4265,7 @@ app.get("/api/admin/settings", requireAdmin, (req, res) => {
                     "24"
                 )
             ),
+        accountTransactionExpiryHours: Number(getSetting("account_transaction_expiry_hours", "24")),
 
         storeAnnouncement:
             getSetting(
@@ -4377,6 +4381,14 @@ app.patch("/api/admin/settings", requireAdmin, (req, res) => {
                 "pending_order_expiry_hours",
                 String(hours)
             );
+        }
+
+        if (req.body?.accountTransactionExpiryHours !== undefined) {
+            const hours = Number(req.body.accountTransactionExpiryHours);
+            if (!Number.isFinite(hours) || hours < 1 || hours > 168) {
+                return res.status(400).json({ success: false, message: "Account transaction expiry must be between 1 and 168 hours." });
+            }
+            setSetting("account_transaction_expiry_hours", String(hours));
         }
 
         if (
