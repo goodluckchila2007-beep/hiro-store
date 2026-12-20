@@ -1838,6 +1838,10 @@ createMonnifyPaymentRoutes({
     evaluateCheckoutRewards,
     commitCheckoutRewards,
     reverseCheckoutRewards: reverseOrderRewards,
+    getUsdNgnRate: () => {
+        const configured = Number(getSetting("nexus_usd_ngn_rate", ""));
+        return Number.isFinite(configured) && configured > 0 ? configured : null;
+    },
     frontendOrigin: FRONTEND_ORIGIN
 });
 
@@ -4537,13 +4541,11 @@ app.get("/api/admin/analytics", requireAdmin, (req, res) => {
 
         const supplierCostRow = db.prepare(`
             SELECT
-                COALESCE(
-                    SUM(
-                        oi.supplier_cost_ngn *
-                        oi.quantity
-                    ),
-                    0
-                ) AS cost
+                COALESCE(SUM(oi.supplier_cost_ngn * oi.quantity), 0) AS cost,
+                COALESCE(SUM(CASE
+                    WHEN oi.supplier_price_usd > 0
+                      AND (oi.supplier_cost_ngn <= 0 OR oi.supplier_fx_rate IS NULL OR oi.supplier_fx_rate <= 0)
+                    THEN oi.quantity ELSE 0 END), 0) AS uncosted_units
             FROM order_items oi
             INNER JOIN orders o
                 ON o.order_id =
@@ -4763,10 +4765,11 @@ app.get("/api/admin/analytics", requireAdmin, (req, res) => {
                         oi.quantity
                     ) AS total_sell,
 
-                    SUM(
-                        oi.supplier_cost_ngn *
-                        oi.quantity
-                    ) AS total_cost
+                    SUM(oi.supplier_cost_ngn * oi.quantity) AS total_cost,
+                    SUM(CASE
+                        WHEN oi.supplier_price_usd > 0
+                          AND (oi.supplier_cost_ngn <= 0 OR oi.supplier_fx_rate IS NULL OR oi.supplier_fx_rate <= 0)
+                        THEN oi.quantity ELSE 0 END) AS uncosted_units
 
                 FROM order_items oi
 
@@ -4803,8 +4806,8 @@ app.get("/api/admin/analytics", requireAdmin, (req, res) => {
                             0
                         );
 
-                    const profit =
-                        sell - cost;
+                    const costComplete = Number(row.uncosted_units || 0) === 0;
+                    const profit = costComplete ? sell - cost : null;
 
                     return {
                         title:
@@ -4820,20 +4823,15 @@ app.get("/api/admin/analytics", requireAdmin, (req, res) => {
                             sell,
 
                         supplierPrice:
-                            cost,
+                            costComplete ? cost : null,
 
+                        uncostedUnits: Number(row.uncosted_units || 0),
                         profit,
 
                         margin:
-                            sell > 0
-                                ? Number(
-                                    (
-                                        profit /
-                                        sell *
-                                        100
-                                    ).toFixed(2)
-                                )
-                                : 0
+                            costComplete && sell > 0
+                                ? Number(((profit / sell) * 100).toFixed(2))
+                                : null
                     };
                 }
             );
@@ -4976,28 +4974,13 @@ app.get("/api/admin/analytics", requireAdmin, (req, res) => {
             ) / 100;
 
 
-        const supplierCost =
-            Number(
-                supplierCostRow.cost ||
-                0
-            );
-
-
-        const profit =
-            totalRevenue -
-            supplierCost;
-
-
-        const profitMargin =
-            totalRevenue > 0
-                ? Number(
-                    (
-                        profit /
-                        totalRevenue *
-                        100
-                    ).toFixed(2)
-                )
-                : 0;
+        const uncostedSupplierUnits = Number(supplierCostRow.uncosted_units || 0);
+        const profitDataComplete = uncostedSupplierUnits === 0;
+        const supplierCost = profitDataComplete ? Number(supplierCostRow.cost || 0) : null;
+        const profit = profitDataComplete ? totalRevenue - supplierCost : null;
+        const profitMargin = profitDataComplete && totalRevenue > 0
+            ? Number(((profit / totalRevenue) * 100).toFixed(2))
+            : null;
 
 
         const paidOrders =
@@ -5069,6 +5052,8 @@ app.get("/api/admin/analytics", requireAdmin, (req, res) => {
                     ) / 100,
 
                 supplierCost,
+                supplierCostIncompleteUnits: uncostedSupplierUnits,
+                profitDataComplete,
 
                 grossProfit:
                     profit,
