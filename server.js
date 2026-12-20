@@ -9,7 +9,7 @@ const { createAuthToken, hashAuthToken, consumeAuthToken } = require("./lib/auth
 const { normalizeEvidenceReference, evaluateListingApproval } = require("./lib/game-account-review");
 const { createPlayerVerificationToken, isRegionCompatible } = require("./lib/player-verification");
 const { isCsrfExemptPath } = require("./lib/csrf-policy");
-const { ensureGameAccountSchema, listPublicGameAccountListings, getGameAccountListingPhoto, createGameAccountEnquiry } = require("./lib/game-account-store");
+const { ensureGameAccountSchema, listPublicGameAccountListings, getGameAccountListingPhoto, getGameAccountListingPhotoForAdmin, createGameAccountEnquiry } = require("./lib/game-account-store");
 const { getCategory, normalizePlayerFields } = require("./lib/game-categories");
 const { ensureNexusOrderSchema, recordNexusWebhook, applyNexusOrderSnapshot } = require("./lib/nexus-order-store");
 const { recordSupplierOrder } = require("./lib/nexus-order-store");
@@ -2013,6 +2013,16 @@ const migratedSellerBankFields = migrateLegacySellerBankDetails(db);
 if (migratedSellerBankFields > 0) logger.info(`Encrypted ${migratedSellerBankFields} legacy seller payout field(s) at rest.`);
 
 /* GAME ACCOUNT MARKETPLACE — seller, buyer and admin workflow */
+app.get("/api/admin/game-account-listings/:id/photos/:photoId", requireAdmin, (req, res) => {
+    const listingId = Number(req.params.id), photoId = Number(req.params.photoId);
+    if (!Number.isSafeInteger(listingId) || listingId < 1 || !Number.isSafeInteger(photoId) || photoId < 1) return res.status(404).end();
+    const photo = getGameAccountListingPhotoForAdmin(db, listingId, photoId);
+    if (!photo) return res.status(404).end();
+    res.setHeader("Content-Type", photo.mimeType);
+    res.setHeader("Cache-Control", "private, no-store");
+    return res.send(photo.imageData);
+});
+
 app.get("/api/game-account-listings/:id/photos/:photoId", (req, res) => {
     const listingId = Number(req.params.id), photoId = Number(req.params.photoId);
     if (!Number.isSafeInteger(listingId) || listingId < 1 || !Number.isSafeInteger(photoId) || photoId < 1) return res.status(404).end();
