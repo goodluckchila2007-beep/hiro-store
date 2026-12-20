@@ -17,6 +17,7 @@ test("production player-check client uses the production host and Shop authoriza
         }
     });
 
+    assert.equal(client.timeoutMs, 25000);
     assert.equal(typeof client.checkPlayer, "function");
     assert.equal(client.createOrder, undefined);
     const result = await client.checkPlayer("mlbb:diamonds-indonesia:3", {
