@@ -4,7 +4,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const Database = require("better-sqlite3");
 const { ensureGameAccountSchema } = require("../lib/game-account-store");
-const { ensureGameAccountTransactionSchema, calculateSellerSplit, createGameAccountTransaction } = require("../lib/game-account-transactions");
+const { ensureGameAccountTransactionSchema, expireUnpaidGameAccountTransactions, calculateSellerSplit, createGameAccountTransaction } = require("../lib/game-account-transactions");
 
 function setup() {
     const db = new Database(":memory:");
@@ -72,5 +72,22 @@ test("legacy listings gain private bank and accepted-fee snapshot columns additi
     for (const name of ["seller_bank_name", "seller_bank_account_name", "seller_bank_account_number", "seller_fee_bps", "seller_fee_accepted", "seller_fee_accepted_at"]) {
         assert.ok(columns.includes(name), "missing " + name);
     }
+    db.close();
+});
+
+test("unpaid account-sale reservations expire and return the listing to approved", () => {
+    const db = setup();
+    const created = createGameAccountTransaction(db, {
+        listingId: 1, buyerId: 2,
+        companyBank: { bankName: "HIRO Bank", accountName: "HIRO STORE LTD", accountNumber: "1234567890" },
+        now: "2026-12-17T12:00:00.000Z"
+    });
+    assert.equal(created.ok, true);
+    const expired = expireUnpaidGameAccountTransactions(db, { now: "2026-12-19T12:00:00.000Z", expiryHours: 24 });
+    assert.equal(expired, 1);
+    assert.equal(db.prepare("SELECT status FROM game_account_transactions WHERE id = ?").get(created.id).status, "cancelled");
+    assert.equal(db.prepare("SELECT refund_status FROM game_account_transactions WHERE id = ?").get(created.id).refund_status, "not_required");
+    assert.equal(db.prepare("SELECT status FROM game_account_listings WHERE id = 1").get().status, "approved");
+    assert.equal(db.prepare("SELECT action FROM game_account_transaction_events WHERE transaction_id = ? ORDER BY id DESC LIMIT 1").get(created.id).action, "unpaid_transaction_expired");
     db.close();
 });
