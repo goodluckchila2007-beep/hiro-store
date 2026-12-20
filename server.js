@@ -5793,6 +5793,11 @@ function expireOldPendingOrders() {
             WHERE status = 'Pending'
               AND paid_at IS NULL
               AND COALESCE(amount_charged, 0) = 0
+              AND NOT EXISTS (
+                  SELECT 1 FROM monnify_transactions mp
+                  WHERE mp.order_id = orders.order_id
+                    AND mp.status NOT IN ('INITIALIZATION_FAILED', 'FAILED', 'EXPIRED', 'REVERSED')
+              )
               AND datetime(created_at) <= datetime('now', '-' || ? || ' hours')
         `).all(safeExpiryHours).map(row => row.order_id);
 
@@ -5802,6 +5807,11 @@ function expireOldPendingOrders() {
             WHERE status = 'Pending'
               AND paid_at IS NULL
               AND COALESCE(amount_charged, 0) = 0
+              AND NOT EXISTS (
+                  SELECT 1 FROM monnify_transactions mp
+                  WHERE mp.order_id = orders.order_id
+                    AND mp.status NOT IN ('INITIALIZATION_FAILED', 'FAILED', 'EXPIRED', 'REVERSED')
+              )
               AND datetime(created_at)
                     <= datetime(
                         'now',
