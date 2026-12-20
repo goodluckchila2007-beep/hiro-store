@@ -328,3 +328,7 @@
   background:#fff;border-color:#e6ebf2;box-shadow:0 3px 14px rgba(23,43,77,.035)
 }
 .hiro-admin-shell .hiro-admin-summary-grid div{background:#f8fafd}
+
+.hiro-account-photos{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+.hiro-account-photos img{width:88px;height:88px;object-fit:cover;border-radius:10px;border:1px solid #dbe3ee;background:#f5f7fa}
+@media(max-width:520px){.hiro-account-photos img{width:68px;height:68px}}
