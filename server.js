@@ -1,6 +1,7 @@
 const path = require("path");
 const { createRewardsLedger } = require("./lib/rewards-ledger");
 const { createMonnifyPaymentRoutes } = require("./lib/monnify-payment-routes");
+const { createNexusAutoFulfillment } = require("./lib/nexus-auto-fulfillment");
 const { expireAwaitingTransferTransactions } = require("./lib/game-account-expiry");
 const { encryptField, decryptField, resolveKey, migrateSellerBankDetails } = require("./lib/field-encryption");
 const { expireOldPendingOrders: runSafePendingOrderExpiry } = require("./lib/pending-order-expiry");
@@ -1833,6 +1834,13 @@ function requireAdmin(req, res, next) {
     next();
 }
 
+const nexusAutoFulfillment = createNexusAutoFulfillment({
+    db,
+    getSetting,
+    clientFactory: createNexusSandboxClient,
+    logger
+});
+
 createMonnifyPaymentRoutes({
     app,
     db,
@@ -1845,6 +1853,7 @@ createMonnifyPaymentRoutes({
         const configured = Number(getSetting("nexus_usd_ngn_rate", ""));
         return Number.isFinite(configured) && configured > 0 ? configured : null;
     },
+    onPaymentConfirmed: orderId => nexusAutoFulfillment.processPaidOrder(orderId),
     frontendOrigin: FRONTEND_ORIGIN
 });
 
