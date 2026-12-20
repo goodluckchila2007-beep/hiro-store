@@ -8,14 +8,22 @@ This README is the project's handover log. Update it after every meaningful impl
 
 - **Repository:** `goodluckchila2007-beep/hiro-store`
 - **Base development branch:** `feature/nexus-v3-sandbox`.
-- **Current consolidation branch:** `fix/hiro-store-catalogue-and-checkout` (PR #5; merge pending CI).
+- **Current fix branch:** `fix/hiro-store-production-readiness` (consolidates PR #8 checkout fixes with broader production-readiness corrections; not merged).
 - **Local Windows path:** `C:\Users\DELL\Downloads\hiro-store`
-- **Customer storefront:** Next.js App Router application in `storefront-next/`.
+- **Customer storefront and admin:** Next.js App Router application in `storefront-next/`.
 - **API:** Node.js and Express in `server.js`.
-- **Data:** SQLite.
-- **Current integration approach:** the production Nexus catalogue snapshot is imported from the committed 340-product mapping. Products remain inactive until individually priced and approved; the storefront can display inactive products as non-purchasable Coming soon offers. Production Nexus order creation/fulfilment remains disabled.
-- **Payments:** Monnify sandbox checkout, payment-attempt persistence, server-side transaction verification and webhook reconciliation are implemented in PR #5. Live sandbox browser verification remains pending; no production payment is enabled.
+- **Data:** SQLite, including seller listing photos and encrypted seller payout fields.
+- **Catalogue:** 340 MLBB Nexus products across 33 categories. Products remain unavailable until source availability/release, region, fulfilment, NGN price and Admin evidence approvals are confirmed.
+- **Payments:** Monnify sandbox only. Server-side verification, scheduled/admin reconciliation and distinct payment/fulfilment status are included in the fix branch.
+- **Supplier:** verified customer payments can trigger Nexus sandbox fulfilment when enabled. Production Nexus order creation remains disabled; production catalogue/player checks are read-only.
+- **Admin:** includes catalogue approval controls, payment reconciliation, refund recording and Capital Management.
 - **Deployment:** Not approved; no deployment has been performed as part of this work.
+
+## Latest implementation batch
+
+The current fix branch addresses webhook CSRF, server-side Monnify reconciliation, supplier-cost snapshots, sandbox fulfilment after verified payment, strict Nexus activation approvals, signed regional player verification, account-sale dispute/refund safeguards, unpaid reservation expiry, seller bank-field encryption, account listing photos/profile fields, Capital Management, and maintenance/quantity/automatic-fulfilment settings.
+
+The branch is not merged or deployed. CI and local/staging regression tests must pass before merge. See `docs/IMPLEMENTATION_STATUS.md` for the current implementation and remaining production gates.
 
 ## Product scope and decisions
 
