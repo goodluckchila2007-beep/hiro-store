@@ -14,9 +14,11 @@ test("unpaid transactions cannot be disputed or resumed into funds-confirmed", (
 });
 
 test("only bank-verified transactions can be disputed and resumed", () => {
-  const verified = { status: "disputed", payment_verified_at: "2026-12-19T10:00:00.000Z", bank_credit_reference: "BANK-REF-1234" };
+  const verified = { status: "funds_confirmed", payment_verified_at: "2026-12-19T10:00:00.000Z", bank_credit_reference: "BANK-REF-1234" };
   assert.equal(canOpenDispute(verified), true);
-  assert.deepEqual(resolveDisputeOutcome(verified, "resume"), {
+  const disputed = { ...verified, status: "disputed" };
+  assert.equal(canOpenDispute(disputed), false);
+  assert.deepEqual(resolveDisputeOutcome(disputed, "resume"), {
     status: "funds_confirmed", refundStatus: "not_required", releaseListing: false
   });
 });
