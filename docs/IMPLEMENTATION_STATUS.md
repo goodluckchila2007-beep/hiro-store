@@ -1,5 +1,7 @@
 # HIRO STORE — Current implementation status
 
+> Detailed release gates and the latest cross-feature status are maintained in [CURRENT_IMPLEMENTATION_STATUS.md](CURRENT_IMPLEMENTATION_STATUS.md).
+
 **Repository:** `goodluckchila2007-beep/hiro-store`  
 **Working branch:** `fix/hiro-store-production-readiness`  
 **Base branch:** `feature/nexus-v3-sandbox`  
