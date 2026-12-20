@@ -1892,6 +1892,8 @@ createMonnifyPaymentRoutes({
         return Number.isFinite(configured) && configured > 0 ? configured : null;
     },
     onPaymentConfirmed: orderId => nexusAutoFulfillment.processPaidOrder(orderId),
+    getMaxQuantity: () => getSetting("max_quantity", "20"),
+    isMaintenanceMode: () => getSetting("maintenance_mode", "0") === "1",
     frontendOrigin: FRONTEND_ORIGIN
 });
 
@@ -4232,6 +4234,7 @@ app.get("/api/admin/settings", requireAdmin, (req, res) => {
         autoFulfillmentEnabled:
             getSetting("auto_fulfillment_enabled", "0") === "1" &&
             process.env.NEXUS_AUTO_FULFILLMENT_ALLOW_SANDBOX === "true",
+        autoFulfillmentAvailable: process.env.NEXUS_AUTO_FULFILLMENT_ALLOW_SANDBOX === "true",
 
         maxQuantity:
             Number(
