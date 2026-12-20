@@ -1,6 +1,7 @@
 const path = require("path");
 const { createRewardsLedger } = require("./lib/rewards-ledger");
 const { createMonnifyPaymentRoutes } = require("./lib/monnify-payment-routes");
+const { expireOldPendingOrders: runSafePendingOrderExpiry } = require("./lib/pending-order-expiry");
 const { NexusClient, verifyNexusWebhook } = require("./lib/nexus-client");
 const { createYanjiestorePlayerChecker } = require("./lib/yanjiestore-player-checker");
 const { createNexusProductionPlayerCheckClient: createNexusProductionPlayerCheckClientFromEnvironment } = require("./lib/nexus-production-player-check");
@@ -5772,68 +5773,12 @@ app.get("/api/admin/session", requireAdmin, (req, res) => {
 });
 
 function expireOldPendingOrders() {
-    try {
-        const expiryHours =
-            Number(
-                getSetting(
-                    "pending_order_expiry_hours",
-                    "24"
-                )
-            );
-
-        const safeExpiryHours =
-            Number.isFinite(expiryHours) &&
-                expiryHours >= 1 &&
-                expiryHours <= 168
-                ? expiryHours
-                : 24;
-
-        const expiredOrderIds = db.prepare(`
-            SELECT order_id FROM orders
-            WHERE status = 'Pending'
-              AND paid_at IS NULL
-              AND COALESCE(amount_charged, 0) = 0
-              AND NOT EXISTS (
-                  SELECT 1 FROM monnify_transactions mp
-                  WHERE mp.order_id = orders.order_id
-                    AND mp.status NOT IN ('INITIALIZATION_FAILED', 'FAILED', 'EXPIRED', 'REVERSED')
-              )
-              AND datetime(created_at) <= datetime('now', '-' || ? || ' hours')
-        `).all(safeExpiryHours).map(row => row.order_id);
-
-        const result = db.prepare(`
-            UPDATE orders
-            SET status = 'Cancelled'
-            WHERE status = 'Pending'
-              AND paid_at IS NULL
-              AND COALESCE(amount_charged, 0) = 0
-              AND NOT EXISTS (
-                  SELECT 1 FROM monnify_transactions mp
-                  WHERE mp.order_id = orders.order_id
-                    AND mp.status NOT IN ('INITIALIZATION_FAILED', 'FAILED', 'EXPIRED', 'REVERSED')
-              )
-              AND datetime(created_at)
-                    <= datetime(
-                        'now',
-                        '-' || ? || ' hours'
-                    )
-        `).run(
-            safeExpiryHours
-        );
-        for (const orderId of expiredOrderIds) reverseOrderRewards(orderId, "Unpaid checkout expired");
-
-        if (result.changes > 0) {
-            logger.info(
-                `Expired ${result.changes} unpaid pending order(s) older than ${safeExpiryHours} hour(s).`
-            );
-        }
-
-    } catch (error) {
-        logger.error(
-            "Pending-order expiry failed:",
-            error.message
-        );
-    }
+    return runSafePendingOrderExpiry({
+        db,
+        getSetting,
+        reverseOrderRewards,
+        logger
+    });
 }
 
 /* =========================================================
