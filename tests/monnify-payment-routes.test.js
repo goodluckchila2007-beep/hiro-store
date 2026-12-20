@@ -54,6 +54,7 @@ function setup(options = {}) {
   let verification = options.verification || { paymentStatus: "PENDING", amountPaid: 0, currencyCode: "NGN", transactionReference: "MNFY-TEST-1" };
   let initializedRedirectUrl = "";
   let commitCount = 0;
+  let paymentConfirmedCount = 0;
   const client = {
     async initializeTransaction(input) {
       initializedRedirectUrl = input.redirectUrl;
@@ -75,13 +76,15 @@ function setup(options = {}) {
     frontendOrigin: "http://localhost:3001",
     clientFactory: options.clientFactory || (() => client),
     createReference: () => "HIRO-TEST-000001",
-    commitCheckoutRewards: () => { commitCount++; }
+    commitCheckoutRewards: () => { commitCount++; },
+    onPaymentConfirmed: async () => { paymentConfirmedCount++; }
   });
   const server = app.listen(0);
   const base = new Promise(resolve => server.once("listening", () => resolve("http://127.0.0.1:" + server.address().port)));
   return {
     db, server, base, setVerification(value) { verification = value; },
     get commitCount() { return commitCount; },
+    get paymentConfirmedCount() { return paymentConfirmedCount; },
     get initializedRedirectUrl() { return initializedRedirectUrl; },
     async close() { await new Promise(resolve => server.close(resolve)); db.close(); }
   };
@@ -279,4 +282,19 @@ test("checkout rejects a Nexus product with unknown supplier region policy", asy
   assert.equal(response.status, 409);
   assert.equal(data.code, "unknown_policy");
   assert.equal(h.db.prepare("SELECT COUNT(*) AS n FROM orders").get().n, 0);
+});
+
+
+test("verified payment triggers automatic fulfilment hook once, not on repeated verification", async t => {
+  const h = setup(); t.after(() => h.close());
+  const base = await h.base;
+  const init = await (await initialize(base)).json();
+  h.setVerification({ paymentStatus: "PAID", amountPaid: 2500, currencyCode: "NGN", transactionReference: "MNFY-TEST-1" });
+  const url = base + "/api/payments/monnify/verify?paymentReference=" + encodeURIComponent(init.paymentReference);
+  await fetch(url);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(h.paymentConfirmedCount, 1);
+  await fetch(url);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(h.paymentConfirmedCount, 1);
 });
