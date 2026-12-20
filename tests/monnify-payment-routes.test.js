@@ -16,7 +16,7 @@ function setup(options = {}) {
       nexus_product_id TEXT, nexus_supplier_availability_confirmed INTEGER,
       nexus_release_confirmed INTEGER, nexus_region_confirmed INTEGER,
       nexus_fulfilment_confirmed INTEGER, nexus_delivery_data_json TEXT,
-      nexus_available INTEGER, nexus_is_released INTEGER, nexus_confirmation_note TEXT
+      nexus_available INTEGER, nexus_is_released INTEGER, nexus_confirmation_note TEXT, nexus_country_policy_json TEXT, nexus_region_restriction_json TEXT
     );
     CREATE TABLE orders (
       id INTEGER PRIMARY KEY AUTOINCREMENT, order_id TEXT UNIQUE, reference TEXT UNIQUE,
@@ -49,6 +49,7 @@ function setup(options = {}) {
   ) VALUES (1, 'mobile_legends_global', 'mlbb:test:pack', 'Test Diamonds', 2500, 1, 1.25, '{"type":"one"}',
     'mlbb:test:pack', 1, 1, 1, 1, '[{"id":"player_id","label":"User ID","required":true},{"id":"server","label":"Server ID","required":true}]',
     NULL, NULL, 'Supplier availability, release, region and fulfilment evidence reviewed.')`).run();
+  db.prepare("UPDATE products SET nexus_country_policy_json = '{\"allowedCountries\":[\"ID\"]}' WHERE id = 1").run();
 
   let verification = options.verification || { paymentStatus: "PENDING", amountPaid: 0, currencyCode: "NGN", transactionReference: "MNFY-TEST-1" };
   let initializedRedirectUrl = "";
@@ -87,14 +88,16 @@ function setup(options = {}) {
 }
 
 async function initialize(base, overrides = {}) {
+  const body = {
+    items: [{ categoryId: "mobile_legends_global", offerId: "mlbb:test:pack", qty: 1,
+      playerFields: { player_id: "123456789", server: "1234" } }],
+    ...overrides
+  };
+  body.items = (body.items || []).map(item => ({ accountRegion: "ID", ...item }));
   return fetch(base + "/api/checkout/monnify/initialize", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      items: [{ categoryId: "mobile_legends_global", offerId: "mlbb:test:pack", qty: 1,
-        playerFields: { player_id: "123456789", server: "1234" } }],
-      ...overrides
-    })
+    body: JSON.stringify(body)
   });
 }
 
@@ -256,4 +259,24 @@ test("leaves supplier NGN cost explicitly uncosted when no configured FX rate ex
   assert.equal(item.supplier_price_usd, 1.25);
   assert.equal(item.supplier_cost_ngn, 0);
   assert.equal(item.supplier_fx_rate, null);
+});
+
+
+test("checkout rejects a player region that is not in the supplier allowlist", async t => {
+  const h = setup(); t.after(() => h.close());
+  const response = await initialize(await h.base, { items: [{ categoryId: "mobile_legends_global", offerId: "mlbb:test:pack", qty: 1, accountRegion: "PH", playerFields: { player_id: "123456789", server: "1234" } }] });
+  const data = await response.json();
+  assert.equal(response.status, 409);
+  assert.equal(data.code, "region_not_allowed");
+  assert.equal(h.db.prepare("SELECT COUNT(*) AS n FROM orders").get().n, 0);
+});
+
+test("checkout rejects a Nexus product with unknown supplier region policy", async t => {
+  const h = setup(); t.after(() => h.close());
+  h.db.prepare("UPDATE products SET nexus_country_policy_json = NULL WHERE id = 1").run();
+  const response = await initialize(await h.base);
+  const data = await response.json();
+  assert.equal(response.status, 409);
+  assert.equal(data.code, "unknown_policy");
+  assert.equal(h.db.prepare("SELECT COUNT(*) AS n FROM orders").get().n, 0);
 });
