@@ -175,7 +175,9 @@ HIRO STORE will also allow users to submit game accounts for sale. This is a sep
 - Local environment secrets belong in the untracked root `.env`.
 - Existing legacy Paystack/payment references and historical records must be preserved unless the user explicitly approves a carefully scoped migration/removal.
 
-## Consolidated implementation in PR #5 (2026-12-19)
+## Historical implementation record — PR #5 (2026-12-19)
+
+> The following PR history and test feedback are retained for traceability. They are not the current branch status. Use `docs/CURRENT_IMPLEMENTATION_STATUS.md` and the current GitHub Actions run for present validation. Older local `git status` notes below are not instructions to alter the current working tree.
 
 PR #5: https://github.com/goodluckchila2007-beep/hiro-store/pull/5
 
@@ -209,7 +211,9 @@ PR #5: https://github.com/goodluckchila2007-beep/hiro-store/pull/5
 - Webhook end-to-end callback verification against a reachable callback remains pending.
 - Current Nexus order client remains sandbox-locked; production order creation is not approved.
 
-## Latest test feedback
+## Historical test feedback (2026-12-17)
+
+> The following results predate the current Monnify/Nexus fix branch. Rerun the full suite on the current branch before treating any result as current.
 
 User previously reported:
 - `node --test tests/nexus-client.test.js`: 7 passed, 0 failed.
