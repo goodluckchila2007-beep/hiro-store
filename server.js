@@ -8,6 +8,7 @@ const { ensureSupportSchema } = require("./lib/support-store");
 const { createAuthToken, hashAuthToken, consumeAuthToken } = require("./lib/auth-token-utils");
 const { normalizeEvidenceReference, evaluateListingApproval } = require("./lib/game-account-review");
 const { createPlayerVerificationToken, isRegionCompatible } = require("./lib/player-verification");
+const { getOrderPaymentStatus } = require("./lib/payment-status");
 const { isCsrfExemptPath } = require("./lib/csrf-policy");
 const { ensureGameAccountSchema, listPublicGameAccountListings, getGameAccountListingPhoto, getGameAccountListingPhotoForAdmin, createGameAccountEnquiry } = require("./lib/game-account-store");
 const { getCategory, normalizePlayerFields } = require("./lib/game-categories");
@@ -3636,23 +3637,6 @@ app.get("/api/coupons/active", (req, res) => {
    GET ORDER HISTORY
 ========================================================= */
 
-function getOrderPaymentStatus(orderId, paidAt) {
-    const payment = db.prepare("SELECT status FROM monnify_transactions WHERE order_id = ? ORDER BY created_at DESC, id DESC LIMIT 1").get(orderId);
-    if (!payment) return paidAt ? "Paid" : "Unconfirmed";
-    const labels = {
-        PAID: "Paid",
-        PENDING: "Pending",
-        INITIALIZING: "Initializing",
-        INITIALIZATION_FAILED: "Initialization failed · needs review",
-        AMOUNT_MISMATCH: "Amount mismatch · needs review",
-        UNKNOWN: "Unknown · needs review",
-        FAILED: "Failed",
-        EXPIRED: "Expired",
-        CANCELLED: "Cancelled",
-        REVERSED: "Reversed"
-    };
-    return labels[String(payment.status || "").toUpperCase()] || String(payment.status || "Unconfirmed");
-}
 
 app.get("/orders", requireLogin, (req, res) => {
     try {
