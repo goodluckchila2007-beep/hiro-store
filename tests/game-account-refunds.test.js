@@ -45,6 +45,10 @@ test("buyer refund request requires verified incoming funds and admin confirms o
     });
     assert.equal(request.status,200);
     assert.equal(h.db.prepare("SELECT refund_status FROM game_account_transactions WHERE id=?").get(h.id).refund_status,"requested");
+    const handoverPaused = await fetch(h.base+"/api/game-account-transactions/"+h.id+"/handover-complete",{
+      method:"POST",headers:{"x-user-id":"1"}
+    });
+    assert.equal(handoverPaused.status,409);
 
     const missingReference = await fetch(h.base+"/api/admin/game-account-transactions/"+h.id,{
       method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"confirm_refund",refundNote:"Confirmed bank refund transfer."})
@@ -60,4 +64,24 @@ test("buyer refund request requires verified incoming funds and admin confirms o
     assert.equal(h.db.prepare("SELECT status FROM game_account_listings WHERE id=1").get().status,"approved");
     const event = h.db.prepare("SELECT details FROM game_account_transaction_events WHERE action='confirm_refund'").get();
     assert.match(event.details,/MP-REFUND-9988/);
+});
+
+
+test("admin rejection clears the refund hold with an audit trail before seller handover resumes", async t => {
+    const h = await setup(); t.after(()=>h.close());
+    const request = await fetch(h.base+"/api/game-account-transactions/"+h.id+"/refund-request",{
+      method:"POST",headers:{"Content-Type":"application/json","x-user-id":"2"},body:JSON.stringify({reason:"I need the order paused while we resolve a mismatch."})
+    });
+    assert.equal(request.status,200);
+    const rejected = await fetch(h.base+"/api/admin/game-account-transactions/"+h.id,{
+      method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"reject_refund",rejectionNote:"Reviewed the request and confirmed no refund is due."})
+    });
+    assert.equal(rejected.status,200);
+    assert.equal(h.db.prepare("SELECT refund_status FROM game_account_transactions WHERE id=?").get(h.id).refund_status,"rejected");
+    const handover = await fetch(h.base+"/api/game-account-transactions/"+h.id+"/handover-complete",{
+      method:"POST",headers:{"x-user-id":"1"}
+    });
+    assert.equal(handover.status,200);
+    const event = h.db.prepare("SELECT details FROM game_account_transaction_events WHERE action='reject_refund'").get();
+    assert.match(event.details,/no refund is due/);
 });
