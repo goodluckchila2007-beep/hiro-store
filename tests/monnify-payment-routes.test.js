@@ -68,7 +68,7 @@ function setup(options = {}) {
   }}));
   const requireLogin = (req, res, next) => { req.session = { userId: 1 }; next(); };
   const requireAdmin = (req, res, next) => { req.session = { userId: 1 }; next(); };
-  createMonnifyPaymentRoutes({
+  const routes = createMonnifyPaymentRoutes({
     app, db, requireLogin, requireAdmin,
     frontendOrigin: "http://localhost:3001",
     clientFactory: options.clientFactory || (() => client),
@@ -83,6 +83,7 @@ function setup(options = {}) {
     get commitCount() { return commitCount; },
     get fulfillmentCount() { return fulfillmentCount; },
     get initializedRedirectUrl() { return initializedRedirectUrl; },
+    reconcilePendingPayments(limit) { return routes.reconcilePendingPayments(limit); },
     async close() { await new Promise(resolve => server.close(resolve)); db.close(); }
   };
 }
@@ -128,6 +129,31 @@ test("failed Monnify initialization cancels the pending order and never marks it
   assert.equal(data.success, false);
   assert.equal(h.db.prepare("SELECT status FROM orders").get().status, "Cancelled");
   assert.equal(h.db.prepare("SELECT status FROM monnify_transactions").get().status, "INITIALIZATION_FAILED");
+});
+
+test("keeps uncertain Monnify initialization pending and automatically reconciles it", async t => {
+  const client = {
+    async initializeTransaction() {
+      const error = new Error("Network timeout after Monnify may have accepted the request");
+      error.details = { cause: "timeout" };
+      throw error;
+    },
+    async verifyTransaction() {
+      return { paymentStatus: "PAID", amountPaid: 2500, currencyCode: "NGN", transactionReference: "MNFY-TEST-1" };
+    }
+  };
+  const h = setup({ clientFactory: () => client }); t.after(() => h.close());
+  const base = await h.base;
+  const response = await initialize(base);
+  assert.equal(response.status, 502);
+  assert.equal(h.db.prepare("SELECT status FROM orders").get().status, "Pending");
+  assert.equal(h.db.prepare("SELECT status FROM monnify_transactions").get().status, "INITIALIZATION_FAILED");
+
+  const summary = await h.reconcilePendingPayments(20);
+  assert.deepEqual(summary, { checked: 1, paid: 1, errors: 0 });
+  assert.equal(h.db.prepare("SELECT status FROM monnify_transactions").get().status, "PAID");
+  assert.equal(h.db.prepare("SELECT status FROM orders").get().status, "Paid");
+  assert.equal(h.db.prepare("SELECT amount_charged FROM orders").get().amount_charged, 250000);
 });
 
 test("rejects missing required player fields before creating an order", async t => {
