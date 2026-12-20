@@ -56,3 +56,36 @@ test("automatic fulfilment submits only after verified payment and persists a st
     assert.equal(calls, 1);
     db.close();
 });
+
+
+test("unknown supplier submission outcome is never blindly retried", async () => {
+    process.env.NEXUS_AUTO_FULFILLMENT_ALLOW_SANDBOX = "true";
+    const db = setup();
+    let calls = 0;
+    const processor = createNexusAutoFulfillment({
+      db, getSetting: () => "1",
+      clientFactory: () => ({
+        baseUrl: "https://nexus-sandbox.amadeustech.dev",
+        async createOrder() { calls += 1; throw new Error("network timeout"); }
+      })
+    });
+    const first = await processor.processPaidOrder("HS-1");
+    assert.equal(first.unknown, 1);
+    const second = await processor.processPaidOrder("HS-1");
+    assert.equal(second.alreadySubmitted, 1);
+    assert.equal(calls, 1);
+    assert.equal(db.prepare("SELECT submission_state FROM supplier_orders WHERE order_item_id=1").get().submission_state, "unknown");
+    db.close();
+});
+
+test("automatic fulfilment does not run for an order without verified Monnify payment", async () => {
+    process.env.NEXUS_AUTO_FULFILLMENT_ALLOW_SANDBOX = "true";
+    const db = setup();
+    db.prepare("UPDATE monnify_transactions SET status='PENDING' WHERE order_id='HS-1'").run();
+    let calls = 0;
+    const processor = createNexusAutoFulfillment({ db, getSetting: () => "1", clientFactory: () => { calls++; throw new Error("must not call"); } });
+    const result = await processor.processPaidOrder("HS-1");
+    assert.equal(result.reason, "payment_record_not_verified");
+    assert.equal(calls, 0);
+    db.close();
+});
