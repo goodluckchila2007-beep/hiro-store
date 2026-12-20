@@ -74,7 +74,8 @@ function setup(options = {}) {
     clientFactory: options.clientFactory || (() => client),
     createReference: () => "HIRO-TEST-000001",
     commitCheckoutRewards: () => { commitCount++; },
-    onPaymentVerified: async () => { fulfillmentCount++; }
+    onPaymentVerified: options.onPaymentVerified || (async () => { fulfillmentCount++; }),
+    onSideEffectError: () => {}
   });
   const server = app.listen(0);
   const base = new Promise(resolve => server.once("listening", () => resolve("http://127.0.0.1:" + server.address().port)));
@@ -200,6 +201,20 @@ test("marks an exact verified NGN payment paid once, even when verification is r
   assert.equal(h.db.prepare("SELECT amount_charged FROM orders WHERE order_id = ?").get(init.orderId).amount_charged, 250000);
   assert.equal(h.commitCount, 1);
   assert.equal(h.fulfillmentCount, 2);
+});
+
+test("verified payment remains successful when Nexus fulfilment throws", async t => {
+  const h = setup({ onPaymentVerified: async () => { throw new Error("Nexus unavailable"); } }); t.after(() => h.close());
+  const base = await h.base;
+  const init = await (await initialize(base)).json();
+  h.setVerification({ paymentStatus: "PAID", amountPaid: 2500, currencyCode: "NGN", transactionReference: "MNFY-TEST-1" });
+  const response = await fetch(base + "/api/payments/monnify/verify?paymentReference=" + encodeURIComponent(init.paymentReference));
+  const data = await response.json();
+  assert.equal(response.status, 200);
+  assert.equal(data.paid, true);
+  assert.equal(data.paymentStatus, "PAID");
+  assert.equal(data.fulfilmentPending, true);
+  assert.equal(h.db.prepare("SELECT status FROM orders WHERE order_id = ?").get(init.orderId).status, "Paid");
 });
 
 test("webhook verifies with Monnify server API and safely acknowledges duplicate events", async t => {
