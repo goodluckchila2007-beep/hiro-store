@@ -2396,7 +2396,7 @@ app.patch("/api/admin/catalogue/:id", requireAdmin, (req, res) => {
 
 function createNexusSandboxClient() {
     const configuredNexusTimeout = Number(process.env.NEXUS_TIMEOUT_MS || 25000);
-    const nexus = new NexusClient({ timeoutMs: Math.max(25000, Number.isFinite(configuredNexusTimeout) ? configuredNexusTimeout : 25000) });
+    const nexus = new NexusClient({ timeoutMs: Math.min(120000, Math.max(25000, Number.isFinite(configuredNexusTimeout) ? configuredNexusTimeout : 25000)) });
     if (new URL(nexus.baseUrl).hostname !== "nexus-sandbox.amadeustech.dev") {
         throw new Error("HIRO STORE is sandbox-locked; production Nexus endpoints are disabled.");
     }
