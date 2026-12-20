@@ -5,6 +5,7 @@ const assert = require("node:assert/strict");
 const Database = require("better-sqlite3");
 const express = require("express");
 const { createMonnifyPaymentRoutes } = require("../lib/monnify-payment-routes");
+const { createPlayerVerificationToken } = require("../lib/player-verification");
 
 function setup(options = {}) {
   const db = new Database(":memory:");
@@ -179,6 +180,34 @@ test("rejects missing required player fields before creating an order", async t 
   const response = await initialize(await h.base, { items: [{ categoryId: "mobile_legends_global", offerId: "mlbb:test:pack", qty: 1, playerFields: { player_id: "123456789" } }] });
   assert.equal(response.status, 400);
   assert.equal(h.db.prepare("SELECT COUNT(*) AS n FROM orders").get().n, 0);
+});
+
+test("regional Nexus checkout requires a current token bound to exact player fields and region", async t => {
+  const h = setup(); t.after(() => h.close());
+  h.db.prepare(`INSERT INTO products (
+    id, category_id, offer_id, title, retail_price_ngn, available, supplier_price_usd, nexus_amount_type_json,
+    nexus_product_id, nexus_available, nexus_is_released, nexus_supplier_availability_confirmed, nexus_release_confirmed,
+    nexus_region_confirmed, nexus_fulfilment_confirmed, nexus_delivery_data_json
+  ) VALUES (2, 'mobile_legends_indonesia', 'mlbb:diamonds-indonesia:3', 'Indonesia Diamonds', 3000, 1, 1.5, '{"type":"one"}',
+    'mlbb:diamonds-indonesia:3', 1, 1, 1, 1, 1, 1, '[{"id":"player_id","required":true},{"id":"server","required":true}]')`).run();
+  const base = await h.base;
+  const item = { categoryId: "mobile_legends_indonesia", offerId: "mlbb:diamonds-indonesia:3", qty: 1,
+    playerFields: { player_id: "123456789", server: "1234" } };
+  const missing = await initialize(base, { items: [item] });
+  assert.equal(missing.status, 409);
+  assert.equal(h.db.prepare("SELECT COUNT(*) AS n FROM orders").get().n, 0);
+
+  const secret = process.env.SESSION_SECRET || "hiro-store-dev-secret";
+  const wrongRegionToken = createPlayerVerificationToken({ productId: item.offerId, categoryId: item.categoryId,
+    deliveryData: item.playerFields, region: "Philippines", secret });
+  const wrongRegion = await initialize(base, { items: [{ ...item, playerVerificationToken: wrongRegionToken }] });
+  assert.equal(wrongRegion.status, 409);
+
+  const validToken = createPlayerVerificationToken({ productId: item.offerId, categoryId: item.categoryId,
+    deliveryData: item.playerFields, region: "Indonesia", secret });
+  const valid = await initialize(base, { items: [{ ...item, playerVerificationToken: validToken }] });
+  assert.equal(valid.status, 200);
+  assert.equal((await valid.json()).success, true);
 });
 
 test("rejects invalid numeric account fields and quantities for fixed-pack products", async t => {
