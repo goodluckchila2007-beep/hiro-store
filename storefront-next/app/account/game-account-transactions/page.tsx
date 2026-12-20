@@ -9,11 +9,11 @@ type Transaction = {
   platformFeeNgn:number; sellerPayoutNgn:number; status:string;
   companyBank?:{bankName:string;accountName:string;accountNumber:string};
   sellerPayout?:{bankName:string;accountName:string;accountNumber:string};
-  transferReference?:string|null; receiptEvidenceRef?:string|null; payoutReference?:string|null;
+  transferReference?:string|null; receiptEvidenceRef?:string|null; payoutReference?:string|null; refundStatus?:string|null; refundReference?:string|null;
 };
 type Message={senderRole:string;message:string;createdAt:string};
 const money=(n:number)=>new Intl.NumberFormat('en-NG',{style:'currency',currency:'NGN',maximumFractionDigits:0}).format(n);
-const labels:Record<string,string>={awaiting_transfer:'Awaiting bank transfer',awaiting_admin_payment_verification:'Awaiting admin payment verification',funds_confirmed:'Funds confirmed · transaction room open',seller_handover_complete:'Seller marked handover complete',buyer_confirmed:'Buyer confirmed receipt · admin review',disputed:'Disputed · payout paused',final_approved:'Final approval · payout pending',payout_released:'Payout released',cancelled:'Cancelled'};
+const labels:Record<string,string>={awaiting_transfer:'Awaiting bank transfer',awaiting_admin_payment_verification:'Awaiting admin payment verification',funds_confirmed:'Funds confirmed · transaction room open',seller_handover_complete:'Seller marked handover complete',buyer_confirmed:'Buyer confirmed receipt · admin review',disputed:'Disputed · payout paused',refund_pending:'Refund pending · listing held for admin review',final_approved:'Final approval · payout pending',payout_released:'Payout released',cancelled:'Cancelled'};
 
 export default function GameAccountTransactionsPage(){
  const [transactions,setTransactions]=useState<Transaction[]>([]),[selected,setSelected]=useState<Transaction|null>(null);
@@ -51,9 +51,9 @@ export default function GameAccountTransactionsPage(){
      {selected.sellerPayout&&<p><b>Your registered payout account:</b><br/>{selected.sellerPayout.bankName} · {selected.sellerPayout.accountName} · {selected.sellerPayout.accountNumber}</p>}
      {selected.status==='funds_confirmed'&&role==='seller'&&<button className="hiro-market-primary" disabled={busy} onClick={()=>action('/api/game-account-transactions/'+selected.id+'/handover-complete')}>I have completed account handover</button>}
      {selected.status==='seller_handover_complete'&&role==='buyer'&&<button className="hiro-market-primary" disabled={busy} onClick={()=>action('/api/game-account-transactions/'+selected.id+'/buyer-confirm')}>I received the account and control it</button>}
-     {!['payout_released','cancelled'].includes(selected.status)&&<form onSubmit={e=>{e.preventDefault();action('/api/game-account-transactions/'+selected.id+'/dispute',{reason:disputeReason});}}><label>Open a dispute<textarea required minLength={10} maxLength={1500} value={disputeReason} onChange={e=>setDisputeReason(e.target.value)} placeholder="Describe a problem with payment or handover."/></label><button disabled={busy||disputeReason.trim().length<10}>Pause transaction and contact admin</button></form>}
+     {['funds_confirmed','seller_handover_complete','buyer_confirmed','final_approved'].includes(selected.status)&&<form onSubmit={e=>{e.preventDefault();action('/api/game-account-transactions/'+selected.id+'/dispute',{reason:disputeReason});}}><label>Open a dispute<textarea required minLength={10} maxLength={1500} value={disputeReason} onChange={e=>setDisputeReason(e.target.value)} placeholder="Describe a problem with payment or handover."/></label><button disabled={busy||disputeReason.trim().length<10}>Pause transaction and contact admin</button></form>}
      {['funds_confirmed','seller_handover_complete','buyer_confirmed','disputed'].includes(selected.status)&&<section><h3>Private transaction room</h3><div style={{maxHeight:280,overflowY:'auto'}}>{messages.map((m,i)=><p key={i}><b>{m.senderRole}</b> · {new Date(m.createdAt).toLocaleString()}<br/>{m.message}</p>)}</div><form onSubmit={sendMessage}><label>Message the other party<textarea required maxLength={3000} value={message} onChange={e=>setMessage(e.target.value)}/></label><button disabled={busy||!message.trim()}>Send message</button></form></section>}
-     {selected.payoutReference&&<p>Admin payout reference: {selected.payoutReference}</p>}
+     {selected.refundStatus&&<p><b>Refund status:</b> {selected.refundStatus}{selected.refundReference?' · Bank reference: '+selected.refundReference:''}</p>}{selected.payoutReference&&<p>Admin payout reference: {selected.payoutReference}</p>}
     </>}
    </div>
   </section>
