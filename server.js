@@ -7,6 +7,7 @@ const { createNexusProductionPlayerCheckClient: createNexusProductionPlayerCheck
 const { ensureSupportSchema } = require("./lib/support-store");
 const { createAuthToken, hashAuthToken, consumeAuthToken } = require("./lib/auth-token-utils");
 const { normalizeEvidenceReference, evaluateListingApproval } = require("./lib/game-account-review");
+const { createPlayerVerificationToken, isRegionCompatible } = require("./lib/player-verification");
 const { ensureGameAccountSchema, listPublicGameAccountListings, createGameAccountEnquiry } = require("./lib/game-account-store");
 const { getCategory, normalizePlayerFields } = require("./lib/game-categories");
 const { ensureNexusOrderSchema, recordNexusWebhook, applyNexusOrderSnapshot } = require("./lib/nexus-order-store");
@@ -2305,7 +2306,9 @@ function createNexusProductionPlayerCheckClient() {
 }
 
 /* Customer-side MLBB account verification. Credentials stay on the server. */
-app.post("/api/nexus/player-check", async (req, res) => {
+const nexusPlayerCheckLimiter = rateLimit({ windowMs: 60 * 1000, max: 8, standardHeaders: true, legacyHeaders: false, message: { success: false, message: "Too many player checks. Wait one minute before trying again." } });
+const nexusPlayerCheckCache = new Map();
+app.post("/api/nexus/player-check", nexusPlayerCheckLimiter, async (req, res) => {
     try {
         const productId = String(req.body?.productId || "").trim();
         const deliveryData = req.body?.deliveryData;
@@ -2314,12 +2317,18 @@ app.post("/api/nexus/player-check", async (req, res) => {
         }
 
         const product = db.prepare(`
-            SELECT nexus_product_id, nexus_delivery_data_json
+            SELECT nexus_product_id, category_id, nexus_delivery_data_json,
+                   nexus_available, nexus_is_released, nexus_supplier_availability_confirmed,
+                   nexus_release_confirmed, nexus_region_confirmed, nexus_fulfilment_confirmed
             FROM products
             WHERE nexus_product_id = ? AND available = 1
             LIMIT 1
         `).get(productId);
-        if (!product) return res.status(404).json({ success: false, message: "This offer is not currently available for verification." });
+        if (!product || Number(product.nexus_available) !== 1 || Number(product.nexus_is_released) !== 1 ||
+            Number(product.nexus_supplier_availability_confirmed) !== 1 || Number(product.nexus_release_confirmed) !== 1 ||
+            Number(product.nexus_region_confirmed) !== 1 || Number(product.nexus_fulfilment_confirmed) !== 1) {
+            return res.status(404).json({ success: false, message: "This offer is not currently approved for verification." });
+        }
 
         let requiredFields = [];
         try { requiredFields = JSON.parse(product.nexus_delivery_data_json || "[]"); } catch { requiredFields = []; }
@@ -2334,9 +2343,14 @@ app.post("/api/nexus/player-check", async (req, res) => {
         const safeDeliveryData = {};
         for (const field of requiredFields) {
             if (field?.id && Object.prototype.hasOwnProperty.call(deliveryData, field.id)) {
-                safeDeliveryData[field.id] = String(deliveryData[field.id]).trim().slice(0, 100);
+                const value = String(deliveryData[field.id]).trim().slice(0, 100);
+                if (value) safeDeliveryData[field.id] = value;
             }
         }
+        const cacheKey = crypto.createHash("sha256").update(JSON.stringify({ productId, safeDeliveryData })).digest("hex");
+        const cached = nexusPlayerCheckCache.get(cacheKey);
+        if (cached && cached.expiresAt > Date.now()) return res.json(cached.payload);
+        if (cached) nexusPlayerCheckCache.delete(cacheKey);
 
         const nexus = createNexusProductionPlayerCheckClient();
         const verification = await nexus.checkPlayer(product.nexus_product_id, safeDeliveryData);
@@ -2347,20 +2361,35 @@ app.post("/api/nexus/player-check", async (req, res) => {
             return res.json({ success: true, checkStatus: "unknown", verified: null, playerName: null,
                 message: "Nexus returned an unrecognized verification status. Please retry or contact support." });
         }
-        const verified = verificationStatus === "verified";
+        let verified = verificationStatus === "verified";
         const playerName = responseData?.username || null;
+        const playerRegion = typeof responseData?.region === "string" ? responseData.region.trim() : "";
+        if (verified && !isRegionCompatible(product.category_id, playerRegion)) {
+            const expectedRegion = String(product.category_id || "").replace(/^mobile_legends_/, "").replace(/_/g, " ");
+            const payload = { success: true, checkStatus: playerRegion ? "region_mismatch" : "region_unconfirmed", verified: false, playerName: typeof playerName === "string" ? playerName.slice(0, 100) : null, region: playerRegion || null, message: playerRegion ? "The verified player region does not match this product category (" + expectedRegion + "). Choose the matching regional product." : "Nexus did not return a player region, so this regional product cannot be verified for checkout." };
+            nexusPlayerCheckCache.set(cacheKey, { payload, expiresAt: Date.now() + 5 * 60 * 1000 });
+            return res.json(payload);
+        }
+        const verificationToken = verified ? createPlayerVerificationToken({
+            productId: product.nexus_product_id, categoryId: product.category_id,
+            deliveryData: safeDeliveryData, region: playerRegion,
+            secret: process.env.SESSION_SECRET || "hiro-store-dev-secret"
+        }) : null;
         const messages = {
             verified: "Nexus found this game account. Confirm the username before continuing.",
             not_verified: "Nexus can only check the ID format for this game. Double-check your details; you may continue.",
             not_found: "Nexus could not find this account. Check the User ID and Server ID before continuing.",
             check_failed: "Nexus could not complete the check right now. This does not mean the account is invalid; you may retry or continue."
         };
-        return res.json({
+        const payload = {
             success: true, checkStatus: verificationStatus,
             verified: verified ? true : verificationStatus === "not_found" ? false : null,
             playerName: typeof playerName === "string" ? playerName.slice(0, 100) : null,
-            region: responseData?.region ?? null, message: messages[verificationStatus]
-        });
+            region: playerRegion || null, verificationToken, message: messages[verificationStatus]
+        };
+        nexusPlayerCheckCache.set(cacheKey, { payload, expiresAt: Date.now() + 5 * 60 * 1000 });
+        if (nexusPlayerCheckCache.size > 1000) nexusPlayerCheckCache.delete(nexusPlayerCheckCache.keys().next().value);
+        return res.json(payload);
     } catch (error) {
         // Log enough diagnostic context to identify local configuration/network/API failures.
         // Never log request deliveryData, Shop tokens, or other customer secrets.
