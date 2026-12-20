@@ -11,6 +11,7 @@ This document is the current source of truth for the active code. Older FZR/Pays
 
 ### Monnify payments
 - Checkout calculates the amount from server-side catalogue prices and persists the order/payment attempt before redirecting to Monnify sandbox.
+- Production session cookies use `SameSite=Lax` so the buyer's session survives Monnify's top-level return navigation; unsafe requests remain protected by CSRF tokens and origin checks.
 - A payment is marked paid only after server-side Monnify verification confirms PAID, NGN and the exact expected amount.
 - The Monnify webhook path is exempted from browser CSRF checks; webhook authenticity is still checked separately. Sandbox unsigned webhook acceptance is opt-in. Production webhook signature verification remains disabled until Monnify confirms the exact raw-body HMAC input and the environment flag is explicitly enabled.
 - Customer return verification, Admin reconciliation and a scheduled background reconciliation job are present. Admin can recheck an already-paid attempt to restore a legacy order state and retry its supplier-fulfilment callback.
