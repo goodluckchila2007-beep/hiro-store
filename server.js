@@ -13,6 +13,7 @@ const { getCategory, normalizePlayerFields } = require("./lib/game-categories");
 const { ensureNexusOrderSchema, recordNexusWebhook, applyNexusOrderSnapshot } = require("./lib/nexus-order-store");
 const { recordSupplierOrder } = require("./lib/nexus-order-store");
 const { expireUnpaidGameAccountTransactions } = require("./lib/game-account-transactions");
+const { encryptSensitiveField, decryptSensitiveField, migrateLegacySellerBankDetails } = require("./lib/sensitive-data");
 const { ensureAdminManualOrderSchema, createManualOrderIntent, updateManualOrderSubmission, listManualOrders } = require("./lib/admin-manual-order-store");
 const { ensureNexusCatalogueSchema, importNexusSnapshot, updateNexusProduct } = require("./lib/nexus-admin-catalogue");
 const nexusProductionMapping = require("./mlbb-products-mapping.json");
@@ -2008,6 +2009,8 @@ app.post("/api/admin/logout", requireAdmin, (req, res) => {
 
 
 require("./lib/game-account-transaction-routes").mountGameAccountTransactionRoutes(app, db, requireAdmin);
+const migratedSellerBankFields = migrateLegacySellerBankDetails(db);
+if (migratedSellerBankFields > 0) logger.info(`Encrypted ${migratedSellerBankFields} legacy seller payout field(s) at rest.`);
 
 /* GAME ACCOUNT MARKETPLACE — seller, buyer and admin workflow */
 app.get("/api/game-account-listings", (req, res) => {
@@ -2067,7 +2070,7 @@ app.post("/api/game-account-listings", (req, res) => {
         const now = new Date().toISOString();
         const result = db.prepare(`INSERT INTO game_account_listings
           (seller_user_id, game, title, description, asking_price_ngn, seller_phone, ownership_evidence, seller_declaration, seller_bank_name, seller_bank_account_name, seller_bank_account_number, seller_fee_bps, seller_fee_accepted, seller_fee_accepted_at, status, created_at, updated_at)
-          VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, 1000, 1, ?, 'pending', ?, ?)`).run(userId, game, title, description, price, phone, evidence, sellerBankName, sellerBankAccountName, sellerBankAccountNumber, now, now, now);
+          VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, 1000, 1, ?, 'pending', ?, ?)`).run(userId, game, title, description, price, phone, evidence, encryptSensitiveField(sellerBankName), encryptSensitiveField(sellerBankAccountName), encryptSensitiveField(sellerBankAccountNumber), now, now, now);
         const id = Number(result.lastInsertRowid), publicRef = "HIRO-ACC-" + String(id).padStart(6, "0");
         db.prepare("UPDATE game_account_listings SET public_ref = ? WHERE id = ?").run(publicRef, id);
         db.prepare(`INSERT INTO game_account_listing_events (listing_id, actor_user_id, actor_role, action, reason, created_at)
@@ -2106,7 +2109,7 @@ app.get("/api/admin/game-account-listings", requireAdmin, (req, res) => {
         return res.json({ success: true, listings: rows.map(row => ({
             id: row.id, publicRef: row.public_ref, sellerUserId: row.seller_user_id,
             sellerName: row.seller_name, sellerEmail: row.seller_email, sellerPhone: row.seller_phone,
-            sellerBankName: row.seller_bank_name || '', sellerBankAccountName: row.seller_bank_account_name || '', sellerBankAccountNumber: row.seller_bank_account_number || '',
+            sellerBankName: decryptSensitiveField(row.seller_bank_name || ''), sellerBankAccountName: decryptSensitiveField(row.seller_bank_account_name || ''), sellerBankAccountNumber: decryptSensitiveField(row.seller_bank_account_number || ''),
             game: row.game, title: row.title, description: row.description,
             askingPriceNgn: row.asking_price_ngn, ownershipEvidence: row.ownership_evidence,
             sellerDeclaration: Boolean(row.seller_declaration), identityVerified: Boolean(row.identity_verified),
