@@ -1828,7 +1828,110 @@ function requireAdmin(req, res, next) {
     next();
 }
 
-createMonnifyPaymentRoutes({
+async function fulfillPaidOrder(orderId) {
+    if (getSetting("auto_fulfillment_enabled", "1") !== "1") return { submitted: 0, skipped: "automatic fulfilment disabled" };
+    const order = db.prepare("SELECT order_id, status, paid_at, amount_charged FROM orders WHERE order_id = ?").get(orderId);
+    if (!order?.paid_at || Number(order.amount_charged || 0) <= 0 || ["Refunded", "Cancelled", "Failed"].includes(order.status)) {
+        return { submitted: 0, skipped: "order is not confirmed paid" };
+    }
+    const items = db.prepare(`
+        SELECT oi.*, p.nexus_product_id, p.supplier_price_usd AS current_supplier_price_usd,
+               p.available AS product_enabled, p.nexus_available, p.nexus_is_released,
+               p.nexus_supplier_availability_confirmed, p.nexus_release_confirmed,
+               p.nexus_region_confirmed, p.nexus_fulfilment_confirmed,
+               p.nexus_delivery_data_json
+        FROM order_items oi
+        LEFT JOIN products p ON p.category_id = oi.category_id AND p.offer_id = oi.offer_id
+        WHERE oi.order_id = ?
+        ORDER BY oi.id ASC
+    `).all(orderId);
+    let submitted = 0;
+    for (const item of items) {
+        if (!item.nexus_product_id) continue;
+        const existing = db.prepare("SELECT * FROM supplier_orders WHERE order_item_id = ? ORDER BY id DESC LIMIT 1").get(item.id);
+        if (existing) continue;
+        const approved = Number(item.product_enabled) === 1 &&
+            Number(item.nexus_available) === 1 && Number(item.nexus_is_released) === 1 &&
+            Number(item.nexus_supplier_availability_confirmed) === 1 &&
+            Number(item.nexus_release_confirmed) === 1 &&
+            Number(item.nexus_region_confirmed) === 1 &&
+            Number(item.nexus_fulfilment_confirmed) === 1;
+        if (!approved) {
+            db.prepare("UPDATE order_items SET fulfillment_status = 'Review Required', fulfillment_error = ? WHERE id = ?")
+                .run("Paid order is waiting for the required Nexus catalogue approvals. No supplier order was submitted.", item.id);
+            continue;
+        }
+        let schema = [];
+        let deliveryData = {};
+        try {
+            schema = JSON.parse(item.nexus_delivery_data_json || "[]");
+            deliveryData = JSON.parse(item.player_fields_json || "{}");
+        } catch {}
+        if (!Array.isArray(schema) || !schema.length || !deliveryData || typeof deliveryData !== "object" || Array.isArray(deliveryData)) {
+            db.prepare("UPDATE order_items SET fulfillment_status = 'Review Required', fulfillment_error = ? WHERE id = ?")
+                .run("Saved supplier delivery details are missing or invalid. No supplier order was submitted.", item.id);
+            continue;
+        }
+        const cleanDeliveryData = {};
+        let missingRequired = false;
+        for (const field of schema) {
+            if (!field?.id) continue;
+            const value = deliveryData[field.id] ?? (field.id === "server" ? deliveryData.server_id : field.id === "server_id" ? deliveryData.server : undefined);
+            if (field.required && !String(value || "").trim()) missingRequired = true;
+            if (value !== undefined && String(value).trim()) cleanDeliveryData[field.id] = String(value).trim().slice(0, 100);
+        }
+        if (missingRequired || !Object.keys(cleanDeliveryData).length) {
+            db.prepare("UPDATE order_items SET fulfillment_status = 'Review Required', fulfillment_error = ? WHERE id = ?")
+                .run("Saved supplier delivery details do not satisfy the approved Nexus delivery schema.", item.id);
+            continue;
+        }
+        const externalId = "hiro-" + String(orderId).toLowerCase() + "-" + String(item.id);
+        const amount = Number(item.quantity);
+        const maxTotalPrice = Number(item.current_supplier_price_usd || item.supplier_price_usd || 0) * amount;
+        const requestPayload = { product: item.nexus_product_id, externalId, amount, deliveryData: cleanDeliveryData, allowSplit: false };
+        const requestHash = crypto.createHash("sha256").update(JSON.stringify(requestPayload)).digest("hex");
+        try {
+            recordSupplierOrder(db, {
+                internalOrderId: orderId, orderItemId: item.id, externalId,
+                productId: item.nexus_product_id, amount, maxTotalPrice,
+                requestPayloadHash: requestHash, status: "pending"
+            });
+        } catch (error) {
+            const duplicate = db.prepare("SELECT * FROM supplier_orders WHERE order_item_id = ? ORDER BY id DESC LIMIT 1").get(item.id);
+            if (duplicate) continue;
+            throw error;
+        }
+        db.prepare("UPDATE order_items SET fulfillment_status = 'Processing', fulfillment_error = ? WHERE id = ?")
+            .run("Paid and submitted to Nexus. Waiting for supplier confirmation.", item.id);
+        try {
+            const response = await createNexusSandboxClient().createOrder({
+                product: item.nexus_product_id, externalId, amount,
+                maxTotalPrice: Number.isFinite(maxTotalPrice) && maxTotalPrice > 0 ? maxTotalPrice : undefined,
+                deliveryData: cleanDeliveryData, allowSplit: false
+            });
+            const supplier = response?.order && typeof response.order === "object" ? response.order : response;
+            if (supplier?.id != null && ["pending", "completed", "failed", "partially_completed"].includes(String(supplier.status))) {
+                applyNexusOrderSnapshot(db, externalId, { ...supplier, externalId, updatedAt: supplier.updatedAt || new Date().toISOString() });
+            }
+            submitted += 1;
+        } catch (error) {
+            const definiteRejection = Number(error.status) >= 400 && Number(error.status) < 500;
+            if (definiteRejection) {
+                db.prepare("UPDATE supplier_orders SET supplier_status = 'failed', error_code = ?, updated_at = ? WHERE external_id = ?")
+                    .run(error.errorCode || "SUPPLIER_REJECTED", new Date().toISOString(), externalId);
+                db.prepare("UPDATE order_items SET fulfillment_status = 'Failed', fulfillment_error = ? WHERE id = ?")
+                    .run(error.errorCode || "Nexus rejected the supplier order.", item.id);
+            } else {
+                db.prepare("UPDATE order_items SET fulfillment_status = 'Processing', fulfillment_error = ? WHERE id = ?")
+                    .run("Supplier submission outcome is unknown. Reconcile this external ID before any retry.", item.id);
+            }
+        }
+    }
+    db.prepare("UPDATE orders SET status = CASE WHEN status = 'Paid' THEN 'Processing' ELSE status END WHERE order_id = ? AND paid_at IS NOT NULL").run(orderId);
+    return { submitted };
+}
+
+const monnifyPaymentRoutes = createMonnifyPaymentRoutes({
     app,
     db,
     requireLogin,
@@ -1836,8 +1939,12 @@ createMonnifyPaymentRoutes({
     evaluateCheckoutRewards,
     commitCheckoutRewards,
     reverseCheckoutRewards: reverseOrderRewards,
+    onPaymentVerified: fulfillPaidOrder,
     frontendOrigin: FRONTEND_ORIGIN
 });
+setTimeout(() => monnifyPaymentRoutes.reconcilePendingPayments(20).catch(error => logger.warn("Initial Monnify reconciliation failed:", error.message)), 15000);
+setInterval(() => monnifyPaymentRoutes.reconcilePendingPayments(20).catch(error => logger.warn("Scheduled Monnify reconciliation failed:", error.message)), 5 * 60 * 1000);
+
 
 // Dedicated administrator sign-in using server-only environment credentials.
 app.post("/api/admin/login", authLimiter, async (req, res) => {
@@ -5762,6 +5869,10 @@ function expireOldPendingOrders() {
             WHERE status = 'Pending'
               AND paid_at IS NULL
               AND COALESCE(amount_charged, 0) = 0
+              AND NOT EXISTS (
+                    SELECT 1 FROM monnify_transactions mt
+                    WHERE mt.order_id = orders.order_id AND mt.status IN ('INITIALIZING', 'PENDING')
+              )
               AND datetime(created_at) <= datetime('now', '-' || ? || ' hours')
         `).all(safeExpiryHours).map(row => row.order_id);
 
@@ -5771,6 +5882,10 @@ function expireOldPendingOrders() {
             WHERE status = 'Pending'
               AND paid_at IS NULL
               AND COALESCE(amount_charged, 0) = 0
+              AND NOT EXISTS (
+                    SELECT 1 FROM monnify_transactions mt
+                    WHERE mt.order_id = orders.order_id AND mt.status IN ('INITIALIZING', 'PENDING')
+              )
               AND datetime(created_at)
                     <= datetime(
                         'now',
