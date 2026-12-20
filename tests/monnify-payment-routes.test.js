@@ -192,19 +192,20 @@ test("regional Nexus checkout requires a current token bound to exact player fie
     'mlbb:diamonds-indonesia:3', 1, 1, 1, 1, 1, 1, '[{"id":"player_id","required":true},{"id":"server","required":true}]')`).run();
   const base = await h.base;
   const item = { categoryId: "mobile_legends_indonesia", offerId: "mlbb:diamonds-indonesia:3", qty: 1,
-    playerFields: { player_id: "123456789", server: "1234" } };
+    playerFields: { player_id: "123456789", server_id: "1234" } };
+  const tokenDeliveryData = { player_id: item.playerFields.player_id, server: item.playerFields.server_id };
   const missing = await initialize(base, { items: [item] });
   assert.equal(missing.status, 409);
   assert.equal(h.db.prepare("SELECT COUNT(*) AS n FROM orders").get().n, 0);
 
   const secret = process.env.SESSION_SECRET || "hiro-store-dev-secret";
   const wrongRegionToken = createPlayerVerificationToken({ productId: item.offerId, categoryId: item.categoryId,
-    deliveryData: item.playerFields, region: "Philippines", secret });
+    deliveryData: tokenDeliveryData, region: "Philippines", secret });
   const wrongRegion = await initialize(base, { items: [{ ...item, playerVerificationToken: wrongRegionToken }] });
   assert.equal(wrongRegion.status, 409);
 
   const validToken = createPlayerVerificationToken({ productId: item.offerId, categoryId: item.categoryId,
-    deliveryData: item.playerFields, region: "Indonesia", secret });
+    deliveryData: tokenDeliveryData, region: "Indonesia", secret });
   const valid = await initialize(base, { items: [{ ...item, playerVerificationToken: validToken }] });
   assert.equal(valid.status, 200);
   assert.equal((await valid.json()).success, true);
