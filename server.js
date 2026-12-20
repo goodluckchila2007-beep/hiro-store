@@ -8,7 +8,7 @@ const { ensureSupportSchema } = require("./lib/support-store");
 const { createAuthToken, hashAuthToken, consumeAuthToken } = require("./lib/auth-token-utils");
 const { normalizeEvidenceReference, evaluateListingApproval } = require("./lib/game-account-review");
 const { createPlayerVerificationToken, isRegionCompatible } = require("./lib/player-verification");
-const { ensureGameAccountSchema, listPublicGameAccountListings, createGameAccountEnquiry } = require("./lib/game-account-store");
+const { ensureGameAccountSchema, listPublicGameAccountListings, getGameAccountListingPhoto, createGameAccountEnquiry } = require("./lib/game-account-store");
 const { getCategory, normalizePlayerFields } = require("./lib/game-categories");
 const { ensureNexusOrderSchema, recordNexusWebhook, applyNexusOrderSnapshot } = require("./lib/nexus-order-store");
 const { recordSupplierOrder } = require("./lib/nexus-order-store");
@@ -122,7 +122,7 @@ app.use(express.static(path.join(__dirname, "public"), {
 }));
 
 app.use(express.json({
-    limit: "100kb",
+    limit: "12mb",
     // Preserve original webhook bytes before JSON parsing. Nexus uses its documented
     // signature contract; Monnify raw-body HMAC verification remains disabled until
     // Monnify confirms the exact signing input (see AGENTS.md and .env.example).
@@ -2013,6 +2013,16 @@ const migratedSellerBankFields = migrateLegacySellerBankDetails(db);
 if (migratedSellerBankFields > 0) logger.info(`Encrypted ${migratedSellerBankFields} legacy seller payout field(s) at rest.`);
 
 /* GAME ACCOUNT MARKETPLACE — seller, buyer and admin workflow */
+app.get("/api/game-account-listings/:id/photos/:photoId", (req, res) => {
+    const listingId = Number(req.params.id), photoId = Number(req.params.photoId);
+    if (!Number.isSafeInteger(listingId) || listingId < 1 || !Number.isSafeInteger(photoId) || photoId < 1) return res.status(404).end();
+    const photo = getGameAccountListingPhoto(db, listingId, photoId);
+    if (!photo) return res.status(404).end();
+    res.setHeader("Content-Type", photo.mimeType);
+    res.setHeader("Cache-Control", "public, max-age=3600, immutable");
+    return res.send(photo.imageData);
+});
+
 app.get("/api/game-account-listings", (req, res) => {
     try {
         const listings = listPublicGameAccountListings(db);
@@ -2055,12 +2065,32 @@ app.post("/api/game-account-listings", (req, res) => {
         const price = Number(req.body?.askingPriceNgn);
         const phone = String(req.body?.sellerPhone || "").trim().slice(0, 40);
         const evidence = String(req.body?.ownershipEvidence || "").trim().slice(0, 2000);
+        const skinCount = Number(req.body?.skinCount);
+        const highestRank = String(req.body?.highestRank || "").trim().slice(0, 80);
+        const accountRegion = String(req.body?.accountRegion || "").trim().slice(0, 60);
+        const rawPhotos = req.body?.photos;
+        if (!Array.isArray(rawPhotos) || rawPhotos.length < 4 || rawPhotos.length > 5) return res.status(400).json({ success: false, message: "Upload 4 or 5 clear account screenshots." });
+        const listingPhotos = [];
+        let totalPhotoBytes = 0;
+        for (const photo of rawPhotos) {
+            const match = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/.exec(String(photo?.dataUrl || ""));
+            if (!match) return res.status(400).json({ success: false, message: "Each listing photo must be a JPEG, PNG or WebP image." });
+            const mimeType = match[1];
+            const imageData = Buffer.from(match[2], "base64");
+            const validSignature = mimeType === "image/jpeg" ? imageData[0] === 0xff && imageData[1] === 0xd8 && imageData[2] === 0xff
+                : mimeType === "image/png" ? imageData.subarray(0, 8).equals(Buffer.from([137,80,78,71,13,10,26,10]))
+                : imageData.toString("ascii", 0, 4) === "RIFF" && imageData.toString("ascii", 8, 12) === "WEBP";
+            if (!imageData.length || imageData.length > 1024 * 1024 || !validSignature) return res.status(400).json({ success: false, message: "Each photo must be a valid image no larger than 1 MB." });
+            totalPhotoBytes += imageData.length;
+            if (totalPhotoBytes > 5 * 1024 * 1024) return res.status(400).json({ success: false, message: "The combined listing photos must be 5 MB or smaller." });
+            listingPhotos.push({ mimeType, imageData });
+        }
         const sellerBankName = String(req.body?.sellerBankName || "").trim().slice(0, 100);
         const sellerBankAccountName = String(req.body?.sellerBankAccountName || "").trim().slice(0, 120);
         const sellerBankAccountNumber = String(req.body?.sellerBankAccountNumber || "").replace(/\s+/g, "").slice(0, 30);
         const sellerFeeAccepted = req.body?.sellerFeeAccepted === true && Number(req.body?.sellerFeeBps) === 1000;
         const sellerIdentity = db.prepare("SELECT name FROM users WHERE id = ?").get(userId);
-        if (!game || !title || !description || !phone || !evidence || !sellerBankName || !sellerBankAccountName || !/^\d{10,30}$/.test(sellerBankAccountNumber) || !sellerFeeAccepted || req.body?.sellerDeclaration !== true)
+        if (!game || !title || !description || !phone || !evidence || !highestRank || !accountRegion || !Number.isSafeInteger(skinCount) || skinCount < 0 || skinCount > 100000 || !sellerBankName || !sellerBankAccountName || !/^\d{10,30}$/.test(sellerBankAccountNumber) || !sellerFeeAccepted || req.body?.sellerDeclaration !== true)
             return res.status(400).json({ success: false, message: "Complete all listing and private payout details, accept the 10% seller fee and confirm the seller declaration." });
         if (sellerBankAccountName.toLowerCase() !== String(sellerIdentity?.name || "").trim().toLowerCase())
             return res.status(400).json({ success: false, message: "The payout account name must match your customer profile name. Admin will still verify the name during manual KYC review." });
@@ -2069,10 +2099,12 @@ app.post("/api/game-account-listings", (req, res) => {
         if (phone.length < 7) return res.status(400).json({ success: false, message: "Enter a valid contact phone number." });
         const now = new Date().toISOString();
         const result = db.prepare(`INSERT INTO game_account_listings
-          (seller_user_id, game, title, description, asking_price_ngn, seller_phone, ownership_evidence, seller_declaration, seller_bank_name, seller_bank_account_name, seller_bank_account_number, seller_fee_bps, seller_fee_accepted, seller_fee_accepted_at, status, created_at, updated_at)
-          VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, 1000, 1, ?, 'pending', ?, ?)`).run(userId, game, title, description, price, phone, evidence, encryptSensitiveField(sellerBankName), encryptSensitiveField(sellerBankAccountName), encryptSensitiveField(sellerBankAccountNumber), now, now, now);
+          (seller_user_id, game, title, description, asking_price_ngn, seller_phone, ownership_evidence, seller_declaration, seller_bank_name, seller_bank_account_name, seller_bank_account_number, seller_fee_bps, seller_fee_accepted, seller_fee_accepted_at, skin_count, highest_rank, account_region, status, created_at, updated_at)
+          VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, 1000, 1, ?, ?, ?, ?, 'pending', ?, ?)`).run(userId, game, title, description, price, phone, evidence, encryptSensitiveField(sellerBankName), encryptSensitiveField(sellerBankAccountName), encryptSensitiveField(sellerBankAccountNumber), now, skinCount, highestRank, accountRegion, now, now);
         const id = Number(result.lastInsertRowid), publicRef = "HIRO-ACC-" + String(id).padStart(6, "0");
         db.prepare("UPDATE game_account_listings SET public_ref = ? WHERE id = ?").run(publicRef, id);
+        const insertListingPhoto = db.prepare("INSERT INTO game_account_listing_photos (listing_id, mime_type, image_data, sort_order, created_at) VALUES (?, ?, ?, ?, ?)");
+        listingPhotos.forEach((photo, index) => insertListingPhoto.run(id, photo.mimeType, photo.imageData, index, now));
         db.prepare(`INSERT INTO game_account_listing_events (listing_id, actor_user_id, actor_role, action, reason, created_at)
           VALUES (?, ?, 'seller', 'submitted', 'Seller accepted 10% fee (1000 bps) and submitted listing for review', ?)`).run(id, userId, now);
         return res.status(201).json({ success: true, listing: { id, publicRef, status: "pending" }, message: "Submitted for review. The listing remains private until approved." });
@@ -2111,7 +2143,9 @@ app.get("/api/admin/game-account-listings", requireAdmin, (req, res) => {
             sellerName: row.seller_name, sellerEmail: row.seller_email, sellerPhone: row.seller_phone,
             sellerBankName: decryptSensitiveField(row.seller_bank_name || ''), sellerBankAccountName: decryptSensitiveField(row.seller_bank_account_name || ''), sellerBankAccountNumber: decryptSensitiveField(row.seller_bank_account_number || ''),
             game: row.game, title: row.title, description: row.description,
-            askingPriceNgn: row.asking_price_ngn, ownershipEvidence: row.ownership_evidence,
+            askingPriceNgn: row.asking_price_ngn, skinCount: row.skin_count, highestRank: row.highest_rank, accountRegion: row.account_region,
+            photos: db.prepare("SELECT id, mime_type AS mimeType FROM game_account_listing_photos WHERE listing_id = ? ORDER BY sort_order ASC, id ASC").all(row.id),
+            ownershipEvidence: row.ownership_evidence,
             sellerDeclaration: Boolean(row.seller_declaration), identityVerified: Boolean(row.identity_verified),
             ownershipVerified: Boolean(row.ownership_verified), transferPolicyConfirmed: Boolean(row.transfer_policy_confirmed),
             identityEvidenceRef: row.identity_evidence_ref || "", ownershipEvidenceRef: row.ownership_evidence_ref || "",
