@@ -1,68 +1,75 @@
-# Hiro Store 2.0 — Implementation Status
+# HIRO STORE — Current implementation status
 
-**Working-copy status:** first implementation milestone completed; staging verification and production cutover are not complete.
+**Repository:** `goodluckchila2007-beep/hiro-store`  
+**Working branch:** `fix/hiro-store-production-readiness`  
+**Base branch:** `feature/nexus-v3-sandbox`  
+**Local Windows path:** `C:\Users\DELL\Downloads\hiro-store`
 
-## Completed in the working copy
+This document describes the current Nexus + Monnify codebase. Older FZR/Paystack notes in archived handover documents are historical and must not be used as current setup instructions.
 
-### Backend and FZR
-- Added a single approved catalogue definition for the 10 selected FZR categories and their exact required field keys.
-- Removed the old assumption that every FZR order needs `player_id` plus `server_id`.
-- Checkout now accepts category-specific `fields`, stores the exact object on each order item, and reuses it for fulfilment retries and status polling.
-- Preserved legacy V1 player/server fields for existing MLBB order records.
-- Preserved MLBB account validation and added it to the new storefront checkout. The player/server pair must still match a successful validation before MLBB checkout.
-- Preserved the one-row-per-unit fulfilment design: a quantity of three creates three order-item rows with quantity one.
-- Added supplier status, failure reason and status-history persistence. Unknown FZR statuses are marked `Review Required` instead of being silently treated as ordinary processing.
-- FZR price sync covers all 10 approved categories. New supplier offers are imported as unavailable with a zero NGN selling price. Existing admin selling prices and availability are not overwritten by supplier refresh.
-- Added an explicit admin FZR catalogue sync action. The sync reports category-level failures and retains the last known catalogue and supplier prices when FZR is unavailable.
-- Added per-offer MLBB Global restriction text using displayed offer denomination/name matching rather than guessed offer IDs.
+## Current architecture
 
-### Customer storefront and account
-- Added a separate Next.js App Router storefront source tree in `storefront-next/`.
-- Added a responsive dark Hiro Store identity, animated hero, custom WebGL GlassFold-style shader component, CSS fallback panels, and reduced-motion handling.
-- Added all 10 selected game/region cards with visible restrictions, search, offer cards and a multi-item cart.
-- Added category-specific checkout fields, saved game account selection, MLBB validation, Paystack access-code hand-off and order verification.
-- Guest carts and player fields are held in session storage while the customer signs in.
-- Added customer account sections for overview, orders, profile editing, saved game accounts, wishlist, Hiro Coins, coupons and support access.
-- Added backend endpoints for saved game accounts and wishlist items.
-- Added a CSRF-aware frontend API client for mutating requests.
+- Customer storefront and admin: Next.js App Router in `storefront-next/`.
+- API, authentication, sessions, payment verification and supplier workflows: Express in `server.js`.
+- Database: SQLite with additive schema migrations.
+- Payments: Monnify sandbox only. Production payment credentials and cutover are not enabled.
+- Supplier: Nexus v3. Sandbox order submission is the only permitted order-write path. The production Nexus client remains read-only.
+- Catalogue: 340 mapped MLBB products across 33 categories. Supplier prices are USD; customer prices are separate NGN values.
 
-### Coupons and Hiro Coins
-- Added coupon campaigns with fixed or percentage discounts, start/end dates, minimum spend, maximum discount, total/per-customer usage limits and category restrictions.
-- Coupon reservations are associated with pending orders, committed after successful payment and released on cancellation/expiry/refund.
-- Added a Hiro Coins transaction ledger, checkout reservations, configurable earning and redemption, completion-based earning and refund/cancellation reversals.
-- Coin earning rate, naira value, redemption cap and coupon stacking are admin-configurable. The programme defaults to disabled; no conversion rate has been invented.
-- Added customer rewards wallet APIs and admin campaign/settings controls.
+## Fix batch in progress
 
-### Admin and support
-- Expanded admin product management to the 10 approved categories.
-- Added supplier region/restriction notes to product administration.
-- Improved the catalogue pricing workspace with per-category offer counts, active/priced and unpriced/unavailable summaries, offer-ID search, status filters, estimated supplier cost, estimated profit and margin beside each selling-price editor.
-- Admin API now rejects activation when an offer has no positive NGN selling price, and validates whole-number prices within a safe upper bound.
-- Added Promotions & Rewards admin workspace.
-- Added FZR catalogue sync control.
-- Added search and status filters to the existing support inbox without replacing its conversation/message system or changing its data model.
-- Applied a blue/red admin accent direction while keeping it separate from the customer storefront identity.
+### Monnify and checkout
+- Monnify webhook path is explicitly exempted from browser CSRF while checkout and admin endpoints remain protected.
+- Verified payments are reconciled on the server at startup and every five minutes, independently of the customer's browser return.
+- Admin can manually reconcile a payment by its reference.
+- Pending Monnify orders are not expired while their provider transaction remains pending; provider verification must determine the payment result.
+- Checkout records a per-unit NGN supplier-cost snapshot using the configured Nexus USD/NGN rate.
+- Confirmed payment invokes idempotent Nexus sandbox fulfilment when automatic fulfilment is enabled.
+- Customer order history distinguishes payment state from fulfilment state.
 
-## Verification completed (latest working-copy check)
+### Nexus catalogue and player verification
+- Imported products default to unavailable and unapproved.
+- Activation requires positive NGN retail price, source availability and release, and four recorded Admin approvals: supplier availability, release, region and fulfilment.
+- Admin approval requires an evidence note. Source availability/release changes, region-policy changes or delivery-schema changes disable the product and reset the relevant approval.
+- Player checks have a per-IP rate limit, five-minute result cache and 25-second client timeout.
+- Regional products require a signed, short-lived player-verification token bound to the exact product and submitted player details. The backend checks region compatibility again at checkout.
+- Editing or re-verifying cart player details invalidates the previous token.
 
-- `node --check server.js` and syntax checks for the supplied public, library and test JavaScript files passed.
-- TypeScript transpilation syntax checks passed for all 8 storefront `.ts` / `.tsx` source files. This is a syntax check, not a full type-check or Next.js production build.
-- 12 dependency-independent tests passed, covering the 10-category catalogue, category-specific account fields, unknown-category rejection, supplier status handling, MLBB Global restrictions, checkout reward calculations and local payment-fee bounds.
-- The full `npm test` command is currently blocked in this environment: 3 SQLite-backed test files cannot load `better-sqlite3` because the native dependency is not installed. Do not describe the full suite as passing until it is rerun with dependencies installed.
-- Express startup and SQLite schema smoke test completed in the earlier working-copy pass with external provider modules stubbed.
+### Account marketplace
+- Seller submissions collect 4–5 JPEG/PNG/WebP screenshots (1 MB each, 5 MB total), skin count, highest rank and account region.
+- Listing images are stored in SQLite and remain private until listing approval.
+- Seller bank payout details are encrypted at rest with AES-256-GCM. The encryption key is derived from `SESSION_SECRET`; keep that secret stable or migrate encrypted data before rotating it.
+- Unpaid account reservations expire after the configured pending-order expiry window (24 hours by default).
+- Disputes require a recorded, independently verified incoming bank credit.
+- Cancelling a verified-payment dispute enters `refund_pending`; the listing remains reserved until an Admin records the actual outgoing refund reference.
 
-## Not yet verified — do not treat as production-ready
+### Admin and reporting
+- Capital Management records NGN/USD investments and expenses, preserving the exchange rate used for each USD entry.
+- Sales revenue and supplier cost are calculated from paid orders. Profit and capital position are withheld if paid supplier items lack an NGN cost snapshot.
+- Store maintenance mode blocks checkout and account purchases.
+- Maximum quantity and automatic fulfilment settings are connected to server-side behaviour.
+- Admin has a payment reconciliation action and account-sale refund recording.
 
-- A real `next build` has not run. Installing Next.js dependencies timed out in this environment, so the storefront still needs dependency installation and a full build in a network-enabled environment.
-- The full Express HTTP runtime has not been tested with the actual dependency set in this environment; the startup smoke test used stubs for network/provider and middleware modules.
-- No live FZR API request was made. The 165 offers are imported by the runtime sync action using the configured FZR API key; the working copy does not contain a fabricated price list.
-- No Paystack sandbox payment or real webhook was run. Use test credentials and a staging callback URL before rollout.
-- The supplied project did not include a clean current SQLite database backup. Additive migrations have been smoke-tested against a V1-shaped test database, not the production database.
-- Support conversation tables are queried by the existing V1 code but their `CREATE TABLE` statements were not present in the supplied source bundle. They were intentionally not recreated or altered because the live chat system is known to work.
-- The original V1 domain/VPS reverse-proxy configuration has not been changed. A staging route for Next.js on port 3001 and the Express API must be prepared before cutover.
-- Hiro Coins remains disabled until the owner chooses earning and redemption values after reviewing contribution margins.
-- Newly imported FZR offers remain unavailable until an admin sets the NGN retail price and activates them.
+## Verification status
 
-## Production safety
+The changes above are committed to the working branch. CI must complete successfully before this batch is considered build-verified. No local database, `.env`, production site or live provider account has been modified by this remote repository work.
 
-No live website, VPS, production database, Paystack account, or FZR account was changed by this working-copy implementation. The original supplied V1 files remain the baseline in this project package. Do not deploy over the live project without a verified database backup, staging regression run and explicit production cutover approval.
+## Still required before production
+
+1. Pull the branch into a clean local working copy and run the full root test suite.
+2. Run the Next.js production build and browser regression on desktop and mobile.
+3. Test Monnify sandbox success, cancellation, delayed webhook, missing webhook, duplicate webhook and wrong amount/currency.
+4. Test Nexus sandbox order submission and supplier status webhooks using sandbox products only.
+5. Restore a database backup into staging and verify all additive migrations, including bank-field encryption and listing-photo storage.
+6. Verify a legacy database migration with existing seller payout details and confirm decryption works with the stable `SESSION_SECRET`.
+7. Test seller listing submission, private pending photos, Admin review, approved public photos, account-sale payment verification, dispute, refund and payout workflows.
+8. Check profit coverage for historical orders; do not treat missing supplier costs as zero-cost items.
+9. Confirm SMTP, Nexus, Monnify, HTTPS, backups and reverse-proxy routing in staging.
+10. Obtain explicit approval before production payment credentials, production Nexus ordering or deployment are enabled.
+
+## Operational notes
+
+- Never paste provider tokens, session secrets, bank account numbers or the contents of `.env` into chat.
+- SQLite now stores account listing photos as BLOBs. Include the database and WAL state in backup/restore tests and monitor database size.
+- Production Nexus catalogue/player verification is separate from the sandbox order client. Production order creation remains disabled.
+- Keep all unverified Nexus catalogue products visibly unavailable.
