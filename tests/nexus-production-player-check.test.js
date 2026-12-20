@@ -39,3 +39,22 @@ test("production player-check client requires its production Shop credential", (
         /NEXUS_PRODUCTION_SHOP_TOKEN is required/
     );
 });
+
+test("production player-check client defaults to the documented 25-second timeout", async () => {
+    const originalTimeout = AbortSignal.timeout;
+    let capturedTimeout = null;
+    AbortSignal.timeout = milliseconds => {
+        capturedTimeout = milliseconds;
+        return new AbortController().signal;
+    };
+    try {
+        const client = createNexusProductionPlayerCheckClient({
+            shopToken: "production-shop-id:production-test-secret",
+            fetch: async () => new Response(JSON.stringify({ status: "verified" }), { status: 200 })
+        });
+        await client.checkPlayer("mlbb:diamonds-indonesia:3", { player_id: "123456", server: "1234" });
+        assert.equal(capturedTimeout, 25_000);
+    } finally {
+        AbortSignal.timeout = originalTimeout;
+    }
+});

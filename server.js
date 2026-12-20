@@ -1,6 +1,11 @@
 const path = require("path");
 const { createRewardsLedger } = require("./lib/rewards-ledger");
 const { createMonnifyPaymentRoutes } = require("./lib/monnify-payment-routes");
+const { createNexusAutoFulfillment } = require("./lib/nexus-auto-fulfillment");
+const { ensureCapitalSchema, createCapitalEntry, reverseCapitalEntry, getCapitalSummary } = require("./lib/capital-management");
+const { expireAwaitingTransferTransactions } = require("./lib/game-account-expiry");
+const { encryptField, decryptField, resolveKey, migrateSellerBankDetails } = require("./lib/field-encryption");
+const { expireOldPendingOrders: runSafePendingOrderExpiry } = require("./lib/pending-order-expiry");
 const { NexusClient, verifyNexusWebhook } = require("./lib/nexus-client");
 const { createYanjiestorePlayerChecker } = require("./lib/yanjiestore-player-checker");
 const { createNexusProductionPlayerCheckClient: createNexusProductionPlayerCheckClientFromEnvironment } = require("./lib/nexus-production-player-check");
@@ -168,6 +173,9 @@ app.use(session({
 
 const CSRF_EXEMPT = [
     "/api/webhooks/nexus/",
+    // Monnify webhook requests are authenticated inside the webhook route by
+    // its unguessable path secret, provider IP allowlist, and configured signature policy.
+    "/api/webhooks/monnify/",
     "/csrf-token",
     "/verify-email",
     "/resend-verification"
@@ -744,7 +752,7 @@ if (getSetting("usd_ngn_rate", null) === null) {
 }
 
 if (getSetting("auto_fulfillment_enabled", null) === null) {
-    setSetting("auto_fulfillment_enabled", "1");
+    setSetting("auto_fulfillment_enabled", "0");
 }
 
 if (getSetting("max_quantity", null) === null) {
@@ -753,6 +761,9 @@ if (getSetting("max_quantity", null) === null) {
 
 if (getSetting("pending_order_expiry_hours", null) === null) {
     setSetting("pending_order_expiry_hours", "24");
+}
+if (getSetting("account_transaction_expiry_hours", null) === null) {
+    setSetting("account_transaction_expiry_hours", "24");
 }
 
 if (getSetting("store_announcement", null) === null) {
@@ -1827,6 +1838,50 @@ function requireAdmin(req, res, next) {
     next();
 }
 
+ensureCapitalSchema(db);
+
+app.get("/api/admin/capital", requireAdmin, (req, res) => {
+    try {
+        return res.json({ success: true, ...getCapitalSummary(db) });
+    } catch (error) {
+        logger.error("Capital summary failed:", error.message);
+        return res.status(500).json({ success: false, message: "Unable to load Capital Management." });
+    }
+});
+
+app.post("/api/admin/capital", requireAdmin, (req, res) => {
+    try {
+        const result = createCapitalEntry(db, { ...req.body, actorUserId: req.session.userId });
+        if (!result.ok) return res.status(result.status).json({ success: false, message: result.message });
+        db.prepare("INSERT INTO admin_activity_log (admin_id, admin_email, action, method, path, created_at) SELECT id, email, ?, 'POST', '/api/admin/capital', ? FROM users WHERE id = ?")
+            .run("Created capital ledger entry " + result.entryRef, new Date().toISOString(), req.session.userId);
+        return res.status(201).json({ success: true, entry: result, message: "Capital ledger entry recorded." });
+    } catch (error) {
+        logger.error("Capital entry creation failed:", error.message);
+        return res.status(500).json({ success: false, message: "Unable to record this capital entry." });
+    }
+});
+
+app.post("/api/admin/capital/:id/reverse", requireAdmin, (req, res) => {
+    try {
+        const result = reverseCapitalEntry(db, req.params.id, req.session.userId, req.body?.reason);
+        if (!result.ok) return res.status(result.status).json({ success: false, message: result.message });
+        db.prepare("INSERT INTO admin_activity_log (admin_id, admin_email, action, method, path, created_at) SELECT id, email, ?, 'POST', ?, ? FROM users WHERE id = ?")
+            .run("Reversed capital ledger entry #" + req.params.id, "/api/admin/capital/" + req.params.id + "/reverse", new Date().toISOString(), req.session.userId);
+        return res.json({ success: true, message: "Capital entry reversed with an audit record." });
+    } catch (error) {
+        logger.error("Capital entry reversal failed:", error.message);
+        return res.status(500).json({ success: false, message: "Unable to reverse this capital entry." });
+    }
+});
+
+const nexusAutoFulfillment = createNexusAutoFulfillment({
+    db,
+    getSetting,
+    clientFactory: createNexusSandboxClient,
+    logger
+});
+
 createMonnifyPaymentRoutes({
     app,
     db,
@@ -1835,6 +1890,13 @@ createMonnifyPaymentRoutes({
     evaluateCheckoutRewards,
     commitCheckoutRewards,
     reverseCheckoutRewards: reverseOrderRewards,
+    getUsdNgnRate: () => {
+        const configured = Number(getSetting("nexus_usd_ngn_rate", ""));
+        return Number.isFinite(configured) && configured > 0 ? configured : null;
+    },
+    onPaymentConfirmed: orderId => nexusAutoFulfillment.processPaidOrder(orderId),
+    getMaxQuantity: () => getSetting("max_quantity", "20"),
+    isMaintenanceMode: () => getSetting("maintenance_mode", "0") === "1",
     frontendOrigin: FRONTEND_ORIGIN
 });
 
@@ -1898,6 +1960,16 @@ app.post("/api/admin/logout", requireAdmin, (req, res) => {
 
 
 require("./lib/game-account-transaction-routes").mountGameAccountTransactionRoutes(app, db, requireAdmin);
+migrateSellerBankDetails(db);
+const gameAccountExpiryTimer = setInterval(() => {
+    try { expireAwaitingTransferTransactions(db); } catch (error) {
+        logger.error("Game-account reservation expiry failed:", error.message);
+    }
+}, 5 * 60 * 1000);
+gameAccountExpiryTimer.unref?.();
+try { expireAwaitingTransferTransactions(db); } catch (error) {
+    logger.error("Initial game-account reservation expiry failed:", error.message);
+}
 
 /* GAME ACCOUNT MARKETPLACE — seller, buyer and admin workflow */
 app.get("/api/game-account-listings", (req, res) => {
@@ -1942,6 +2014,20 @@ app.post("/api/game-account-listings", (req, res) => {
         const price = Number(req.body?.askingPriceNgn);
         const phone = String(req.body?.sellerPhone || "").trim().slice(0, 40);
         const evidence = String(req.body?.ownershipEvidence || "").trim().slice(0, 2000);
+        const skinCount = Number(req.body?.skinCount);
+        const highestRank = String(req.body?.highestRank || "").trim().slice(0, 80);
+        const accountRegion = String(req.body?.accountRegion || "").trim().slice(0, 80);
+        const photoUrls = Array.isArray(req.body?.photoUrls) ? req.body.photoUrls.map(value => String(value || "").trim()).filter(Boolean) : [];
+        const validPhotoUrls = photoUrls.length >= 4 && photoUrls.length <= 5 &&
+            new Set(photoUrls).size === photoUrls.length && photoUrls.every(value => {
+                try {
+                    const url = new URL(value);
+                    return url.protocol === "https:" && !url.username && !url.password &&
+                        /\.(jpe?g|png|webp|avif)$/i.test(url.pathname) && value.length <= 1000;
+                } catch { return false; }
+            });
+        const bankEncryptionKey = resolveKey();
+        if (!bankEncryptionKey) return res.status(503).json({ success: false, message: "Seller payout encryption is not configured. Listing submissions are paused until the secure encryption key is installed." });
         const sellerBankName = String(req.body?.sellerBankName || "").trim().slice(0, 100);
         const sellerBankAccountName = String(req.body?.sellerBankAccountName || "").trim().slice(0, 120);
         const sellerBankAccountNumber = String(req.body?.sellerBankAccountNumber || "").replace(/\s+/g, "").slice(0, 30);
@@ -1949,6 +2035,8 @@ app.post("/api/game-account-listings", (req, res) => {
         const sellerIdentity = db.prepare("SELECT name FROM users WHERE id = ?").get(userId);
         if (!game || !title || !description || !phone || !evidence || !sellerBankName || !sellerBankAccountName || !/^\d{10,30}$/.test(sellerBankAccountNumber) || !sellerFeeAccepted || req.body?.sellerDeclaration !== true)
             return res.status(400).json({ success: false, message: "Complete all listing and private payout details, accept the 10% seller fee and confirm the seller declaration." });
+        if (!Number.isSafeInteger(skinCount) || skinCount < 0 || skinCount > 100000 || !highestRank || !accountRegion || !validPhotoUrls)
+            return res.status(400).json({ success: false, message: "Provide skin count, highest rank, account region and 4–5 secure HTTPS account photo links." });
         if (sellerBankAccountName.toLowerCase() !== String(sellerIdentity?.name || "").trim().toLowerCase())
             return res.status(400).json({ success: false, message: "The payout account name must match your customer profile name. Admin will still verify the name during manual KYC review." });
         if (!Number.isSafeInteger(price) || price < 1000 || price > 1000000000)
@@ -1956,8 +2044,12 @@ app.post("/api/game-account-listings", (req, res) => {
         if (phone.length < 7) return res.status(400).json({ success: false, message: "Enter a valid contact phone number." });
         const now = new Date().toISOString();
         const result = db.prepare(`INSERT INTO game_account_listings
-          (seller_user_id, game, title, description, asking_price_ngn, seller_phone, ownership_evidence, seller_declaration, seller_bank_name, seller_bank_account_name, seller_bank_account_number, seller_fee_bps, seller_fee_accepted, seller_fee_accepted_at, status, created_at, updated_at)
-          VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, 1000, 1, ?, 'pending', ?, ?)`).run(userId, game, title, description, price, phone, evidence, sellerBankName, sellerBankAccountName, sellerBankAccountNumber, now, now, now);
+          (seller_user_id, game, title, description, asking_price_ngn, seller_phone, ownership_evidence, seller_declaration,
+           seller_bank_name, seller_bank_account_name, seller_bank_account_number, seller_fee_bps, seller_fee_accepted, seller_fee_accepted_at,
+           skin_count, highest_rank, account_region, photos_json, status, created_at, updated_at)
+          VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, 1000, 1, ?, ?, ?, ?, ?, 'pending', ?, ?)`).run(userId, game, title, description, price, phone, evidence,
+            encryptField(sellerBankName, bankEncryptionKey), encryptField(sellerBankAccountName, bankEncryptionKey),
+            encryptField(sellerBankAccountNumber, bankEncryptionKey), now, skinCount, highestRank, accountRegion, JSON.stringify(photoUrls), now, now);
         const id = Number(result.lastInsertRowid), publicRef = "HIRO-ACC-" + String(id).padStart(6, "0");
         db.prepare("UPDATE game_account_listings SET public_ref = ? WHERE id = ?").run(publicRef, id);
         db.prepare(`INSERT INTO game_account_listing_events (listing_id, actor_user_id, actor_role, action, reason, created_at)
@@ -1974,9 +2066,9 @@ app.get("/api/account/game-account-listings", (req, res) => {
     if (!userId) return res.status(401).json({ success: false, message: "Please sign in." });
     try {
         const listings = db.prepare(`SELECT id, public_ref AS publicRef, game, title, description,
-          asking_price_ngn AS askingPriceNgn, status, review_reason AS reviewReason,
+          asking_price_ngn AS askingPriceNgn, skin_count AS skinCount, highest_rank AS highestRank, account_region AS accountRegion, photos_json AS photosJson, status, review_reason AS reviewReason,
           created_at AS createdAt, updated_at AS updatedAt
-          FROM game_account_listings WHERE seller_user_id = ? ORDER BY created_at DESC`).all(userId);
+          FROM game_account_listings WHERE seller_user_id = ? ORDER BY created_at DESC`).all(userId).map(row => { let photos = []; try { photos = JSON.parse(row.photosJson || '[]'); } catch {} return { ...row, photos: Array.isArray(photos) ? photos : [], photosJson: undefined }; });
         return res.json({ success: true, listings });
     } catch (error) {
         logger.error("Seller listings lookup error:", error.message);
@@ -1996,9 +2088,9 @@ app.get("/api/admin/game-account-listings", requireAdmin, (req, res) => {
         return res.json({ success: true, listings: rows.map(row => ({
             id: row.id, publicRef: row.public_ref, sellerUserId: row.seller_user_id,
             sellerName: row.seller_name, sellerEmail: row.seller_email, sellerPhone: row.seller_phone,
-            sellerBankName: row.seller_bank_name || '', sellerBankAccountName: row.seller_bank_account_name || '', sellerBankAccountNumber: row.seller_bank_account_number || '',
+            sellerBankName: decryptField(row.seller_bank_name) || '', sellerBankAccountName: decryptField(row.seller_bank_account_name) || '', sellerBankAccountNumber: decryptField(row.seller_bank_account_number) || '',
             game: row.game, title: row.title, description: row.description,
-            askingPriceNgn: row.asking_price_ngn, ownershipEvidence: row.ownership_evidence,
+            askingPriceNgn: row.asking_price_ngn, skinCount: row.skin_count, highestRank: row.highest_rank, accountRegion: row.account_region, photos: (() => { try { const value = JSON.parse(row.photos_json || '[]'); return Array.isArray(value) ? value : []; } catch { return []; } })(), ownershipEvidence: row.ownership_evidence,
             sellerDeclaration: Boolean(row.seller_declaration), identityVerified: Boolean(row.identity_verified),
             ownershipVerified: Boolean(row.ownership_verified), transferPolicyConfirmed: Boolean(row.transfer_policy_confirmed),
             identityEvidenceRef: row.identity_evidence_ref || "", ownershipEvidenceRef: row.ownership_evidence_ref || "",
@@ -2032,6 +2124,12 @@ app.patch("/api/admin/game-account-listings/:id", requireAdmin, (req, res) => {
         const ownershipRef = normalizeEvidenceReference(checks.ownershipEvidenceRef ?? listing.ownership_evidence_ref);
         const transferRef = normalizeEvidenceReference(checks.transferPolicyEvidenceRef ?? listing.transfer_policy_evidence_ref);
         if (status === "approved") {
+            let listingPhotos = [];
+            try { listingPhotos = JSON.parse(listing.photos_json || "[]"); } catch {}
+            if (!Number.isSafeInteger(Number(listing.skin_count)) || !listing.highest_rank || !listing.account_region ||
+                !Array.isArray(listingPhotos) || listingPhotos.length < 4 || listingPhotos.length > 5) {
+                return res.status(409).json({ success: false, message: "Approval blocked. Listing must include skin count, highest rank, account region and 4–5 photos." });
+            }
             const approval = evaluateListingApproval({
                 identityVerified: identity, ownershipVerified: ownership, transferPolicyConfirmed: transfer,
                 identityEvidenceRef: identityRef, ownershipEvidenceRef: ownershipRef, transferPolicyEvidenceRef: transferRef
@@ -2170,6 +2268,11 @@ app.patch("/api/admin/catalogue/:id", requireAdmin, (req, res) => {
             actorUserId: req.session.userId,
             retailPriceNgn: body.retailPriceNgn,
             enabled: booleanOrUndefined(body.enabled),
+            supplierAvailabilityConfirmed: booleanOrUndefined(body.supplierAvailabilityConfirmed),
+            releaseConfirmed: booleanOrUndefined(body.releaseConfirmed),
+            regionConfirmed: booleanOrUndefined(body.regionConfirmed),
+            fulfilmentConfirmed: booleanOrUndefined(body.fulfilmentConfirmed),
+            confirmationNote: body.confirmationNote,
         });
         if (result.error) return res.status(result.status).json({ success: false, message: result.error });
         return res.json({ success: true, message: "Nexus product settings saved.", product: result.product });
@@ -2192,7 +2295,26 @@ function createNexusProductionPlayerCheckClient() {
 }
 
 /* Customer-side MLBB account verification. Credentials stay on the server. */
-app.post("/api/nexus/player-check", async (req, res) => {
+const nexusPlayerCheckLimiter = rateLimit({
+    windowMs: 60 * 1000,
+    max: 12,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { success: false, message: "Too many player checks. Please wait a minute before trying again." }
+});
+const nexusPlayerCheckShopLimiter = rateLimit({
+    windowMs: 60 * 1000,
+    max: 30,
+    keyGenerator: () => "hiro-store-production-shop",
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { success: false, message: "The store has reached its Nexus player-check limit. Please retry shortly." }
+});
+const nexusPlayerCheckCache = new Map();
+const NEXUS_PLAYER_CHECK_CACHE_TTL_MS = 5 * 60 * 1000;
+const NEXUS_PLAYER_CHECK_CACHE_MAX_ENTRIES = 500;
+
+app.post("/api/nexus/player-check", nexusPlayerCheckLimiter, nexusPlayerCheckShopLimiter, async (req, res) => {
     try {
         const productId = String(req.body?.productId || "").trim();
         const deliveryData = req.body?.deliveryData;
@@ -2225,6 +2347,15 @@ app.post("/api/nexus/player-check", async (req, res) => {
             }
         }
 
+        const cacheKey = crypto.createHash("sha256")
+            .update(JSON.stringify({ productId: product.nexus_product_id, deliveryData: safeDeliveryData }))
+            .digest("hex");
+        const cached = nexusPlayerCheckCache.get(cacheKey);
+        if (cached && cached.expiresAt > Date.now()) {
+            return res.json({ ...cached.response, cacheHit: true });
+        }
+        if (cached) nexusPlayerCheckCache.delete(cacheKey);
+
         const nexus = createNexusProductionPlayerCheckClient();
         const verification = await nexus.checkPlayer(product.nexus_product_id, safeDeliveryData);
         const responseData = verification?.data && typeof verification.data === "object" ? verification.data : verification;
@@ -2242,12 +2373,23 @@ app.post("/api/nexus/player-check", async (req, res) => {
             not_found: "Nexus could not find this account. Check the User ID and Server ID before continuing.",
             check_failed: "Nexus could not complete the check right now. This does not mean the account is invalid; you may retry or continue."
         };
-        return res.json({
+        const responsePayload = {
             success: true, checkStatus: verificationStatus,
             verified: verified ? true : verificationStatus === "not_found" ? false : null,
             playerName: typeof playerName === "string" ? playerName.slice(0, 100) : null,
             region: responseData?.region ?? null, message: messages[verificationStatus]
-        });
+        };
+        if (["verified", "not_verified", "not_found"].includes(verificationStatus)) {
+            if (nexusPlayerCheckCache.size >= NEXUS_PLAYER_CHECK_CACHE_MAX_ENTRIES) {
+                const oldestKey = nexusPlayerCheckCache.keys().next().value;
+                if (oldestKey) nexusPlayerCheckCache.delete(oldestKey);
+            }
+            nexusPlayerCheckCache.set(cacheKey, {
+                response: responsePayload,
+                expiresAt: Date.now() + NEXUS_PLAYER_CHECK_CACHE_TTL_MS
+            });
+        }
+        return res.json(responsePayload);
     } catch (error) {
         // Log enough diagnostic context to identify local configuration/network/API failures.
         // Never log request deliveryData, Shop tokens, or other customer secrets.
@@ -4104,10 +4246,9 @@ app.get("/api/admin/settings", requireAdmin, (req, res) => {
             ),
 
         autoFulfillmentEnabled:
-            getSetting(
-                "auto_fulfillment_enabled",
-                "1"
-            ) === "1",
+            getSetting("auto_fulfillment_enabled", "0") === "1" &&
+            process.env.NEXUS_AUTO_FULFILLMENT_ALLOW_SANDBOX === "true",
+        autoFulfillmentAvailable: process.env.NEXUS_AUTO_FULFILLMENT_ALLOW_SANDBOX === "true",
 
         maxQuantity:
             Number(
@@ -4124,6 +4265,7 @@ app.get("/api/admin/settings", requireAdmin, (req, res) => {
                     "24"
                 )
             ),
+        accountTransactionExpiryHours: Number(getSetting("account_transaction_expiry_hours", "24")),
 
         storeAnnouncement:
             getSetting(
@@ -4183,16 +4325,11 @@ app.patch("/api/admin/settings", requireAdmin, (req, res) => {
             setSetting("usd_ngn_rate", String(rate));
         }
 
-        if (
-            typeof req.body?.autoFulfillmentEnabled ===
-            "boolean"
-        ) {
-            setSetting(
-                "auto_fulfillment_enabled",
-                req.body.autoFulfillmentEnabled
-                    ? "1"
-                    : "0"
-            );
+        if (typeof req.body?.autoFulfillmentEnabled === "boolean") {
+            if (req.body.autoFulfillmentEnabled && process.env.NEXUS_AUTO_FULFILLMENT_ALLOW_SANDBOX !== "true") {
+                return res.status(409).json({ success: false, message: "Automatic Nexus fulfilment is locked off. Set the explicit sandbox-only server flag after completing supplier and payment testing." });
+            }
+            setSetting("auto_fulfillment_enabled", req.body.autoFulfillmentEnabled ? "1" : "0");
         }
 
         if (
@@ -4244,6 +4381,14 @@ app.patch("/api/admin/settings", requireAdmin, (req, res) => {
                 "pending_order_expiry_hours",
                 String(hours)
             );
+        }
+
+        if (req.body?.accountTransactionExpiryHours !== undefined) {
+            const hours = Number(req.body.accountTransactionExpiryHours);
+            if (!Number.isFinite(hours) || hours < 1 || hours > 168) {
+                return res.status(400).json({ success: false, message: "Account transaction expiry must be between 1 and 168 hours." });
+            }
+            setSetting("account_transaction_expiry_hours", String(hours));
         }
 
         if (
@@ -4503,13 +4648,11 @@ app.get("/api/admin/analytics", requireAdmin, (req, res) => {
 
         const supplierCostRow = db.prepare(`
             SELECT
-                COALESCE(
-                    SUM(
-                        oi.supplier_cost_ngn *
-                        oi.quantity
-                    ),
-                    0
-                ) AS cost
+                COALESCE(SUM(oi.supplier_cost_ngn * oi.quantity), 0) AS cost,
+                COALESCE(SUM(CASE
+                    WHEN oi.supplier_price_usd > 0
+                      AND (oi.supplier_cost_ngn <= 0 OR oi.supplier_fx_rate IS NULL OR oi.supplier_fx_rate <= 0)
+                    THEN oi.quantity ELSE 0 END), 0) AS uncosted_units
             FROM order_items oi
             INNER JOIN orders o
                 ON o.order_id =
@@ -4729,10 +4872,11 @@ app.get("/api/admin/analytics", requireAdmin, (req, res) => {
                         oi.quantity
                     ) AS total_sell,
 
-                    SUM(
-                        oi.supplier_cost_ngn *
-                        oi.quantity
-                    ) AS total_cost
+                    SUM(oi.supplier_cost_ngn * oi.quantity) AS total_cost,
+                    SUM(CASE
+                        WHEN oi.supplier_price_usd > 0
+                          AND (oi.supplier_cost_ngn <= 0 OR oi.supplier_fx_rate IS NULL OR oi.supplier_fx_rate <= 0)
+                        THEN oi.quantity ELSE 0 END) AS uncosted_units
 
                 FROM order_items oi
 
@@ -4769,8 +4913,8 @@ app.get("/api/admin/analytics", requireAdmin, (req, res) => {
                             0
                         );
 
-                    const profit =
-                        sell - cost;
+                    const costComplete = Number(row.uncosted_units || 0) === 0;
+                    const profit = costComplete ? sell - cost : null;
 
                     return {
                         title:
@@ -4786,20 +4930,15 @@ app.get("/api/admin/analytics", requireAdmin, (req, res) => {
                             sell,
 
                         supplierPrice:
-                            cost,
+                            costComplete ? cost : null,
 
+                        uncostedUnits: Number(row.uncosted_units || 0),
                         profit,
 
                         margin:
-                            sell > 0
-                                ? Number(
-                                    (
-                                        profit /
-                                        sell *
-                                        100
-                                    ).toFixed(2)
-                                )
-                                : 0
+                            costComplete && sell > 0
+                                ? Number(((profit / sell) * 100).toFixed(2))
+                                : null
                     };
                 }
             );
@@ -4942,28 +5081,13 @@ app.get("/api/admin/analytics", requireAdmin, (req, res) => {
             ) / 100;
 
 
-        const supplierCost =
-            Number(
-                supplierCostRow.cost ||
-                0
-            );
-
-
-        const profit =
-            totalRevenue -
-            supplierCost;
-
-
-        const profitMargin =
-            totalRevenue > 0
-                ? Number(
-                    (
-                        profit /
-                        totalRevenue *
-                        100
-                    ).toFixed(2)
-                )
-                : 0;
+        const uncostedSupplierUnits = Number(supplierCostRow.uncosted_units || 0);
+        const profitDataComplete = uncostedSupplierUnits === 0;
+        const supplierCost = profitDataComplete ? Number(supplierCostRow.cost || 0) : null;
+        const profit = profitDataComplete ? totalRevenue - supplierCost : null;
+        const profitMargin = profitDataComplete && totalRevenue > 0
+            ? Number(((profit / totalRevenue) * 100).toFixed(2))
+            : null;
 
 
         const paidOrders =
@@ -5035,6 +5159,8 @@ app.get("/api/admin/analytics", requireAdmin, (req, res) => {
                     ) / 100,
 
                 supplierCost,
+                supplierCostIncompleteUnits: uncostedSupplierUnits,
+                profitDataComplete,
 
                 grossProfit:
                     profit,
@@ -5740,58 +5866,12 @@ app.get("/api/admin/session", requireAdmin, (req, res) => {
 });
 
 function expireOldPendingOrders() {
-    try {
-        const expiryHours =
-            Number(
-                getSetting(
-                    "pending_order_expiry_hours",
-                    "24"
-                )
-            );
-
-        const safeExpiryHours =
-            Number.isFinite(expiryHours) &&
-                expiryHours >= 1 &&
-                expiryHours <= 168
-                ? expiryHours
-                : 24;
-
-        const expiredOrderIds = db.prepare(`
-            SELECT order_id FROM orders
-            WHERE status = 'Pending'
-              AND paid_at IS NULL
-              AND COALESCE(amount_charged, 0) = 0
-              AND datetime(created_at) <= datetime('now', '-' || ? || ' hours')
-        `).all(safeExpiryHours).map(row => row.order_id);
-
-        const result = db.prepare(`
-            UPDATE orders
-            SET status = 'Cancelled'
-            WHERE status = 'Pending'
-              AND paid_at IS NULL
-              AND COALESCE(amount_charged, 0) = 0
-              AND datetime(created_at)
-                    <= datetime(
-                        'now',
-                        '-' || ? || ' hours'
-                    )
-        `).run(
-            safeExpiryHours
-        );
-        for (const orderId of expiredOrderIds) reverseOrderRewards(orderId, "Unpaid checkout expired");
-
-        if (result.changes > 0) {
-            logger.info(
-                `Expired ${result.changes} unpaid pending order(s) older than ${safeExpiryHours} hour(s).`
-            );
-        }
-
-    } catch (error) {
-        logger.error(
-            "Pending-order expiry failed:",
-            error.message
-        );
-    }
+    return runSafePendingOrderExpiry({
+        db,
+        getSetting,
+        reverseOrderRewards,
+        logger
+    });
 }
 
 /* =========================================================

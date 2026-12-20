@@ -15,10 +15,11 @@ type Product = {
 };
 type CartLine = { key: string; category: GameCategory; product: Product; qty: number };
 type IdentityCheck = { status: 'checking' | 'found' | 'not_found' | 'unavailable' | 'error'; message: string; nickname?: string | null; accountCountry?: string | null };
-type PlayerCheck = { status: 'checking' | 'verified' | 'not_verified' | 'not_found' | 'check_failed' | 'unsupported' | 'unknown' | 'error'; message: string; playerName?: string | null; region?: string | null };
+type PlayerCheck = { status: 'checking' | 'verified' | 'not_verified' | 'not_found' | 'check_failed' | 'unsupported' | 'unknown' | 'error'; message: string; playerName?: string | null; region?: string | null; fingerprint?: string };
 
 const API = API_BASE;
 const money = (amount: number) => new Intl.NumberFormat('en-NG', { style: 'currency', currency: 'NGN', maximumFractionDigits: 0 }).format(amount);
+const playerCheckFingerprint = (productId: string, deliveryData: Record<string, string>) => JSON.stringify([productId, Object.entries(deliveryData).sort(([a], [b]) => a.localeCompare(b))]);
 
 export default function HomePage() {
   const { toast } = useToast();
@@ -31,6 +32,7 @@ export default function HomePage() {
   const [query, setQuery] = useState('');
   const [cart, setCart] = useState<CartLine[]>([]);
   const [cartFields, setCartFields] = useState<Record<string, Record<string, string>>>({});
+  const [cartRegions, setCartRegions] = useState<Record<string, string>>({});
   const [playerChecks, setPlayerChecks] = useState<Record<string, PlayerCheck>>({});
   const [identityChecks, setIdentityChecks] = useState<Record<string, IdentityCheck>>({});
   const verificationVersion = useRef<Record<string, number>>({});
@@ -79,8 +81,9 @@ export default function HomePage() {
     if (cartLoaded) {
       sessionStorage.setItem('hiro-store-cart-v2', JSON.stringify(cart));
       sessionStorage.setItem('hiro-store-cart-fields-v2', JSON.stringify(cartFields));
+      sessionStorage.setItem('hiro-store-cart-regions-v1', JSON.stringify(cartRegions));
     }
-  }, [cart, cartFields, cartLoaded]);
+  }, [cart, cartFields, cartRegions, cartLoaded]);
 
   useEffect(() => {
     fetch(`${API}/me`, { credentials: 'include' })
@@ -150,7 +153,8 @@ export default function HomePage() {
     const version = verificationVersion.current[line.category.id] || 0;
     // The storefront labels this input "Zone / Server ID"; Nexus names the same field "server".
     const nexusDeliveryData = { ...deliveryData, server: deliveryData.server || deliveryData.server_id || '' };
-    setPlayerChecks(current => ({ ...current, [line.key]: { status: 'checking', message: 'Checking your game account with Nexus…' } }));
+    const fingerprint = playerCheckFingerprint(line.product.offerId, nexusDeliveryData);
+    setPlayerChecks(current => ({ ...current, [line.key]: { status: 'checking', message: 'Checking your game account with Nexus…', fingerprint } }));
     try {
       const response = await apiFetch('/api/nexus/player-check', {
         method: 'POST', credentials: 'include',
@@ -162,7 +166,7 @@ export default function HomePage() {
       if (!response.ok || !data.success) throw new Error(data.message || 'Unable to verify this game account.');
       const allowedStatuses: PlayerCheck['status'][] = ['verified', 'not_verified', 'not_found', 'check_failed', 'unsupported'];
       const status: PlayerCheck['status'] = allowedStatuses.includes(data.checkStatus) ? data.checkStatus : 'unknown';
-      const result = { status, message: String(data.message || 'Verification response received.'), playerName: data.playerName || null, region: data.region || null };
+      const result = { status, message: String(data.message || 'Verification response received.'), playerName: data.playerName || null, region: data.region || null, fingerprint };
       setPlayerChecks(current => ({ ...current, [line.key]: result }));
       if (status === 'verified') toast({ title: 'Player ID verified', description: data.playerName ? `Account name: ${data.playerName}` : result.message, kind: 'success' });
       else if (status === 'not_found') toast({ title: 'Account not found', description: result.message, kind: 'error' });
@@ -195,7 +199,11 @@ export default function HomePage() {
 
   function addSelectedToCart() {
     if (!selectedProduct || !selectedCategory || !selectedKey) return;
-    if (selectedCategory.fields.some(field => field.key === 'player_id') && !['verified', 'not_verified', 'check_failed', 'unsupported'].includes(playerChecks[selectedKey]?.status || '')) return;
+    const selectedNexusFields = { ...selectedFields, server: selectedFields.server || selectedFields.server_id || '' };
+    if (selectedCategory.fields.some(field => field.key === 'player_id') && (
+      !['verified', 'not_verified', 'check_failed', 'unsupported'].includes(playerChecks[selectedKey]?.status || '') ||
+      playerChecks[selectedKey]?.fingerprint !== playerCheckFingerprint(selectedProduct.offerId, selectedNexusFields)
+    )) return;
     const key = selectedKey;
     const line = { key, category: selectedCategory, product: selectedProduct, qty: 1 };
     setCart(current => {
@@ -204,6 +212,7 @@ export default function HomePage() {
       return [...current, line];
     });
     setCartFields(current => ({ ...current, [key]: { ...selectedFields } }));
+    setCartRegions(current => ({ ...current, [key]: current[key] || '' }));
     setLastAddedOffer(selectedProduct.offerId);
     setCartFlight(true);
     window.setTimeout(() => { setLastAddedOffer(current => current === selectedProduct.offerId ? '' : current); setCartFlight(false); }, 850);
@@ -236,10 +245,16 @@ export default function HomePage() {
 
   function applySavedGameAccount(lineKey: string, accountId: string) {
     const account = savedGameAccounts.find(item => String(item.id) === accountId);
+    const line = cart.find(item => item.key === lineKey);
+    if (line) verificationVersion.current[line.category.id] = (verificationVersion.current[line.category.id] || 0) + 1;
+    setPlayerChecks(current => { const next = { ...current }; delete next[lineKey]; return next; });
     setCartFields(values => ({ ...values, [lineKey]: account ? { ...account.fields } : {} }));
   }
 
   function updateCartField(lineKey: string, fieldKey: string, value: string) {
+    const line = cart.find(item => item.key === lineKey);
+    if (line) verificationVersion.current[line.category.id] = (verificationVersion.current[line.category.id] || 0) + 1;
+    setPlayerChecks(current => { const next = { ...current }; delete next[lineKey]; return next; });
     setCartFields(values => ({ ...values, [lineKey]: { ...(values[lineKey] || {}), [fieldKey]: value } }));
   }
 
@@ -260,12 +275,31 @@ export default function HomePage() {
     const removed = cart.find(line => line.key === key);
     setCart(lines => lines.filter(line => line.key !== key));
     if (removed) toast({ title: 'Removed from cart', description: removed.product.title, kind: 'info' });
+    setPlayerChecks(current => { const next = { ...current }; delete next[key]; return next; });
     setCartFields(fields => { const next = { ...fields }; delete next[key]; return next; });
+    setCartRegions(regions => { const next = { ...regions }; delete next[key]; return next; });
   }
 
   async function checkout(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (checkoutLoading || !cart.length) return;
+    if (cart.some(line => !/^[A-Za-z]{2}$/.test(cartRegions[line.key] || ''))) {
+      setNotice('Enter the actual two-letter country code for each game account before checkout (for example ID or PH).');
+      return;
+    }
+    const staleVerification = cart.find(line => {
+      if (!line.category.fields.some(field => field.key === 'player_id')) return false;
+      const fields = { ...(cartFields[line.key] || {}) };
+      fields.server = fields.server || fields.server_id || '';
+      const check = playerChecks[line.key];
+      return !check || !['verified', 'not_verified', 'check_failed', 'unsupported'].includes(check.status) ||
+        check.fingerprint !== playerCheckFingerprint(line.product.offerId, fields);
+    });
+    if (staleVerification) {
+      setNotice('Please re-verify the Player ID after changing or replacing account details in your cart.');
+      toast({ title: 'Player verification required', description: 'The saved verification no longer matches the current cart details.', kind: 'info' });
+      return;
+    }
     if (!authenticated) {
       setNotice('Sign in to your Hiro account before continuing to secure checkout.');
       toast({ title: 'Sign in required', description: 'Your cart is saved. Sign in to continue to payment.', kind: 'info' });
@@ -284,7 +318,7 @@ export default function HomePage() {
             const saved = { ...(cartFields[line.key] || {}) };
             if (!saved.server && saved.server_id) saved.server = saved.server_id;
             delete saved.server_id;
-            return { categoryId: line.category.id, offerId: line.product.offerId, qty: line.qty, playerFields: saved };
+            return { categoryId: line.category.id, offerId: line.product.offerId, qty: line.qty, playerFields: saved, accountRegion: cartRegions[line.key] };
           }),
           couponCode,
           coinsToRedeem
@@ -414,7 +448,7 @@ export default function HomePage() {
         <div className="section-kicker">YOUR CART / MONNIFY SANDBOX</div><h2 id="checkout-title">Your selected packs.</h2>
         {cart.length === 0 ? <div className="empty-state">Your cart is empty. Choose a game offer to get started.</div> : <form onSubmit={checkout}>
           {cart.map(line => <div className="cart-line" key={line.key}><div className="cart-line-heading"><div><b>{line.product.title}</b><small>{line.category.name} · {line.category.restriction}</small><small className="cart-restriction">{line.product.regionRestriction || line.product.supplierNote || line.category.restriction}</small></div><button type="button" onClick={() => removeCartLine(line.key)}>Remove</button></div>
-            <div className="cart-line-bottom"><label className="form-field">Quantity<input type="number" min={line.product.amountType?.type === "multiple" ? line.product.amountType.min || 1 : 1} step={line.product.amountType?.type === "multiple" ? line.product.amountType.step || 1 : 1} max="20" disabled={line.product.amountType?.type === "one"} value={line.qty} onChange={event => changeCartQuantity(line.key, Number(event.target.value))} /></label><b>{money(Number(line.product.retailPriceNgn) * line.qty)}</b></div>
+            <label className="form-field">Account country code<input required maxLength={2} pattern="[A-Za-z]{2}" value={cartRegions[line.key]||''} onChange={event=>setCartRegions(regions=>({...regions,[line.key]:event.target.value.toUpperCase().slice(0,2)}))} placeholder="e.g. ID"/><small>Enter the actual country of the game account, not the region of the selected product.</small></label><div className="cart-line-bottom"><label className="form-field">Quantity<input type="number" min={line.product.amountType?.type === "multiple" ? line.product.amountType.min || 1 : 1} step={line.product.amountType?.type === "multiple" ? line.product.amountType.step || 1 : 1} max="20" disabled={line.product.amountType?.type === "one"} value={line.qty} onChange={event => changeCartQuantity(line.key, Number(event.target.value))} /></label><b>{money(Number(line.product.retailPriceNgn) * line.qty)}</b></div>
           </div>)}
           <label className="form-field">Coupon code (optional)<input value={couponCode} onChange={event => setCouponCode(event.target.value.toUpperCase())} placeholder="Enter coupon code" /></label>
           {coinsEnabled && coinBalance > 0 && <label className="form-field">Hiro Coins to redeem (available: {coinBalance.toLocaleString('en-NG')})<input type="number" min="0" max={coinBalance} value={coinsToRedeem || ''} onChange={event => setCoinsToRedeem(Math.max(0, Math.min(coinBalance, Number(event.target.value) || 0)))} placeholder="0" /></label>}
