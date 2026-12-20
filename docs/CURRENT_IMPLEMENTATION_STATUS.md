@@ -38,7 +38,7 @@ This document is the current source of truth for the active code. Older FZR/Pays
 - Capital Management exists in the Admin UI and backend. It records NGN or USD investments/expenses, preserves the exchange rate used for each USD entry and withholds profit/capital-position figures when supplier costs are incomplete.
 
 ### Store settings
-- Maintenance mode blocks the customer homepage, Monnify checkout and new game-account purchases while leaving Admin/support access available.
+- Maintenance mode is surfaced in the customer storefront and disables checkout; the backend rejects Monnify checkout initialization and new game-account purchases while leaving Admin/support access available. The storefront remains viewable.
 - Maximum quantity is checked server-side during checkout.
 - Automatic fulfilment is controlled by the Admin setting and remains sandbox-locked.
 
