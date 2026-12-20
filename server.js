@@ -2129,6 +2129,16 @@ app.get("/api/account/game-account-listings", (req, res) => {
     }
 });
 
+app.get("/api/admin/game-account-listings/:id/photos/:photoId", requireAdmin, (req, res) => {
+    const listingId = Number(req.params.id), photoId = Number(req.params.photoId);
+    if (!Number.isSafeInteger(listingId) || listingId < 1 || !Number.isSafeInteger(photoId) || photoId < 1) return res.status(404).end();
+    const photo = db.prepare("SELECT mime_type AS mimeType, image_data AS imageData FROM game_account_listing_photos WHERE id = ? AND listing_id = ?").get(photoId, listingId);
+    if (!photo) return res.status(404).end();
+    res.setHeader("Content-Type", photo.mimeType);
+    res.setHeader("Cache-Control", "private, no-store");
+    return res.send(photo.imageData);
+});
+
 app.get("/api/admin/game-account-listings", requireAdmin, (req, res) => {
     try {
         const status = String(req.query?.status || "").trim().toLowerCase();
