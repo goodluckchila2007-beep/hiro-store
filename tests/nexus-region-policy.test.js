@@ -16,3 +16,9 @@ test("explicit supplier allow and deny lists are enforced", () => {
     assert.equal(evaluateNexusRegionCompatibility(product, "PH").status, "region_blocked");
     assert.equal(evaluateNexusRegionCompatibility(product, "SG").status, "region_not_allowed");
 });
+
+
+test("raw regionRestriction arrays are treated as restrictions, never as allowlists", () => {
+    assert.equal(evaluateNexusRegionCompatibility({ regionRestriction: ["ID"] }, "ID").status, "region_blocked");
+    assert.equal(evaluateNexusRegionCompatibility({ regionRestriction: ["ID"] }, "PH").status, "unknown_policy");
+});
