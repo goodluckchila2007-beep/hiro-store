@@ -6,6 +6,7 @@ const Database = require("better-sqlite3");
 const { ensureGameAccountSchema } = require("../lib/game-account-store");
 const { ensureGameAccountTransactionSchema, expireUnpaidGameAccountTransactions, calculateSellerSplit, createGameAccountTransaction } = require("../lib/game-account-transactions");
 const { canOpenDispute, resolveDisputeOutcome } = require("../lib/game-account-transaction-routes");
+const { canOpenDispute, resolveDisputeOutcome } = require("../lib/game-account-transaction-routes");
 
 function setup() {
     const db = new Database(":memory:");
@@ -101,6 +102,16 @@ test("transaction schema includes additive fields for manual bank-credit verific
     // Re-running the schema initializer is safe for an existing database.
     ensureGameAccountTransactionSchema(db);
     db.close();
+});
+
+test("dispute transitions cannot resume or refund without bank-verified payment", () => {
+    const unverified = { status: "disputed", payment_verified_at: null, bank_credit_reference: null };
+    assert.equal(canOpenDispute({ status: "awaiting_transfer" }), false);
+    assert.throws(() => resolveDisputeOutcome(unverified, "resume"), /independently verified/);
+    const verified = { status: "disputed", payment_verified_at: "2026-12-17T12:00:00.000Z", bank_credit_reference: "BANK-REF-1234" };
+    assert.equal(canOpenDispute(verified), true);
+    assert.deepEqual(resolveDisputeOutcome(verified, "resume"), { status: "funds_confirmed", refundStatus: "not_required", releaseListing: false });
+    assert.deepEqual(resolveDisputeOutcome(verified, "cancel"), { status: "refund_pending", refundStatus: "pending", releaseListing: false });
 });
 
 test("legacy listings gain private bank and accepted-fee snapshot columns additively", () => {
