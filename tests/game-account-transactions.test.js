@@ -89,7 +89,7 @@ test("disputes and dispute resumption require independently verified incoming ba
     const verified = { status: "funds_confirmed", payment_verified_at: "2026-12-17T12:00:00.000Z", bank_credit_reference: "BANK-REF-1234" };
     assert.equal(canOpenDispute(verified), true);
     assert.throws(() => resolveDisputeOutcome({ status: "disputed" }, "resume"), /independently verified/);
-    const disputed = { status: "disputed", ...verified };
+    const disputed = { ...verified, status: "disputed" };
     assert.equal(canOpenDispute(disputed), false);
     assert.deepEqual(resolveDisputeOutcome(disputed, "resume"), { status: "funds_confirmed", refundStatus: "not_required", releaseListing: false });
     assert.deepEqual(resolveDisputeOutcome(disputed, "cancel"), { status: "refund_pending", refundStatus: "pending", releaseListing: false });
