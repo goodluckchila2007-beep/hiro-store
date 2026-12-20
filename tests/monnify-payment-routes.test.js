@@ -73,6 +73,7 @@ function setup(options = {}) {
     app, db, requireLogin, requireAdmin,
     frontendOrigin: "http://localhost:3001",
     clientFactory: options.clientFactory || (() => client),
+    isStorefrontInMaintenance: options.isStorefrontInMaintenance || (() => false),
     createReference: () => "HIRO-TEST-000001",
     commitCheckoutRewards: () => { commitCount++; },
     onPaymentVerified: options.onPaymentVerified || (async () => { fulfillmentCount++; }),
@@ -101,6 +102,21 @@ async function initialize(base, overrides = {}) {
     })
   });
 }
+
+test("maintenance mode blocks Monnify checkout before creating an order", async t => {
+  const h = setup({ isStorefrontInMaintenance: () => true }); t.after(() => h.close());
+  const response = await initialize(await h.base);
+  assert.equal(response.status, 503);
+  assert.equal(h.db.prepare("SELECT COUNT(*) AS n FROM orders").get().n, 0);
+});
+
+test("server-side maximum quantity rejects oversized checkout requests", async t => {
+  const h = setup(); t.after(() => h.close());
+  const response = await initialize(await h.base, { items: [{ categoryId: "mobile_legends_global", offerId: "mlbb:test:pack", qty: 21,
+    playerFields: { player_id: "123456789", server: "1234" } }] });
+  assert.equal(response.status, 400);
+  assert.equal(h.db.prepare("SELECT COUNT(*) AS n FROM orders").get().n, 0);
+});
 
 test("initializes sandbox checkout from server-side product pricing and stores a pending order", async t => {
   const h = setup(); t.after(() => h.close());
