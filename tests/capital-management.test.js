@@ -24,6 +24,7 @@ test("capital entries preserve the exchange rate used and convert USD to NGN", (
 
 test("capital ledger rejects missing USD exchange rates and invalid entries", () => {
   const db = new Database(":memory:");
+  db.exec("CREATE TABLE orders (order_id TEXT PRIMARY KEY, amount_charged INTEGER, paid_at TEXT, status TEXT); CREATE TABLE order_items (id INTEGER PRIMARY KEY, order_id TEXT, supplier_price_usd REAL, supplier_cost_ngn INTEGER, quantity INTEGER);");
   ensureCapitalManagementSchema(db);
   assert.equal(createCapitalEntry(db, { entryType: "investment", currency: "USD", amount: 100, exchangeRate: 0, note: "capital" }).ok, false);
   assert.equal(createCapitalEntry(db, { entryType: "other", currency: "NGN", amount: 100, note: "capital" }).ok, false);
