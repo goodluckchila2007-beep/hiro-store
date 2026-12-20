@@ -15,8 +15,8 @@ jobs:
   nexus-tests:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
           cache: npm
@@ -24,7 +24,7 @@ jobs:
       - name: Check Express API syntax
         run: node --check server.js
       - name: Check new integration modules
-        run: node --check lib/yanjiestore-player-checker.js && node --check lib/admin-manual-order-store.js && node --check lib/nexus-order-store.js && node --check lib/monnify-payment-routes.js && node --check lib/nexus-admin-catalogue.js
+        run: node --check lib/yanjiestore-player-checker.js && node --check lib/admin-manual-order-store.js && node --check lib/nexus-order-store.js && node --check lib/monnify-payment-routes.js && node --check lib/nexus-admin-catalogue.js && node --check lib/player-verification.js && node --check lib/sensitive-data.js && node --check lib/game-account-transactions.js && node --check lib/game-account-transaction-routes.js && node --check lib/capital-management.js && node --check lib/nexus-production-player-check.js && node --check lib/payment-status.js
       - name: Run complete backend test suite
         run: npm test
       - run: npm run nexus:catalogue:validate
@@ -32,8 +32,8 @@ jobs:
   storefront-build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
           cache: npm

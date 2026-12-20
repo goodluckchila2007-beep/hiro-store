@@ -1,5 +1,7 @@
 # HIRO STORE handover — 19 December 2026
 
+> **Historical handover.** This captures the 19 December branch and PR state only. Use [CURRENT_IMPLEMENTATION_STATUS.md](CURRENT_IMPLEMENTATION_STATUS.md) for the active Nexus/Monnify implementation.
+
 Branch: `feature/yanjiestore-admin-fulfilment`  
 Base: `feature/nexus-v3-sandbox`
 

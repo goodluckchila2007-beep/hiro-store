@@ -2,20 +2,28 @@
 
 HIRO STORE is a Nigeria-first gaming marketplace for digital game top-ups and game-account listings.
 
-This README is the project's handover log. Update it after every meaningful implementation step, test run, architectural decision, or change in scope so a new ChatGPT conversation or developer can understand what is complete, what is pending, and exactly where to resume.
+This README is the project's handover log. The active implementation source of truth is `docs/CURRENT_IMPLEMENTATION_STATUS.md`; dated FZR/Paystack handovers below are historical snapshots.
 
 ## Project at a glance
 
 - **Repository:** `goodluckchila2007-beep/hiro-store`
 - **Base development branch:** `feature/nexus-v3-sandbox`.
-- **Current consolidation branch:** `fix/hiro-store-catalogue-and-checkout` (PR #5; merge pending CI).
+- **Current fix branch:** `fix/hiro-store-production-readiness` (consolidates PR #8 checkout fixes with broader production-readiness corrections; not merged).
 - **Local Windows path:** `C:\Users\DELL\Downloads\hiro-store`
-- **Customer storefront:** Next.js App Router application in `storefront-next/`.
+- **Customer storefront and admin:** Next.js App Router application in `storefront-next/`.
 - **API:** Node.js and Express in `server.js`.
-- **Data:** SQLite.
-- **Current integration approach:** the production Nexus catalogue snapshot is imported from the committed 340-product mapping. Products remain inactive until individually priced and approved; the storefront can display inactive products as non-purchasable Coming soon offers. Production Nexus order creation/fulfilment remains disabled.
-- **Payments:** Monnify sandbox checkout, payment-attempt persistence, server-side transaction verification and webhook reconciliation are implemented in PR #5. Live sandbox browser verification remains pending; no production payment is enabled.
+- **Data:** SQLite, including seller listing photos and encrypted seller payout fields.
+- **Catalogue:** 340 MLBB Nexus products across 33 categories. Products remain unavailable until source availability/release, region, fulfilment, NGN price and Admin evidence approvals are confirmed.
+- **Payments:** Monnify sandbox only. Server-side verification, scheduled/admin reconciliation and distinct payment/fulfilment status are included in the fix branch.
+- **Supplier:** verified customer payments can trigger Nexus sandbox fulfilment when enabled. Production Nexus order creation remains disabled; production catalogue/player checks are read-only.
+- **Admin:** includes catalogue approval controls, payment reconciliation, refund recording and Capital Management.
 - **Deployment:** Not approved; no deployment has been performed as part of this work.
+
+## Latest implementation batch
+
+The current fix branch addresses webhook CSRF, server-side Monnify reconciliation, supplier-cost snapshots, sandbox fulfilment after verified payment, strict Nexus activation approvals, signed regional player verification, account-sale dispute/refund safeguards, unpaid reservation expiry, seller bank-field encryption, account listing photos/profile fields, Capital Management, and maintenance/quantity/automatic-fulfilment settings.
+
+The branch is not merged or deployed. CI and local/staging regression tests must pass before merge. See `docs/CURRENT_IMPLEMENTATION_STATUS.md` for the current implementation and remaining production gates.
 
 ## Product scope and decisions
 
@@ -167,7 +175,9 @@ HIRO STORE will also allow users to submit game accounts for sale. This is a sep
 - Local environment secrets belong in the untracked root `.env`.
 - Existing legacy Paystack/payment references and historical records must be preserved unless the user explicitly approves a carefully scoped migration/removal.
 
-## Consolidated implementation in PR #5 (2026-12-19)
+## Historical implementation record — PR #5 (2026-12-19)
+
+> The following PR history and test feedback are retained for traceability. They are not the current branch status. Use `docs/CURRENT_IMPLEMENTATION_STATUS.md` and the current GitHub Actions run for present validation. Older local `git status` notes below are not instructions to alter the current working tree.
 
 PR #5: https://github.com/goodluckchila2007-beep/hiro-store/pull/5
 
@@ -178,7 +188,7 @@ PR #5: https://github.com/goodluckchila2007-beep/hiro-store/pull/5
 - Standard MLBB direct-top-up products require the supplier's `player_id` and `server` delivery fields. The storefront's Zone / Server ID input is mapped to Nexus's `server` key. The backend validates required fields against the imported product's actual `deliveryData` before calling the dedicated production read-only player-check client.
 - Products with no delivery fields (including code products) are not forced into the Player ID / Server ID flow; their separate fulfilment path remains restricted.
 - Adds Monnify sandbox checkout and payment persistence. A payment is marked paid only after server-side verification confirms the expected amount and NGN currency. Redirects and webhook payloads alone are not proof.
-- A successful Monnify payment does **not** automatically create a Nexus order. Automatic production fulfilment remains disabled.
+- A successful verified Monnify payment can submit eligible approved items to Nexus **sandbox** when Admin automatic fulfilment is enabled. Production Nexus order creation/fulfilment remains disabled.
 - Adds Admin Payments and Orders & Fulfilment workspaces, plus guarded manual Nexus sandbox-order handling.
 - Adds the Yanjiestore account identity checker as a separate workflow; it is not substituted for MLBB Nexus Player ID verification.
 - The PR preserves the merged Admin visual theme and adds full-suite backend CI plus storefront build and responsive browser checks.
@@ -201,7 +211,9 @@ PR #5: https://github.com/goodluckchila2007-beep/hiro-store/pull/5
 - Webhook end-to-end callback verification against a reachable callback remains pending.
 - Current Nexus order client remains sandbox-locked; production order creation is not approved.
 
-## Latest test feedback
+## Historical test feedback (2026-12-17)
+
+> The following results predate the current Monnify/Nexus fix branch. Rerun the full suite on the current branch before treating any result as current.
 
 User previously reported:
 - `node --test tests/nexus-client.test.js`: 7 passed, 0 failed.

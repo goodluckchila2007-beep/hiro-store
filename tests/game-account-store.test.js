@@ -3,7 +3,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const Database = require("better-sqlite3");
-const { ensureGameAccountSchema, listPublicGameAccountListings, createGameAccountEnquiry } = require("../lib/game-account-store");
+const { ensureGameAccountSchema, listPublicGameAccountListings, getGameAccountListingPhoto, getGameAccountListingPhotoForAdmin, createGameAccountEnquiry } = require("../lib/game-account-store");
 
 function setup() {
     const db = new Database(":memory:");
@@ -24,6 +24,36 @@ test("seller listings stay private until approved and public projection omits pr
     assert.equal(Object.hasOwn(publicListing, "seller_phone"), false);
     assert.equal(Object.hasOwn(publicListing, "sellerPhone"), false);
     assert.equal(Object.hasOwn(publicListing, "ownership_evidence"), false);
+    db.close();
+});
+
+test("approved account listings expose skin, rank, region and photo metadata", () => {
+    const db = setup();
+    const now = "2026-12-17T12:00:00.000Z";
+    db.prepare("INSERT INTO game_account_listings (public_ref, seller_user_id, game, title, description, asking_price_ngn, seller_phone, ownership_evidence, seller_declaration, status, skin_count, highest_rank, account_region, created_at, updated_at) VALUES (?, 1, ?, ?, ?, ?, ?, ?, 1, 'approved', ?, ?, ?, ?, ?)")
+        .run("HIRO-ACC-000009", "MLBB", "High-skin account", "Details", 75000, "+2348000000000", "Private evidence", 430, "Mythical Immortal", "Philippines", now, now);
+    const photo = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10, 1, 2, 3]);
+    db.prepare("INSERT INTO game_account_listing_photos (listing_id, mime_type, image_data, sort_order, created_at) VALUES (1, 'image/png', ?, 0, ?)").run(photo, now);
+    const [listing] = listPublicGameAccountListings(db);
+    assert.equal(listing.skinCount, 430);
+    assert.equal(listing.highestRank, "Mythical Immortal");
+    assert.equal(listing.accountRegion, "Philippines");
+    assert.equal(listing.photos.length, 1);
+    assert.equal(getGameAccountListingPhoto(db, 1, listing.photos[0].id).imageData.equals(photo), true);
+    assert.equal(getGameAccountListingPhoto(db, 1, 999), null);
+    assert.equal(Object.hasOwn(listing, "seller_phone"), false);
+    db.close();
+});
+
+test("pending listing photos are private but available to authorised admin lookup", () => {
+    const db = setup();
+    const now = "2026-12-17T12:00:00.000Z";
+    const result = db.prepare("INSERT INTO game_account_listings (public_ref, seller_user_id, game, title, description, asking_price_ngn, seller_phone, ownership_evidence, seller_declaration, status, created_at, updated_at) VALUES (?, 1, ?, ?, ?, ?, ?, ?, 1, 'pending', ?, ?)")
+        .run("HIRO-ACC-000010", "MLBB", "Pending account", "Private", 50000, "+2348000000000", "Evidence", now, now);
+    const photo = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10, 1, 2, 3]);
+    const photoId = Number(db.prepare("INSERT INTO game_account_listing_photos (listing_id, mime_type, image_data, sort_order, created_at) VALUES (?, 'image/png', ?, 0, ?)").run(result.lastInsertRowid, photo, now).lastInsertRowid);
+    assert.equal(getGameAccountListingPhoto(db, result.lastInsertRowid, photoId), null);
+    assert.equal(getGameAccountListingPhotoForAdmin(db, result.lastInsertRowid, photoId).imageData.equals(photo), true);
     db.close();
 });
 

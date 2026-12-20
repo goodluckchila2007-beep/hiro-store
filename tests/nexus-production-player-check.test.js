@@ -19,10 +19,22 @@ test("production player-check client uses the production host and Shop authoriza
 
     assert.equal(typeof client.checkPlayer, "function");
     assert.equal(client.createOrder, undefined);
-    const result = await client.checkPlayer("mlbb:diamonds-indonesia:3", {
-        player_id: "123456",
-        server: "1234"
-    });
+    const originalTimeout = AbortSignal.timeout;
+    let requestedTimeoutMs = 0;
+    AbortSignal.timeout = milliseconds => {
+        requestedTimeoutMs = milliseconds;
+        return originalTimeout(1000);
+    };
+    let result;
+    try {
+        result = await client.checkPlayer("mlbb:diamonds-indonesia:3", {
+            player_id: "123456",
+            server: "1234"
+        });
+    } finally {
+        AbortSignal.timeout = originalTimeout;
+    }
+    assert.equal(requestedTimeoutMs, 25000);
 
     assert.equal(captured.url, PRODUCTION_BASE_URL + "/api/v3/utils/player/check");
     assert.equal(captured.options.headers.Authorization, "Shop production-shop-id:production-test-secret");
