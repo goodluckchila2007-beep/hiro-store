@@ -5,6 +5,7 @@ const assert = require("node:assert/strict");
 const Database = require("better-sqlite3");
 const { ensureGameAccountSchema } = require("../lib/game-account-store");
 const { ensureGameAccountTransactionSchema, expireUnpaidGameAccountTransactions, calculateSellerSplit, createGameAccountTransaction } = require("../lib/game-account-transactions");
+const { canOpenDispute, resolveDisputeOutcome } = require("../lib/game-account-transaction-routes");
 
 function setup() {
     const db = new Database(":memory:");
@@ -54,6 +55,42 @@ test("purchase cannot start until official company bank details are configured",
     assert.equal(result.ok, false);
     assert.equal(result.status, 503);
     db.close();
+});
+
+test("unpaid account reservations expire after the configured period and release the listing", () => {
+    const db = setup();
+    const created = createGameAccountTransaction(db, {
+        listingId: 1, buyerId: 2,
+        companyBank: { bankName: "HIRO Bank", accountName: "HIRO STORE LTD", accountNumber: "1234567890" },
+        now: "2026-12-17T12:00:00.000Z"
+    });
+    assert.equal(expireUnpaidGameAccountTransactions(db, { now: "2026-12-18T13:00:00.000Z", expiryHours: 24 }), 1);
+    assert.equal(db.prepare("SELECT status FROM game_account_transactions WHERE id = ?").get(created.id).status, "cancelled");
+    assert.equal(db.prepare("SELECT status FROM game_account_listings WHERE id = 1").get().status, "approved");
+    assert.equal(db.prepare("SELECT action FROM game_account_transaction_events WHERE transaction_id = ? ORDER BY id DESC LIMIT 1").get(created.id).action, "unpaid_transaction_expired");
+    db.close();
+});
+
+test("transfer evidence prevents unpaid auto-expiry while admin verification is pending", () => {
+    const db = setup();
+    const created = createGameAccountTransaction(db, {
+        listingId: 1, buyerId: 2,
+        companyBank: { bankName: "HIRO Bank", accountName: "HIRO STORE LTD", accountNumber: "1234567890" },
+        now: "2026-12-17T12:00:00.000Z"
+    });
+    db.prepare("UPDATE game_account_transactions SET transfer_reference = ?, status = ? WHERE id = ?").run("BANK-REF-1234", "awaiting_admin_payment_verification", created.id);
+    assert.equal(expireUnpaidGameAccountTransactions(db, { now: "2026-12-20T12:00:00.000Z", expiryHours: 24 }), 0);
+    assert.equal(db.prepare("SELECT status FROM game_account_transactions WHERE id = ?").get(created.id).status, "awaiting_admin_payment_verification");
+    db.close();
+});
+
+test("disputes and dispute resumption require independently verified incoming bank credit", () => {
+    assert.equal(canOpenDispute({ status: "awaiting_transfer" }), false);
+    const verified = { status: "funds_confirmed", payment_verified_at: "2026-12-17T12:00:00.000Z", bank_credit_reference: "BANK-REF-1234" };
+    assert.equal(canOpenDispute(verified), true);
+    assert.throws(() => resolveDisputeOutcome({ status: "disputed" }, "resume"), /independently verified/);
+    assert.deepEqual(resolveDisputeOutcome({ status: "disputed", ...verified }, "resume"), { status: "funds_confirmed", refundStatus: "not_required", releaseListing: false });
+    assert.deepEqual(resolveDisputeOutcome({ status: "disputed", ...verified }, "cancel"), { status: "refund_pending", refundStatus: "pending", releaseListing: false });
 });
 
 test("transaction schema includes additive fields for manual bank-credit verification", () => {
