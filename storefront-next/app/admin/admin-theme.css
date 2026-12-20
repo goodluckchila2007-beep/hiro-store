@@ -328,3 +328,13 @@
   background:#fff;border-color:#e6ebf2;box-shadow:0 3px 14px rgba(23,43,77,.035)
 }
 .hiro-admin-shell .hiro-admin-summary-grid div{background:#f8fafd}
+
+
+.hiro-admin-listing-photos{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:12px 0}
+.hiro-admin-listing-photos img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:8px;background:#eef1f6}
+.nexus-approval-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:12px 0}
+.nexus-approval-controls label{display:flex;align-items:center;gap:8px}
+.nexus-approval-controls label:last-child{grid-column:1/-1;display:grid;gap:6px}
+.nexus-approval-controls input[type=text]{width:100%}
+@media(max-width:640px){.hiro-admin-listing-photos,.nexus-approval-controls{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
