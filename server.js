@@ -5988,7 +5988,7 @@ function expireOldPendingOrders() {
               AND COALESCE(amount_charged, 0) = 0
               AND NOT EXISTS (
                     SELECT 1 FROM monnify_transactions mt
-                    WHERE mt.order_id = orders.order_id AND mt.status IN ('INITIALIZING', 'PENDING', 'INITIALIZATION_FAILED')
+                    WHERE mt.order_id = orders.order_id AND mt.status IN ('INITIALIZING', 'PENDING', 'INITIALIZATION_FAILED', 'AMOUNT_MISMATCH', 'UNKNOWN')
               )
               AND datetime(created_at) <= datetime('now', '-' || ? || ' hours')
         `).all(safeExpiryHours).map(row => row.order_id);
@@ -6001,7 +6001,7 @@ function expireOldPendingOrders() {
               AND COALESCE(amount_charged, 0) = 0
               AND NOT EXISTS (
                     SELECT 1 FROM monnify_transactions mt
-                    WHERE mt.order_id = orders.order_id AND mt.status IN ('INITIALIZING', 'PENDING', 'INITIALIZATION_FAILED')
+                    WHERE mt.order_id = orders.order_id AND mt.status IN ('INITIALIZING', 'PENDING', 'INITIALIZATION_FAILED', 'AMOUNT_MISMATCH', 'UNKNOWN')
               )
               AND datetime(created_at)
                     <= datetime(
