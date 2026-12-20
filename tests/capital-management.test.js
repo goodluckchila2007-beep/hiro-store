@@ -51,3 +51,21 @@ test("capital profit and cash position use confirmed paid revenue and recorded N
   assert.equal(totals.capitalPositionNgn, 98000);
   db.close();
 });
+
+test("capital profit is withheld when a paid supplier item has no NGN cost snapshot", () => {
+  const db = new Database(":memory:");
+  ensureCapitalManagementSchema(db);
+  db.exec(`
+    CREATE TABLE orders (order_id TEXT PRIMARY KEY, amount_charged INTEGER, paid_at TEXT, status TEXT);
+    CREATE TABLE order_items (id INTEGER PRIMARY KEY, order_id TEXT, supplier_price_usd REAL, supplier_cost_ngn INTEGER, quantity INTEGER);
+    INSERT INTO orders VALUES ('paid-unknown-cost', 500000, '2026-12-19T10:00:00.000Z', 'Processing');
+    INSERT INTO order_items VALUES (1, 'paid-unknown-cost', 1.25, 0, 1);
+  `);
+  const totals = getCapitalManagementSummary(db).totals;
+  assert.equal(totals.profitReliable, false);
+  assert.equal(totals.uncostedSupplierItems, 1);
+  assert.equal(totals.grossProfitNgn, null);
+  assert.equal(totals.netProfitNgn, null);
+  assert.equal(totals.capitalPositionNgn, null);
+  db.close();
+});
