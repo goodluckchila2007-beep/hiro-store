@@ -2278,6 +2278,11 @@ app.patch("/api/admin/catalogue/:id", requireAdmin, (req, res) => {
             actorUserId: req.session.userId,
             retailPriceNgn: body.retailPriceNgn,
             enabled: booleanOrUndefined(body.enabled),
+            supplierAvailabilityConfirmed: booleanOrUndefined(body.supplierAvailabilityConfirmed),
+            releaseConfirmed: booleanOrUndefined(body.releaseConfirmed),
+            regionConfirmed: booleanOrUndefined(body.regionConfirmed),
+            fulfilmentConfirmed: booleanOrUndefined(body.fulfilmentConfirmed),
+            confirmationNote: body.confirmationNote
         });
         if (result.error) return res.status(result.status).json({ success: false, message: result.error });
         return res.json({ success: true, message: "Nexus product settings saved.", product: result.product });
