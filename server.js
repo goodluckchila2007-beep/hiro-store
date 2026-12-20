@@ -2092,16 +2092,27 @@ app.post("/api/game-account-listings", (req, res) => {
             return res.status(400).json({ success: false, message: "Enter an asking price between ₦1,000 and ₦1,000,000,000." });
         if (phone.length < 7) return res.status(400).json({ success: false, message: "Enter a valid contact phone number." });
         const now = new Date().toISOString();
-        const result = db.prepare(`INSERT INTO game_account_listings
-          (seller_user_id, game, title, description, asking_price_ngn, seller_phone, ownership_evidence, seller_declaration, seller_bank_name, seller_bank_account_name, seller_bank_account_number, seller_fee_bps, seller_fee_accepted, seller_fee_accepted_at, skin_count, highest_rank, account_region, status, created_at, updated_at)
-          VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, 1000, 1, ?, ?, ?, ?, 'pending', ?, ?)`).run(userId, game, title, description, price, phone, evidence, encryptSensitiveField(sellerBankName), encryptSensitiveField(sellerBankAccountName), encryptSensitiveField(sellerBankAccountNumber), now, skinCount, highestRank, accountRegion, now, now);
-        const id = Number(result.lastInsertRowid), publicRef = "HIRO-ACC-" + String(id).padStart(6, "0");
-        db.prepare("UPDATE game_account_listings SET public_ref = ? WHERE id = ?").run(publicRef, id);
-        const insertListingPhoto = db.prepare("INSERT INTO game_account_listing_photos (listing_id, mime_type, image_data, sort_order, created_at) VALUES (?, ?, ?, ?, ?)");
-        listingPhotos.forEach((photo, index) => insertListingPhoto.run(id, photo.mimeType, photo.imageData, index, now));
-        db.prepare(`INSERT INTO game_account_listing_events (listing_id, actor_user_id, actor_role, action, reason, created_at)
-          VALUES (?, ?, 'seller', 'submitted', 'Seller accepted 10% fee (1000 bps) and submitted listing for review', ?)`).run(id, userId, now);
-        return res.status(201).json({ success: true, listing: { id, publicRef, status: "pending" }, message: "Submitted for review. The listing remains private until approved." });
+        const createListing = db.transaction(() => {
+            const result = db.prepare(`INSERT INTO game_account_listings
+              (seller_user_id, game, title, description, asking_price_ngn, seller_phone, ownership_evidence,
+               seller_declaration, seller_bank_name, seller_bank_account_name, seller_bank_account_number,
+               seller_fee_bps, seller_fee_accepted, seller_fee_accepted_at, skin_count, highest_rank, account_region,
+               status, created_at, updated_at)
+              VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, 1000, 1, ?, ?, ?, ?, 'pending', ?, ?)`)
+              .run(userId, game, title, description, price, phone, evidence, encryptSensitiveField(sellerBankName),
+                encryptSensitiveField(sellerBankAccountName), encryptSensitiveField(sellerBankAccountNumber),
+                now, skinCount, highestRank, accountRegion, now, now);
+            const id = Number(result.lastInsertRowid), publicRef = "HIRO-ACC-" + String(id).padStart(6, "0");
+            db.prepare("UPDATE game_account_listings SET public_ref = ? WHERE id = ?").run(publicRef, id);
+            const insertListingPhoto = db.prepare("INSERT INTO game_account_listing_photos (listing_id, mime_type, image_data, sort_order, created_at) VALUES (?, ?, ?, ?, ?)");
+            listingPhotos.forEach((photo, index) => insertListingPhoto.run(id, photo.mimeType, photo.imageData, index, now));
+            db.prepare(`INSERT INTO game_account_listing_events (listing_id, actor_user_id, actor_role, action, reason, created_at)
+              VALUES (?, ?, 'seller', 'submitted', 'Seller accepted 10% fee (1000 bps) and submitted listing for review', ?)`)
+              .run(id, userId, now);
+            return { id, publicRef };
+        });
+        const listing = createListing();
+        return res.status(201).json({ success: true, listing: { id: listing.id, publicRef: listing.publicRef, status: "pending" }, message: "Submitted for review. The listing remains private until approved." });
     } catch (error) {
         logger.error("Game account listing submission error:", error.message);
         return res.status(500).json({ success: false, message: "Unable to submit this listing." });
