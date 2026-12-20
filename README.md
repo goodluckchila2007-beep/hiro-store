@@ -2,7 +2,7 @@
 
 HIRO STORE is a Nigeria-first gaming marketplace for digital game top-ups and game-account listings.
 
-This README is the project's handover log. Update it after every meaningful implementation step, test run, architectural decision, or change in scope so a new ChatGPT conversation or developer can understand what is complete, what is pending, and exactly where to resume.
+This README is the project's handover log. The active implementation source of truth is `docs/CURRENT_IMPLEMENTATION_STATUS.md`; dated FZR/Paystack handovers below are historical snapshots.
 
 ## Project at a glance
 
@@ -23,7 +23,7 @@ This README is the project's handover log. Update it after every meaningful impl
 
 The current fix branch addresses webhook CSRF, server-side Monnify reconciliation, supplier-cost snapshots, sandbox fulfilment after verified payment, strict Nexus activation approvals, signed regional player verification, account-sale dispute/refund safeguards, unpaid reservation expiry, seller bank-field encryption, account listing photos/profile fields, Capital Management, and maintenance/quantity/automatic-fulfilment settings.
 
-The branch is not merged or deployed. CI and local/staging regression tests must pass before merge. See `docs/IMPLEMENTATION_STATUS.md` for the current implementation and remaining production gates.
+The branch is not merged or deployed. CI and local/staging regression tests must pass before merge. See `docs/CURRENT_IMPLEMENTATION_STATUS.md` for the current implementation and remaining production gates.
 
 ## Product scope and decisions
 
@@ -186,7 +186,7 @@ PR #5: https://github.com/goodluckchila2007-beep/hiro-store/pull/5
 - Standard MLBB direct-top-up products require the supplier's `player_id` and `server` delivery fields. The storefront's Zone / Server ID input is mapped to Nexus's `server` key. The backend validates required fields against the imported product's actual `deliveryData` before calling the dedicated production read-only player-check client.
 - Products with no delivery fields (including code products) are not forced into the Player ID / Server ID flow; their separate fulfilment path remains restricted.
 - Adds Monnify sandbox checkout and payment persistence. A payment is marked paid only after server-side verification confirms the expected amount and NGN currency. Redirects and webhook payloads alone are not proof.
-- A successful Monnify payment does **not** automatically create a Nexus order. Automatic production fulfilment remains disabled.
+- A successful verified Monnify payment can submit eligible approved items to Nexus **sandbox** when Admin automatic fulfilment is enabled. Production Nexus order creation/fulfilment remains disabled.
 - Adds Admin Payments and Orders & Fulfilment workspaces, plus guarded manual Nexus sandbox-order handling.
 - Adds the Yanjiestore account identity checker as a separate workflow; it is not substituted for MLBB Nexus Player ID verification.
 - The PR preserves the merged Admin visual theme and adds full-suite backend CI plus storefront build and responsive browser checks.
