@@ -15,7 +15,8 @@ function setup(options = {}) {
       retail_price_ngn INTEGER, available INTEGER, supplier_price_usd REAL, nexus_amount_type_json TEXT,
       nexus_product_id TEXT, nexus_supplier_availability_confirmed INTEGER,
       nexus_release_confirmed INTEGER, nexus_region_confirmed INTEGER,
-      nexus_fulfilment_confirmed INTEGER, nexus_delivery_data_json TEXT
+      nexus_fulfilment_confirmed INTEGER, nexus_delivery_data_json TEXT,
+      nexus_available INTEGER, nexus_is_released INTEGER, nexus_confirmation_note TEXT
     );
     CREATE TABLE orders (
       id INTEGER PRIMARY KEY AUTOINCREMENT, order_id TEXT UNIQUE, reference TEXT UNIQUE,
@@ -43,9 +44,11 @@ function setup(options = {}) {
   db.prepare(`INSERT INTO products (
     id, category_id, offer_id, title, retail_price_ngn, available, supplier_price_usd, nexus_amount_type_json,
     nexus_product_id, nexus_supplier_availability_confirmed, nexus_release_confirmed,
-    nexus_region_confirmed, nexus_fulfilment_confirmed, nexus_delivery_data_json
+    nexus_region_confirmed, nexus_fulfilment_confirmed, nexus_delivery_data_json,
+    nexus_available, nexus_is_released, nexus_confirmation_note
   ) VALUES (1, 'mobile_legends_global', 'mlbb:test:pack', 'Test Diamonds', 2500, 1, 1.25, '{"type":"one"}',
-    'mlbb:test:pack', 1, 1, 1, 1, '[{"id":"player_id","label":"User ID","required":true},{"id":"server","label":"Server ID","required":true}]')`).run();
+    'mlbb:test:pack', 1, 1, 1, 1, '[{"id":"player_id","label":"User ID","required":true},{"id":"server","label":"Server ID","required":true}]',
+    NULL, NULL, 'Supplier availability, release, region and fulfilment evidence reviewed.')`).run();
 
   let verification = options.verification || { paymentStatus: "PENDING", amountPaid: 0, currencyCode: "NGN", transactionReference: "MNFY-TEST-1" };
   let initializedRedirectUrl = "";
