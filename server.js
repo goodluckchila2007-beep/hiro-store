@@ -2015,9 +2015,14 @@ app.post("/api/game-account-listings", (req, res) => {
         const highestRank = String(req.body?.highestRank || "").trim().slice(0, 80);
         const accountRegion = String(req.body?.accountRegion || "").trim().slice(0, 80);
         const photoUrls = Array.isArray(req.body?.photoUrls) ? req.body.photoUrls.map(value => String(value || "").trim()).filter(Boolean) : [];
-        const validPhotoUrls = photoUrls.length >= 4 && photoUrls.length <= 5 && photoUrls.every(value => {
-            try { const url = new URL(value); return url.protocol === "https:" && !url.username && !url.password && value.length <= 1000; } catch { return false; }
-        });
+        const validPhotoUrls = photoUrls.length >= 4 && photoUrls.length <= 5 &&
+            new Set(photoUrls).size === photoUrls.length && photoUrls.every(value => {
+                try {
+                    const url = new URL(value);
+                    return url.protocol === "https:" && !url.username && !url.password &&
+                        /\\.(jpe?g|png|webp|avif)$/i.test(url.pathname) && value.length <= 1000;
+                } catch { return false; }
+            });
         const bankEncryptionKey = resolveKey();
         if (!bankEncryptionKey) return res.status(503).json({ success: false, message: "Seller payout encryption is not configured. Listing submissions are paused until the secure encryption key is installed." });
         const sellerBankName = String(req.body?.sellerBankName || "").trim().slice(0, 100);
