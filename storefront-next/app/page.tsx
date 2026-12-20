@@ -43,6 +43,8 @@ export default function HomePage() {
   const [notice, setNotice] = useState('');
   const [checkoutLoading, setCheckoutLoading] = useState(false);
   const [globalNotice, setGlobalNotice] = useState('');
+  const [maxQuantity, setMaxQuantity] = useState(20);
+  const [maintenanceMode, setMaintenanceMode] = useState(false);
   const [authenticated, setAuthenticated] = useState(false);
 
   const [coinBalance, setCoinBalance] = useState(0);
@@ -83,6 +85,7 @@ export default function HomePage() {
   }, [cart, cartFields, cartLoaded]);
 
   useEffect(() => {
+    apiFetch('/api/storefront/status').then(r=>r.ok?r.json():null).then(data=>{if(!data?.success)return;setMaintenanceMode(Boolean(data.maintenanceMode));setMaxQuantity(Number.isInteger(data.maxQuantity)&&data.maxQuantity>0?data.maxQuantity:20);if(data.maintenanceMode)setGlobalNotice('HIRO STORE is temporarily in maintenance. Checkout and account purchases are paused.');else if(data.announcement)setGlobalNotice(String(data.announcement));}).catch(()=>undefined);
     fetch(`${API}/me`, { credentials: 'include' })
       .then(r => r.ok ? r.json() : null)
       .then(data => { setAuthenticated(Boolean(data?.authenticated)); if (data?.authenticated) { fetch(`${API}/api/account/rewards`, { credentials: 'include' }).then(r => r.ok ? r.json() : null).then(wallet => { setCoinBalance(Number(wallet?.coins?.balance || 0)); setCoinsEnabled(Boolean(wallet?.coins?.enabled)); }).catch(() => undefined); apiFetch('/api/account/wishlist', { credentials: 'include' }).then(r => r.ok ? r.json() : null).then(saved => { if (Array.isArray(saved?.items)) setWishlistItems(saved.items); }).catch(() => undefined); fetch(`${API}/api/account/game-accounts`, { credentials: 'include' }).then(r => r.ok ? r.json() : null).then(saved => { if (Array.isArray(saved?.accounts)) setSavedGameAccounts(saved.accounts); }).catch(() => undefined); } })
@@ -202,7 +205,7 @@ export default function HomePage() {
     const line = { key, category: selectedCategory, product: selectedProduct, qty: 1, playerVerificationToken: playerChecks[selectedKey]?.verificationToken || undefined };
     setCart(current => {
       const existing = current.find(item => item.key === key);
-      if (existing) return current.map(item => item.key === key ? { ...item, playerVerificationToken: line.playerVerificationToken, qty: selectedProduct.amountType?.type === 'one' ? 1 : Math.min(20, item.qty + (selectedProduct.amountType?.step || 1)) } : item);
+      if (existing) return current.map(item => item.key === key ? { ...item, playerVerificationToken: line.playerVerificationToken, qty: selectedProduct.amountType?.type === 'one' ? 1 : Math.min(maxQuantity, item.qty + (selectedProduct.amountType?.step || 1)) } : item);
       return [...current, line];
     });
     setCartFields(current => ({ ...current, [key]: { ...selectedFields } }));
@@ -264,9 +267,9 @@ export default function HomePage() {
       if (rule?.type === 'one') return { ...line, qty: 1 };
       const min = Math.max(1, Number(rule?.min || 1));
       const step = Math.max(1, Number(rule?.step || 1));
-      const bounded = Math.max(min, Math.min(20, Number.isFinite(qty) ? qty : min));
+      const bounded = Math.max(min, Math.min(maxQuantity, Number.isFinite(qty) ? qty : min));
       const aligned = min + Math.round((bounded - min) / step) * step;
-      return { ...line, qty: Math.max(min, Math.min(20, aligned)) };
+      return { ...line, qty: Math.max(min, Math.min(maxQuantity, aligned)) };
     }));
   }
 
@@ -280,6 +283,7 @@ export default function HomePage() {
   async function checkout(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (checkoutLoading || !cart.length) return;
+    if (maintenanceMode) { setNotice('Checkout is paused while HIRO STORE is in maintenance.'); return; }
     if (!authenticated) {
       setNotice('Sign in to your Hiro account before continuing to secure checkout.');
       toast({ title: 'Sign in required', description: 'Your cart is saved. Sign in to continue to payment.', kind: 'info' });
@@ -432,12 +436,12 @@ export default function HomePage() {
         <div className="section-kicker">YOUR CART / MONNIFY SANDBOX</div><h2 id="checkout-title">Your selected packs.</h2>
         {cart.length === 0 ? <div className="empty-state">Your cart is empty. Choose a game offer to get started.</div> : <form onSubmit={checkout}>
           {cart.map(line => <div className="cart-line" key={line.key}><div className="cart-line-heading"><div><b>{line.product.title}</b><small>{line.category.name} · {line.category.restriction}</small><small className="cart-restriction">{line.product.regionRestriction || line.product.supplierNote || line.category.restriction}</small></div><button type="button" onClick={() => removeCartLine(line.key)}>Remove</button></div><button type="button" className="verify-player-btn" onClick={() => reverifyCartLine(line)}>Reverify player details</button>
-            <div className="cart-line-bottom"><label className="form-field">Quantity<input type="number" min={line.product.amountType?.type === "multiple" ? line.product.amountType.min || 1 : 1} step={line.product.amountType?.type === "multiple" ? line.product.amountType.step || 1 : 1} max="20" disabled={line.product.amountType?.type === "one"} value={line.qty} onChange={event => changeCartQuantity(line.key, Number(event.target.value))} /></label><b>{money(Number(line.product.retailPriceNgn) * line.qty)}</b></div>
+            <div className="cart-line-bottom"><label className="form-field">Quantity<input type="number" min={line.product.amountType?.type === "multiple" ? line.product.amountType.min || 1 : 1} step={line.product.amountType?.type === "multiple" ? line.product.amountType.step || 1 : 1} max={maxQuantity} disabled={line.product.amountType?.type === "one"} value={line.qty} onChange={event => changeCartQuantity(line.key, Number(event.target.value))} /></label><b>{money(Number(line.product.retailPriceNgn) * line.qty)}</b></div>
           </div>)}
           <label className="form-field">Coupon code (optional)<input value={couponCode} onChange={event => setCouponCode(event.target.value.toUpperCase())} placeholder="Enter coupon code" /></label>
           {coinsEnabled && coinBalance > 0 && <label className="form-field">Hiro Coins to redeem (available: {coinBalance.toLocaleString('en-NG')})<input type="number" min="0" max={coinBalance} value={coinsToRedeem || ''} onChange={event => setCoinsToRedeem(Math.max(0, Math.min(coinBalance, Number(event.target.value) || 0)))} placeholder="0" /></label>}
           <div className="checkout-total"><span>Estimated total</span><b>{money(cart.reduce((sum, line) => sum + Number(line.product.retailPriceNgn) * line.qty, 0))}</b></div>
-          {notice && <p className="form-notice" role="status">{notice}</p>}<button className="primary-btn checkout-submit" type="submit" disabled={checkoutLoading || cart.length === 0}>{checkoutLoading ? "Connecting to Monnify…" : "Continue to secure payment"}</button><small className="checkout-disclaimer">Sandbox payment only. Hiro confirms payment with Monnify before marking an order paid. Supplier fulfilment is not started by this payment test.</small>
+          {notice && <p className="form-notice" role="status">{notice}</p>}<button className="primary-btn checkout-submit" type="submit" disabled={checkoutLoading || cart.length === 0 || maintenanceMode}>{maintenanceMode ? "Checkout temporarily paused" : checkoutLoading ? "Connecting to Monnify…" : "Continue to secure payment"}</button><small className="checkout-disclaimer">Sandbox payment only. Hiro confirms payment with Monnify before marking an order paid. Supplier fulfilment is not started by this payment test.</small>
         </form>}
       </>}
     </section></div>}
