@@ -1945,6 +1945,7 @@ const monnifyPaymentRoutes = createMonnifyPaymentRoutes({
     commitCheckoutRewards,
     reverseCheckoutRewards: reverseOrderRewards,
     onPaymentVerified: fulfillPaidOrder,
+    isStorefrontInMaintenance: () => getSetting("maintenance_mode", "0") === "1",
     frontendOrigin: FRONTEND_ORIGIN
 });
 setTimeout(() => monnifyPaymentRoutes.reconcilePendingPayments(20).catch(error => logger.warn("Initial Monnify reconciliation failed:", error.message)), 15000);
@@ -2010,7 +2011,7 @@ app.post("/api/admin/logout", requireAdmin, (req, res) => {
 });
 
 
-require("./lib/game-account-transaction-routes").mountGameAccountTransactionRoutes(app, db, requireAdmin);
+require("./lib/game-account-transaction-routes").mountGameAccountTransactionRoutes(app, db, requireAdmin, () => getSetting("maintenance_mode", "0") === "1");
 const migratedSellerBankFields = migrateLegacySellerBankDetails(db);
 if (migratedSellerBankFields > 0) logger.info(`Encrypted ${migratedSellerBankFields} legacy seller payout field(s) at rest.`);
 
@@ -2242,6 +2243,13 @@ app.patch("/api/admin/game-account-enquiries/:id", requireAdmin, (req, res) => {
         logger.error("Admin buyer enquiry update error:", error.message);
         return res.status(500).json({ success: false, message: "Unable to update enquiry." });
     }
+});
+
+app.get("/api/storefront/status", (req, res) => {
+    const configuredMax = Number(getSetting("max_quantity", "20"));
+    return res.json({ success: true, maintenanceMode: getSetting("maintenance_mode", "0") === "1",
+        announcement: getSetting("store_announcement", ""),
+        maxQuantity: Number.isInteger(configuredMax) && configuredMax >= 1 && configuredMax <= 100 ? configuredMax : 20 });
 });
 
 app.get("/api/admin/capital", requireAdmin, (req, res) => {
