@@ -168,6 +168,9 @@ app.use(session({
 
 const CSRF_EXEMPT = [
     "/api/webhooks/nexus/",
+    // Monnify webhook requests are authenticated inside the webhook route by
+    // its unguessable path secret, provider IP allowlist, and configured signature policy.
+    "/api/webhooks/monnify/",
     "/csrf-token",
     "/verify-email",
     "/resend-verification"
