@@ -278,6 +278,7 @@ export default function HomePage() {
       const response = await apiFetch('/api/checkout/monnify/initialize', {
         method: 'POST',
         credentials: 'include',
+        signal: AbortSignal.timeout(25000),
         headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
         body: JSON.stringify({
           items: cart.map(line => {
@@ -297,7 +298,10 @@ export default function HomePage() {
       toast({ title: 'Opening Monnify checkout', description: 'Your order is awaiting verified payment.', kind: 'success' });
       window.location.assign(data.checkoutUrl);
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Secure checkout is temporarily unavailable.';
+      const timedOut = error instanceof Error && ['TimeoutError', 'AbortError'].includes(error.name);
+      const message = timedOut
+        ? 'Checkout timed out. Check My orders before trying again to avoid a duplicate payment.'
+        : error instanceof Error ? error.message : 'Secure checkout is temporarily unavailable.';
       setNotice(message);
       toast({ title: 'Checkout unavailable', description: message, kind: 'error' });
       setCheckoutLoading(false);
