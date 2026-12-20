@@ -168,6 +168,7 @@ app.use(session({
 
 const CSRF_EXEMPT = [
     "/api/webhooks/nexus/",
+    "/api/webhooks/monnify/",
     "/csrf-token",
     "/verify-email",
     "/resend-verification"
