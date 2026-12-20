@@ -6,7 +6,6 @@ const Database = require("better-sqlite3");
 const { ensureGameAccountSchema } = require("../lib/game-account-store");
 const { ensureGameAccountTransactionSchema, expireUnpaidGameAccountTransactions, calculateSellerSplit, createGameAccountTransaction } = require("../lib/game-account-transactions");
 const { canOpenDispute, resolveDisputeOutcome } = require("../lib/game-account-transaction-routes");
-const { canOpenDispute, resolveDisputeOutcome } = require("../lib/game-account-transaction-routes");
 
 function setup() {
     const db = new Database(":memory:");
