@@ -157,6 +157,23 @@ test("keeps uncertain Monnify initialization pending and automatically reconcile
   assert.equal(h.db.prepare("SELECT amount_charged FROM orders").get().amount_charged, 250000);
 });
 
+test("unknown Monnify verification responses remain eligible for automatic recovery", async t => {
+  const h = setup(); t.after(() => h.close());
+  const base = await h.base;
+  await initialize(base);
+  h.setVerification({ paymentStatus: "UNKNOWN", amountPaid: 0, currencyCode: "NGN" });
+  const first = await h.reconcilePendingPayments(20);
+  assert.deepEqual(first, { checked: 1, paid: 0, errors: 0 });
+  assert.equal(h.db.prepare("SELECT status FROM monnify_transactions").get().status, "PENDING");
+  assert.ok(h.db.prepare("SELECT last_verified_at FROM monnify_transactions").get().last_verified_at);
+
+  h.setVerification({ paymentStatus: "PAID", amountPaid: 2500, currencyCode: "NGN", transactionReference: "MNFY-TEST-1" });
+  const second = await h.reconcilePendingPayments(20);
+  assert.equal(second.paid, 1);
+  assert.equal(h.db.prepare("SELECT status FROM monnify_transactions").get().status, "PAID");
+  assert.equal(h.db.prepare("SELECT status FROM orders").get().status, "Paid");
+});
+
 test("rejects missing required player fields before creating an order", async t => {
   const h = setup(); t.after(() => h.close());
   const response = await initialize(await h.base, { items: [{ categoryId: "mobile_legends_global", offerId: "mlbb:test:pack", qty: 1, playerFields: { player_id: "123456789" } }] });
