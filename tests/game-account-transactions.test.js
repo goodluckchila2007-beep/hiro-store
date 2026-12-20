@@ -89,8 +89,10 @@ test("disputes and dispute resumption require independently verified incoming ba
     const verified = { status: "funds_confirmed", payment_verified_at: "2026-12-17T12:00:00.000Z", bank_credit_reference: "BANK-REF-1234" };
     assert.equal(canOpenDispute(verified), true);
     assert.throws(() => resolveDisputeOutcome({ status: "disputed" }, "resume"), /independently verified/);
-    assert.deepEqual(resolveDisputeOutcome({ status: "disputed", ...verified }, "resume"), { status: "funds_confirmed", refundStatus: "not_required", releaseListing: false });
-    assert.deepEqual(resolveDisputeOutcome({ status: "disputed", ...verified }, "cancel"), { status: "refund_pending", refundStatus: "pending", releaseListing: false });
+    const disputed = { status: "disputed", ...verified };
+    assert.equal(canOpenDispute(disputed), false);
+    assert.deepEqual(resolveDisputeOutcome(disputed, "resume"), { status: "funds_confirmed", refundStatus: "not_required", releaseListing: false });
+    assert.deepEqual(resolveDisputeOutcome(disputed, "cancel"), { status: "refund_pending", refundStatus: "pending", releaseListing: false });
 });
 
 test("transaction schema includes additive fields for manual bank-credit verification", () => {
@@ -101,16 +103,6 @@ test("transaction schema includes additive fields for manual bank-credit verific
     // Re-running the schema initializer is safe for an existing database.
     ensureGameAccountTransactionSchema(db);
     db.close();
-});
-
-test("dispute transitions cannot resume or refund without bank-verified payment", () => {
-    const unverified = { status: "disputed", payment_verified_at: null, bank_credit_reference: null };
-    assert.equal(canOpenDispute({ status: "awaiting_transfer" }), false);
-    assert.throws(() => resolveDisputeOutcome(unverified, "resume"), /independently verified/);
-    const verified = { status: "disputed", payment_verified_at: "2026-12-17T12:00:00.000Z", bank_credit_reference: "BANK-REF-1234" };
-    assert.equal(canOpenDispute(verified), true);
-    assert.deepEqual(resolveDisputeOutcome(verified, "resume"), { status: "funds_confirmed", refundStatus: "not_required", releaseListing: false });
-    assert.deepEqual(resolveDisputeOutcome(verified, "cancel"), { status: "refund_pending", refundStatus: "pending", releaseListing: false });
 });
 
 test("legacy listings gain private bank and accepted-fee snapshot columns additively", () => {
