@@ -23,6 +23,7 @@ test("regional categories require exact normalized player-region compatibility",
   assert.equal(isRegionCompatible("mobile_legends_sgmy", "Singapore"), true);
   assert.equal(isRegionCompatible("mobile_legends_sgmy", "Malaysia"), true);
   assert.equal(isRegionCompatible("mobile_legends_sgmy", "Philippines"), false);
+  assert.equal(isRegionCompatible("mobile_legends_united_states", "USA"), true);
 });
 
 test("player verification token is bound to product, category and exact player details", () => {
