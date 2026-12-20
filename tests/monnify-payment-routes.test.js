@@ -229,6 +229,28 @@ test("webhook verifies with Monnify server API and safely acknowledges duplicate
   assert.equal(h.commitCount, 1);
 });
 
+test("scheduled reconciliation confirms paid orders without a customer browser return", async t => {
+  const h = setup(); t.after(() => h.close());
+  const init = await (await initialize(await h.base)).json();
+  h.setVerification({ paymentStatus: "PAID", amountPaid: 2500, currencyCode: "NGN", transactionReference: "MNFY-TEST-1" });
+  const summary = await h.reconcilePendingPayments(20);
+  assert.equal(summary.checked, 1);
+  assert.equal(summary.paid, 1);
+  assert.equal(h.db.prepare("SELECT status FROM orders WHERE order_id = ?").get(init.orderId).status, "Paid");
+  assert.equal(h.fulfillmentCount, 1);
+});
+
+test("admin can manually reconcile a payment by its reference", async t => {
+  const h = setup(); t.after(() => h.close());
+  const init = await (await initialize(await h.base)).json();
+  h.setVerification({ paymentStatus: "PAID", amountPaid: 2500, currencyCode: "NGN", transactionReference: "MNFY-TEST-1" });
+  const response = await fetch(await h.base + "/api/admin/payments/" + encodeURIComponent(init.paymentReference) + "/reconcile", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+  const data = await response.json();
+  assert.equal(response.status, 200);
+  assert.equal(data.paid, true);
+  assert.equal(h.db.prepare("SELECT status FROM orders WHERE order_id = ?").get(init.orderId).status, "Paid");
+});
+
 test("Admin payment report returns only recorded payment metadata", async t => {
   const h = setup(); t.after(() => h.close());
   const base = await h.base;
