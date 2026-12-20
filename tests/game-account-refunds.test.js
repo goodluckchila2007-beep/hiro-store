@@ -30,6 +30,7 @@ async function setup() {
       payment_verification_note='Matched the incoming transfer in the bank statement.' WHERE id=?`).run(created.id);
     const app = express();
     app.use(express.json());
+    app.use((req,res,next)=>{req.session={userId:Number(req.headers["x-user-id"]||0)};next();});
     const requireAdmin = (req,res,next) => { req.session = { userId:99 }; next(); };
     mountGameAccountTransactionRoutes(app,db,requireAdmin);
     const server = app.listen(0);
@@ -40,8 +41,23 @@ async function setup() {
 test("buyer refund request requires verified incoming funds and admin confirms only with bank refund evidence", async t => {
     const h = await setup(); t.after(()=>h.close());
     const request = await fetch(h.base+"/api/game-account-transactions/"+h.id+"/refund-request",{
-      method:"POST",headers:{"Content-Type":"application/json","Cookie":"connect.sid=buyer-session"},body:JSON.stringify({reason:"Seller has not completed the agreed handover."})
+      method:"POST",headers:{"Content-Type":"application/json","x-user-id":"2"},body:JSON.stringify({reason:"Seller has not completed the agreed handover."})
     });
-    // Participant identity is session-backed; use a lightweight middleware shim below for this route test.
-    assert.equal(request.status,401);
+    assert.equal(request.status,200);
+    assert.equal(h.db.prepare("SELECT refund_status FROM game_account_transactions WHERE id=?").get(h.id).refund_status,"requested");
+
+    const missingReference = await fetch(h.base+"/api/admin/game-account-transactions/"+h.id,{
+      method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"confirm_refund",refundNote:"Confirmed bank refund transfer."})
+    });
+    assert.equal(missingReference.status,409);
+    assert.equal(h.db.prepare("SELECT status FROM game_account_transactions WHERE id=?").get(h.id).status,"funds_confirmed");
+
+    const confirmed = await fetch(h.base+"/api/admin/game-account-transactions/"+h.id,{
+      method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"confirm_refund",refundReference:"MP-REFUND-9988",refundNote:"Outgoing bank debit matched in statement."})
+    });
+    assert.equal(confirmed.status,200);
+    assert.equal(h.db.prepare("SELECT status FROM game_account_transactions WHERE id=?").get(h.id).status,"refunded");
+    assert.equal(h.db.prepare("SELECT status FROM game_account_listings WHERE id=1").get().status,"approved");
+    const event = h.db.prepare("SELECT details FROM game_account_transaction_events WHERE action='confirm_refund'").get();
+    assert.match(event.details,/MP-REFUND-9988/);
 });
