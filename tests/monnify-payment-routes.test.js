@@ -211,6 +211,17 @@ test("regional Nexus checkout requires a current token bound to exact player fie
   assert.equal((await valid.json()).success, true);
 });
 
+test("checkout stores NGN supplier-cost snapshots for non-Nexus USD-priced items too", async t => {
+  const h = setup(); t.after(() => h.close());
+  h.db.prepare("UPDATE products SET nexus_product_id = NULL WHERE id = 1").run();
+  const base = await h.base;
+  const response = await initialize(base);
+  assert.equal(response.status, 200);
+  const item = h.db.prepare("SELECT supplier_price_usd, supplier_cost_ngn FROM order_items").get();
+  assert.equal(item.supplier_price_usd, 1.25);
+  assert.equal(item.supplier_cost_ngn, 1875);
+});
+
 test("rejects invalid numeric account fields and quantities for fixed-pack products", async t => {
   const h = setup(); t.after(() => h.close());
   const base = await h.base;
