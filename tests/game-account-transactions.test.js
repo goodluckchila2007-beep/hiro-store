@@ -5,6 +5,8 @@ const assert = require("node:assert/strict");
 const Database = require("better-sqlite3");
 const { ensureGameAccountSchema } = require("../lib/game-account-store");
 const { ensureGameAccountTransactionSchema, calculateSellerSplit, createGameAccountTransaction } = require("../lib/game-account-transactions");
+const { encryptField, decryptField } = require("../lib/field-encryption");
+process.env.SELLER_BANK_ENCRYPTION_KEY = Buffer.alloc(32, 11).toString("base64");
 
 function setup() {
     const db = new Database(":memory:");
@@ -15,7 +17,7 @@ function setup() {
       (public_ref, seller_user_id, game, title, description, asking_price_ngn, seller_phone, ownership_evidence,
        seller_declaration, seller_bank_name, seller_bank_account_name, seller_bank_account_number, status, created_at, updated_at)
       VALUES ('HIRO-ACC-000001', 1, 'Game X', 'Rare account', 'Details', 100000, '+2348000000000',
-       'Ownership evidence', 1, 'Example Bank', 'Seller', '0123456789', 'approved', ?, ?)`).run("2026-12-17T12:00:00.000Z", "2026-12-17T12:00:00.000Z");
+       'Ownership evidence', 1, ?, ?, ?, 'approved', ?, ?)`).run(encryptField("Example Bank"), encryptField("Seller"), encryptField("0123456789"), "2026-12-17T12:00:00.000Z", "2026-12-17T12:00:00.000Z");
     return db;
 }
 
@@ -39,7 +41,8 @@ test("purchase snapshots company and seller bank details and blocks duplicate ac
     assert.equal(created.sellerPayoutNgn, 90000);
     const row = db.prepare("SELECT * FROM game_account_transactions WHERE id = ?").get(created.id);
     assert.equal(row.company_account_name, "HIRO STORE LTD");
-    assert.equal(row.seller_bank_account_number, "0123456789");
+    assert.match(row.seller_bank_account_number, /^enc:v1:/);
+    assert.equal(decryptField(row.seller_bank_account_number), "0123456789");
     assert.equal(row.status, "awaiting_transfer");
     assert.equal(db.prepare("SELECT status FROM game_account_listings WHERE id = 1").get().status, "reserved");
     const duplicate = createGameAccountTransaction(db, args);
