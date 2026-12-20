@@ -13,7 +13,7 @@ This document is the current source of truth for the active code. Older FZR/Pays
 - Checkout calculates the amount from server-side catalogue prices and persists the order/payment attempt before redirecting to Monnify sandbox.
 - A payment is marked paid only after server-side Monnify verification confirms PAID, NGN and the exact expected amount.
 - The Monnify webhook path is exempted from browser CSRF checks; webhook authenticity is still checked separately. Sandbox unsigned webhook acceptance is opt-in. Production webhook signature verification remains disabled until Monnify confirms the exact raw-body HMAC input and the environment flag is explicitly enabled.
-- Customer return verification, Admin reconciliation and a scheduled background reconciliation job are present.
+- Customer return verification, Admin reconciliation and a scheduled background reconciliation job are present. Admin can recheck an already-paid attempt to restore a legacy order state and retry its supplier-fulfilment callback.
 - Uncertain checkout-initialization failures stay recoverable and are not immediately cancelled or stripped of reserved rewards. Known configuration/4xx failures are handled separately. Failed verification attempts rotate fairly and do not permanently starve later payments.
 - Payment success is kept distinct from supplier fulfilment: a Nexus failure does not turn a confirmed Monnify payment into a failed payment response.
 
@@ -22,7 +22,7 @@ This document is the current source of truth for the active code. Older FZR/Pays
 - Player checks have a dedicated rate limit, in-memory result cache and 25-second minimum request timeout.
 - Regional player verification is enforced server-side using a signed, short-lived token bound to the exact Nexus product, category and submitted player details. Changing cart details or selecting another saved account invalidates the prior token.
 - Region aliases include common abbreviations and shared SGMY eligibility.
-- A verified Monnify payment submits eligible approved order lines to the Nexus **sandbox** when Admin automatic fulfilment is enabled. Supplier request records are persisted before the API call to prevent unsafe duplicate submissions.
+- A verified Monnify payment submits eligible approved order lines to the Nexus **sandbox** when Admin automatic fulfilment is enabled. Supplier request records are persisted before the API call to prevent unsafe duplicate submissions, and the supplier spend cap uses the USD price snapshot captured at checkout rather than a later catalogue price.
 - **Production Nexus order creation and fulfilment remain disabled.** The production Shop client used for player checks is deliberately read-only for player verification; it does not expose order creation. Do not enable live orders without explicit user approval and a separately tested production-order integration.
 
 ### Game-account marketplace
