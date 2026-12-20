@@ -1,6 +1,8 @@
 const path = require("path");
 const { createRewardsLedger } = require("./lib/rewards-ledger");
 const { createMonnifyPaymentRoutes } = require("./lib/monnify-payment-routes");
+const { expireAwaitingTransferTransactions } = require("./lib/game-account-expiry");
+const { encryptField, decryptField, resolveKey, migrateSellerBankDetails } = require("./lib/field-encryption");
 const { expireOldPendingOrders: runSafePendingOrderExpiry } = require("./lib/pending-order-expiry");
 const { NexusClient, verifyNexusWebhook } = require("./lib/nexus-client");
 const { createYanjiestorePlayerChecker } = require("./lib/yanjiestore-player-checker");
@@ -748,7 +750,7 @@ if (getSetting("usd_ngn_rate", null) === null) {
 }
 
 if (getSetting("auto_fulfillment_enabled", null) === null) {
-    setSetting("auto_fulfillment_enabled", "1");
+    setSetting("auto_fulfillment_enabled", "0");
 }
 
 if (getSetting("max_quantity", null) === null) {
@@ -1906,6 +1908,16 @@ app.post("/api/admin/logout", requireAdmin, (req, res) => {
 
 
 require("./lib/game-account-transaction-routes").mountGameAccountTransactionRoutes(app, db, requireAdmin);
+migrateSellerBankDetails(db);
+const gameAccountExpiryTimer = setInterval(() => {
+    try { expireAwaitingTransferTransactions(db); } catch (error) {
+        logger.error("Game-account reservation expiry failed:", error.message);
+    }
+}, 5 * 60 * 1000);
+gameAccountExpiryTimer.unref?.();
+try { expireAwaitingTransferTransactions(db); } catch (error) {
+    logger.error("Initial game-account reservation expiry failed:", error.message);
+}
 
 /* GAME ACCOUNT MARKETPLACE — seller, buyer and admin workflow */
 app.get("/api/game-account-listings", (req, res) => {
@@ -1950,6 +1962,8 @@ app.post("/api/game-account-listings", (req, res) => {
         const price = Number(req.body?.askingPriceNgn);
         const phone = String(req.body?.sellerPhone || "").trim().slice(0, 40);
         const evidence = String(req.body?.ownershipEvidence || "").trim().slice(0, 2000);
+        const bankEncryptionKey = resolveKey();
+        if (!bankEncryptionKey) return res.status(503).json({ success: false, message: "Seller payout encryption is not configured. Listing submissions are paused until the secure encryption key is installed." });
         const sellerBankName = String(req.body?.sellerBankName || "").trim().slice(0, 100);
         const sellerBankAccountName = String(req.body?.sellerBankAccountName || "").trim().slice(0, 120);
         const sellerBankAccountNumber = String(req.body?.sellerBankAccountNumber || "").replace(/\s+/g, "").slice(0, 30);
@@ -1965,7 +1979,9 @@ app.post("/api/game-account-listings", (req, res) => {
         const now = new Date().toISOString();
         const result = db.prepare(`INSERT INTO game_account_listings
           (seller_user_id, game, title, description, asking_price_ngn, seller_phone, ownership_evidence, seller_declaration, seller_bank_name, seller_bank_account_name, seller_bank_account_number, seller_fee_bps, seller_fee_accepted, seller_fee_accepted_at, status, created_at, updated_at)
-          VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, 1000, 1, ?, 'pending', ?, ?)`).run(userId, game, title, description, price, phone, evidence, sellerBankName, sellerBankAccountName, sellerBankAccountNumber, now, now, now);
+          VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, 1000, 1, ?, 'pending', ?, ?)`).run(userId, game, title, description, price, phone, evidence,
+            encryptField(sellerBankName, bankEncryptionKey), encryptField(sellerBankAccountName, bankEncryptionKey),
+            encryptField(sellerBankAccountNumber, bankEncryptionKey), now, now, now);
         const id = Number(result.lastInsertRowid), publicRef = "HIRO-ACC-" + String(id).padStart(6, "0");
         db.prepare("UPDATE game_account_listings SET public_ref = ? WHERE id = ?").run(publicRef, id);
         db.prepare(`INSERT INTO game_account_listing_events (listing_id, actor_user_id, actor_role, action, reason, created_at)
@@ -2004,7 +2020,7 @@ app.get("/api/admin/game-account-listings", requireAdmin, (req, res) => {
         return res.json({ success: true, listings: rows.map(row => ({
             id: row.id, publicRef: row.public_ref, sellerUserId: row.seller_user_id,
             sellerName: row.seller_name, sellerEmail: row.seller_email, sellerPhone: row.seller_phone,
-            sellerBankName: row.seller_bank_name || '', sellerBankAccountName: row.seller_bank_account_name || '', sellerBankAccountNumber: row.seller_bank_account_number || '',
+            sellerBankName: decryptField(row.seller_bank_name) || '', sellerBankAccountName: decryptField(row.seller_bank_account_name) || '', sellerBankAccountNumber: decryptField(row.seller_bank_account_number) || '',
             game: row.game, title: row.title, description: row.description,
             askingPriceNgn: row.asking_price_ngn, ownershipEvidence: row.ownership_evidence,
             sellerDeclaration: Boolean(row.seller_declaration), identityVerified: Boolean(row.identity_verified),
@@ -4156,10 +4172,8 @@ app.get("/api/admin/settings", requireAdmin, (req, res) => {
             ),
 
         autoFulfillmentEnabled:
-            getSetting(
-                "auto_fulfillment_enabled",
-                "1"
-            ) === "1",
+            getSetting("auto_fulfillment_enabled", "0") === "1" &&
+            process.env.NEXUS_AUTO_FULFILLMENT_ALLOW_SANDBOX === "true",
 
         maxQuantity:
             Number(
@@ -4235,16 +4249,11 @@ app.patch("/api/admin/settings", requireAdmin, (req, res) => {
             setSetting("usd_ngn_rate", String(rate));
         }
 
-        if (
-            typeof req.body?.autoFulfillmentEnabled ===
-            "boolean"
-        ) {
-            setSetting(
-                "auto_fulfillment_enabled",
-                req.body.autoFulfillmentEnabled
-                    ? "1"
-                    : "0"
-            );
+        if (typeof req.body?.autoFulfillmentEnabled === "boolean") {
+            if (req.body.autoFulfillmentEnabled && process.env.NEXUS_AUTO_FULFILLMENT_ALLOW_SANDBOX !== "true") {
+                return res.status(409).json({ success: false, message: "Automatic Nexus fulfilment is locked off. Set the explicit sandbox-only server flag after completing supplier and payment testing." });
+            }
+            setSetting("auto_fulfillment_enabled", req.body.autoFulfillmentEnabled ? "1" : "0");
         }
 
         if (
