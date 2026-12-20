@@ -1842,10 +1842,8 @@ async function fulfillPaidOrder(orderId) {
         ORDER BY oi.id ASC
     `).all(orderId);
     let submitted = 0;
-    let hasNexusItems = false;
     for (const item of items) {
         if (!item.nexus_product_id) continue;
-        hasNexusItems = true;
         const existing = db.prepare("SELECT * FROM supplier_orders WHERE order_item_id = ? ORDER BY id DESC LIMIT 1").get(item.id);
         if (existing) continue;
         const approved = Number(item.product_enabled) === 1 &&
