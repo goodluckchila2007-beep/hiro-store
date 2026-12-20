@@ -261,6 +261,22 @@ test("marks an exact verified NGN payment paid once, even when verification is r
   assert.equal(h.fulfillmentCount, 2);
 });
 
+test("Admin re-verification restores a previously paid order that was incorrectly cancelled", async t => {
+  const h = setup(); t.after(() => h.close());
+  const base = await h.base;
+  const init = await (await initialize(base)).json();
+  h.setVerification({ paymentStatus: "PAID", amountPaid: 2500, currencyCode: "NGN", transactionReference: "MNFY-TEST-1" });
+  let response = await fetch(base + "/api/payments/monnify/verify?paymentReference=" + encodeURIComponent(init.paymentReference));
+  assert.equal(response.status, 200);
+  h.db.prepare("UPDATE orders SET status = 'Cancelled', paid_at = NULL, amount_charged = 0 WHERE order_id = ?").run(init.orderId);
+  response = await fetch(base + "/api/payments/monnify/verify?paymentReference=" + encodeURIComponent(init.paymentReference));
+  assert.equal(response.status, 200);
+  const order = h.db.prepare("SELECT status, paid_at, amount_charged FROM orders WHERE order_id = ?").get(init.orderId);
+  assert.equal(order.status, "Paid");
+  assert.ok(order.paid_at);
+  assert.equal(order.amount_charged, 250000);
+});
+
 test("verified payment remains successful when Nexus fulfilment throws", async t => {
   const h = setup({ onPaymentVerified: async () => { throw new Error("Nexus unavailable"); } }); t.after(() => h.close());
   const base = await h.base;
