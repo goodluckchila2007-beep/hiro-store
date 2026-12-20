@@ -1959,7 +1959,7 @@ app.post("/api/admin/logout", requireAdmin, (req, res) => {
 });
 
 
-require("./lib/game-account-transaction-routes").mountGameAccountTransactionRoutes(app, db, requireAdmin);
+require("./lib/game-account-transaction-routes").mountGameAccountTransactionRoutes(app, db, requireAdmin, getSetting);
 migrateSellerBankDetails(db);
 const gameAccountExpiryTimer = setInterval(() => {
     try { expireAwaitingTransferTransactions(db); } catch (error) {
