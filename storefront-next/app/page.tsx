@@ -15,10 +15,11 @@ type Product = {
 };
 type CartLine = { key: string; category: GameCategory; product: Product; qty: number };
 type IdentityCheck = { status: 'checking' | 'found' | 'not_found' | 'unavailable' | 'error'; message: string; nickname?: string | null; accountCountry?: string | null };
-type PlayerCheck = { status: 'checking' | 'verified' | 'not_verified' | 'not_found' | 'check_failed' | 'unsupported' | 'unknown' | 'error'; message: string; playerName?: string | null; region?: string | null };
+type PlayerCheck = { status: 'checking' | 'verified' | 'not_verified' | 'not_found' | 'check_failed' | 'unsupported' | 'unknown' | 'error'; message: string; playerName?: string | null; region?: string | null; fingerprint?: string };
 
 const API = API_BASE;
 const money = (amount: number) => new Intl.NumberFormat('en-NG', { style: 'currency', currency: 'NGN', maximumFractionDigits: 0 }).format(amount);
+const playerCheckFingerprint = (productId: string, deliveryData: Record<string, string>) => JSON.stringify([productId, Object.entries(deliveryData).sort(([a], [b]) => a.localeCompare(b))]);
 
 export default function HomePage() {
   const { toast } = useToast();
@@ -150,7 +151,8 @@ export default function HomePage() {
     const version = verificationVersion.current[line.category.id] || 0;
     // The storefront labels this input "Zone / Server ID"; Nexus names the same field "server".
     const nexusDeliveryData = { ...deliveryData, server: deliveryData.server || deliveryData.server_id || '' };
-    setPlayerChecks(current => ({ ...current, [line.key]: { status: 'checking', message: 'Checking your game account with Nexus…' } }));
+    const fingerprint = playerCheckFingerprint(line.product.offerId, nexusDeliveryData);
+    setPlayerChecks(current => ({ ...current, [line.key]: { status: 'checking', message: 'Checking your game account with Nexus…', fingerprint } }));
     try {
       const response = await apiFetch('/api/nexus/player-check', {
         method: 'POST', credentials: 'include',
@@ -162,7 +164,7 @@ export default function HomePage() {
       if (!response.ok || !data.success) throw new Error(data.message || 'Unable to verify this game account.');
       const allowedStatuses: PlayerCheck['status'][] = ['verified', 'not_verified', 'not_found', 'check_failed', 'unsupported'];
       const status: PlayerCheck['status'] = allowedStatuses.includes(data.checkStatus) ? data.checkStatus : 'unknown';
-      const result = { status, message: String(data.message || 'Verification response received.'), playerName: data.playerName || null, region: data.region || null };
+      const result = { status, message: String(data.message || 'Verification response received.'), playerName: data.playerName || null, region: data.region || null, fingerprint };
       setPlayerChecks(current => ({ ...current, [line.key]: result }));
       if (status === 'verified') toast({ title: 'Player ID verified', description: data.playerName ? `Account name: ${data.playerName}` : result.message, kind: 'success' });
       else if (status === 'not_found') toast({ title: 'Account not found', description: result.message, kind: 'error' });
@@ -195,7 +197,11 @@ export default function HomePage() {
 
   function addSelectedToCart() {
     if (!selectedProduct || !selectedCategory || !selectedKey) return;
-    if (selectedCategory.fields.some(field => field.key === 'player_id') && !['verified', 'not_verified', 'check_failed', 'unsupported'].includes(playerChecks[selectedKey]?.status || '')) return;
+    const selectedNexusFields = { ...selectedFields, server: selectedFields.server || selectedFields.server_id || '' };
+    if (selectedCategory.fields.some(field => field.key === 'player_id') && (
+      !['verified', 'not_verified', 'check_failed', 'unsupported'].includes(playerChecks[selectedKey]?.status || '') ||
+      playerChecks[selectedKey]?.fingerprint !== playerCheckFingerprint(selectedProduct.offerId, selectedNexusFields)
+    )) return;
     const key = selectedKey;
     const line = { key, category: selectedCategory, product: selectedProduct, qty: 1 };
     setCart(current => {
@@ -236,10 +242,16 @@ export default function HomePage() {
 
   function applySavedGameAccount(lineKey: string, accountId: string) {
     const account = savedGameAccounts.find(item => String(item.id) === accountId);
+    const line = cart.find(item => item.key === lineKey);
+    if (line) verificationVersion.current[line.category.id] = (verificationVersion.current[line.category.id] || 0) + 1;
+    setPlayerChecks(current => { const next = { ...current }; delete next[lineKey]; return next; });
     setCartFields(values => ({ ...values, [lineKey]: account ? { ...account.fields } : {} }));
   }
 
   function updateCartField(lineKey: string, fieldKey: string, value: string) {
+    const line = cart.find(item => item.key === lineKey);
+    if (line) verificationVersion.current[line.category.id] = (verificationVersion.current[line.category.id] || 0) + 1;
+    setPlayerChecks(current => { const next = { ...current }; delete next[lineKey]; return next; });
     setCartFields(values => ({ ...values, [lineKey]: { ...(values[lineKey] || {}), [fieldKey]: value } }));
   }
 
@@ -260,12 +272,26 @@ export default function HomePage() {
     const removed = cart.find(line => line.key === key);
     setCart(lines => lines.filter(line => line.key !== key));
     if (removed) toast({ title: 'Removed from cart', description: removed.product.title, kind: 'info' });
+    setPlayerChecks(current => { const next = { ...current }; delete next[key]; return next; });
     setCartFields(fields => { const next = { ...fields }; delete next[key]; return next; });
   }
 
   async function checkout(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (checkoutLoading || !cart.length) return;
+    const staleVerification = cart.find(line => {
+      if (!line.category.fields.some(field => field.key === 'player_id')) return false;
+      const fields = { ...(cartFields[line.key] || {}) };
+      fields.server = fields.server || fields.server_id || '';
+      const check = playerChecks[line.key];
+      return !check || !['verified', 'not_verified', 'check_failed', 'unsupported'].includes(check.status) ||
+        check.fingerprint !== playerCheckFingerprint(line.product.offerId, fields);
+    });
+    if (staleVerification) {
+      setNotice('Please re-verify the Player ID after changing or replacing account details in your cart.');
+      toast({ title: 'Player verification required', description: 'The saved verification no longer matches the current cart details.', kind: 'info' });
+      return;
+    }
     if (!authenticated) {
       setNotice('Sign in to your Hiro account before continuing to secure checkout.');
       toast({ title: 'Sign in required', description: 'Your cart is saved. Sign in to continue to payment.', kind: 'info' });
