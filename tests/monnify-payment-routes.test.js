@@ -13,7 +13,7 @@ function setup(options = {}) {
     CREATE TABLE products (
       id INTEGER PRIMARY KEY, category_id TEXT, offer_id TEXT, title TEXT,
       retail_price_ngn INTEGER, available INTEGER, supplier_price_usd REAL, nexus_amount_type_json TEXT,
-      nexus_product_id TEXT, nexus_supplier_availability_confirmed INTEGER,
+      nexus_product_id TEXT, nexus_available INTEGER, nexus_is_released INTEGER, nexus_supplier_availability_confirmed INTEGER,
       nexus_release_confirmed INTEGER, nexus_region_confirmed INTEGER,
       nexus_fulfilment_confirmed INTEGER, nexus_delivery_data_json TEXT
     );
@@ -26,10 +26,12 @@ function setup(options = {}) {
     );
     CREATE TABLE order_items (
       id INTEGER PRIMARY KEY AUTOINCREMENT, order_id TEXT, title TEXT, price INTEGER,
-      quantity INTEGER, player_id TEXT, server_id TEXT, supplier_price_usd REAL,
+      quantity INTEGER, player_id TEXT, server_id TEXT, supplier_price_usd REAL, supplier_cost_ngn INTEGER,
       fulfillment_status TEXT, offer_id TEXT, category_id TEXT, player_name TEXT,
       player_region TEXT, player_fields_json TEXT
     );
+    CREATE TABLE store_settings (key TEXT PRIMARY KEY, value TEXT);
+    INSERT INTO store_settings VALUES ('max_quantity','20'), ('nexus_usd_ngn_rate','1500');
     CREATE TABLE coupon_redemptions (
       id INTEGER PRIMARY KEY AUTOINCREMENT, coupon_id INTEGER, user_id INTEGER, order_id TEXT UNIQUE,
       discount_ngn INTEGER, status TEXT, created_at TEXT, updated_at TEXT
@@ -42,14 +44,15 @@ function setup(options = {}) {
   db.prepare("INSERT INTO users VALUES (1, 'Test Buyer', 'buyer@example.com', '08000000000')").run();
   db.prepare(`INSERT INTO products (
     id, category_id, offer_id, title, retail_price_ngn, available, supplier_price_usd, nexus_amount_type_json,
-    nexus_product_id, nexus_supplier_availability_confirmed, nexus_release_confirmed,
+    nexus_product_id, nexus_available, nexus_is_released, nexus_supplier_availability_confirmed, nexus_release_confirmed,
     nexus_region_confirmed, nexus_fulfilment_confirmed, nexus_delivery_data_json
   ) VALUES (1, 'mobile_legends_global', 'mlbb:test:pack', 'Test Diamonds', 2500, 1, 1.25, '{"type":"one"}',
-    'mlbb:test:pack', 1, 1, 1, 1, '[{"id":"player_id","label":"User ID","required":true},{"id":"server","label":"Server ID","required":true}]')`).run();
+    'mlbb:test:pack', 1, 1, 1, 1, 1, 1, '[{"id":"player_id","label":"User ID","required":true},{"id":"server","label":"Server ID","required":true}]')`).run();
 
   let verification = options.verification || { paymentStatus: "PENDING", amountPaid: 0, currencyCode: "NGN", transactionReference: "MNFY-TEST-1" };
   let initializedRedirectUrl = "";
   let commitCount = 0;
+  let fulfillmentCount = 0;
   const client = {
     async initializeTransaction(input) {
       initializedRedirectUrl = input.redirectUrl;
@@ -70,13 +73,15 @@ function setup(options = {}) {
     frontendOrigin: "http://localhost:3001",
     clientFactory: options.clientFactory || (() => client),
     createReference: () => "HIRO-TEST-000001",
-    commitCheckoutRewards: () => { commitCount++; }
+    commitCheckoutRewards: () => { commitCount++; },
+    onPaymentVerified: async () => { fulfillmentCount++; }
   });
   const server = app.listen(0);
   const base = new Promise(resolve => server.once("listening", () => resolve("http://127.0.0.1:" + server.address().port)));
   return {
     db, server, base, setVerification(value) { verification = value; },
     get commitCount() { return commitCount; },
+    get fulfillmentCount() { return fulfillmentCount; },
     get initializedRedirectUrl() { return initializedRedirectUrl; },
     async close() { await new Promise(resolve => server.close(resolve)); db.close(); }
   };
@@ -112,6 +117,7 @@ test("initializes sandbox checkout from server-side product pricing and stores a
   const payment = h.db.prepare("SELECT * FROM monnify_transactions WHERE payment_reference = ?").get(data.paymentReference);
   assert.equal(payment.status, "PENDING");
   assert.equal(payment.amount_ngn, 2500);
+  assert.equal(h.db.prepare("SELECT supplier_cost_ngn FROM order_items WHERE order_id = ?").get(data.orderId).supplier_cost_ngn, 1875);
 });
 
 test("failed Monnify initialization cancels the pending order and never marks it paid", async t => {
@@ -167,6 +173,7 @@ test("marks an exact verified NGN payment paid once, even when verification is r
   assert.equal(h.db.prepare("SELECT status FROM orders WHERE order_id = ?").get(init.orderId).status, "Paid");
   assert.equal(h.db.prepare("SELECT amount_charged FROM orders WHERE order_id = ?").get(init.orderId).amount_charged, 250000);
   assert.equal(h.commitCount, 1);
+  assert.equal(h.fulfillmentCount, 2);
 });
 
 test("webhook verifies with Monnify server API and safely acknowledges duplicate events", async t => {
