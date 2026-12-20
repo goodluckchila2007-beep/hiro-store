@@ -8,6 +8,7 @@ const { ensureSupportSchema } = require("./lib/support-store");
 const { createAuthToken, hashAuthToken, consumeAuthToken } = require("./lib/auth-token-utils");
 const { normalizeEvidenceReference, evaluateListingApproval } = require("./lib/game-account-review");
 const { createPlayerVerificationToken, isRegionCompatible } = require("./lib/player-verification");
+const { isCsrfExemptPath } = require("./lib/csrf-policy");
 const { ensureGameAccountSchema, listPublicGameAccountListings, getGameAccountListingPhoto, createGameAccountEnquiry } = require("./lib/game-account-store");
 const { getCategory, normalizePlayerFields } = require("./lib/game-categories");
 const { ensureNexusOrderSchema, recordNexusWebhook, applyNexusOrderSnapshot } = require("./lib/nexus-order-store");
@@ -170,14 +171,6 @@ app.use(session({
    CSRF PROTECTION
 ========================================================= */
 
-const CSRF_EXEMPT = [
-    "/api/webhooks/nexus/",
-    "/api/webhooks/monnify/",
-    "/csrf-token",
-    "/verify-email",
-    "/resend-verification"
-];
-
 app.use((req, res, next) => {
 
     if (!req.session.csrfToken) {
@@ -192,11 +185,7 @@ app.use((req, res, next) => {
         return next();
     }
 
-    if (
-        CSRF_EXEMPT.some(
-            path => req.path.startsWith(path)
-        )
-    ) {
+    if (isCsrfExemptPath(req.path)) {
         return next();
     }
 
