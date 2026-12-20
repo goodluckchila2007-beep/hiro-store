@@ -188,7 +188,7 @@ test("regional Nexus checkout requires a current token bound to exact player fie
     id, category_id, offer_id, title, retail_price_ngn, available, supplier_price_usd, nexus_amount_type_json,
     nexus_product_id, nexus_available, nexus_is_released, nexus_supplier_availability_confirmed, nexus_release_confirmed,
     nexus_region_confirmed, nexus_fulfilment_confirmed, nexus_delivery_data_json
-  ) VALUES (2, 'mobile_legends_indonesia', 'mlbb:diamonds-indonesia:3', 'Indonesia Diamonds', 3000, 1, 1.5, '{"type":"one"}',
+  ) VALUES (2, 'mobile_legends_indonesia', 'mlbb:diamonds-indonesia:3', 'Indonesia Diamonds', 2500, 1, 1.5, '{"type":"one"}',
     'mlbb:diamonds-indonesia:3', 1, 1, 1, 1, 1, 1, '[{"id":"player_id","required":true},{"id":"server","required":true}]')`).run();
   const base = await h.base;
   const item = { categoryId: "mobile_legends_indonesia", offerId: "mlbb:diamonds-indonesia:3", qty: 1,
