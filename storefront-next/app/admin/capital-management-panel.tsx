@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { apiFetch } from '@/lib/api-client';
 
 type Entry = {id:number;entryType:'investment'|'expense';currency:'NGN'|'USD';amount:number;exchangeRate:number;amountNgn:number;note:string;createdAt:string};
-type Totals = {investedCapitalNgn:number;revenueNgn:number;supplierCostsNgn:number;expensesNgn:number;grossProfitNgn:number;netProfitNgn:number;capitalPositionNgn:number};
+type Totals = {investedCapitalNgn:number;revenueNgn:number;supplierCostsNgn:number;expensesNgn:number;grossProfitNgn:number|null;netProfitNgn:number|null;capitalPositionNgn:number|null;profitReliable:boolean;uncostedSupplierItems:number;supplierCostCoveragePercent:number};
 const money=(value:number)=>new Intl.NumberFormat('en-NG',{style:'currency',currency:'NGN',maximumFractionDigits:0}).format(Number(value||0));
 
 export default function CapitalManagementPanel(){
@@ -36,7 +36,7 @@ export default function CapitalManagementPanel(){
  }
  return <div className="hiro-admin-workspace">
   <div className="hiro-admin-panel"><h2>Capital position</h2><p className="hiro-admin-muted">NGN reporting is calculated from recorded investments, paid orders, supplier costs and entered expenses. USD entries use the exchange rate recorded with that entry.</p>
-   {totals&&<div className="hiro-admin-stat-grid">{[['Invested capital',totals.investedCapitalNgn],['Sales collected',totals.revenueNgn],['Supplier costs',totals.supplierCostsNgn],['Expenses',totals.expensesNgn],['Gross profit',totals.grossProfitNgn],['Net profit',totals.netProfitNgn],['Capital position',totals.capitalPositionNgn]].map(([label,value])=><article key={String(label)}><small>{label}</small><b>{money(Number(value))}</b></article>)}</div>}
+   {totals&&<><div className="hiro-admin-stat-grid">{[['Invested capital',money(totals.investedCapitalNgn)],['Sales collected',money(totals.revenueNgn)],['Supplier costs',money(totals.supplierCostsNgn)],['Expenses',money(totals.expensesNgn)],['Gross profit',totals.profitReliable?money(Number(totals.grossProfitNgn)): 'Incomplete supplier cost data'],['Net profit',totals.profitReliable?money(Number(totals.netProfitNgn)):'Incomplete supplier cost data'],['Capital position',totals.profitReliable?money(Number(totals.capitalPositionNgn)):'Incomplete supplier cost data']].map(([label,value])=><article key={String(label)}><small>{label}</small><b>{String(value)}</b></article>)}</div><p className="hiro-admin-muted">Supplier cost coverage: {totals.supplierCostCoveragePercent}% · Uncosted supplier items: {totals.uncostedSupplierItems}. Profit and capital position are withheld until every supplier cost is recorded.</p></>}
   </div>
   <div className="hiro-admin-panel"><h2>Record capital or expense</h2><form className="hiro-admin-form-grid" onSubmit={submit}>
    <label>Entry type<select value={entryType} onChange={e=>setEntryType(e.target.value as 'investment'|'expense')}><option value="investment">Invested capital</option><option value="expense">Business expense</option></select></label>
