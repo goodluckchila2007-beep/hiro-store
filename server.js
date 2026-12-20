@@ -123,17 +123,19 @@ app.use(express.static(path.join(__dirname, "public"), {
     }
 }));
 
-app.use(express.json({
-    limit: "12mb",
-    // Preserve original webhook bytes before JSON parsing. Nexus uses its documented
-    // signature contract; Monnify raw-body HMAC verification remains disabled until
-    // Monnify confirms the exact signing input (see AGENTS.md and .env.example).
-    verify: (req, res, buffer) => {
-        if (req.originalUrl.startsWith("/api/webhooks/nexus/") || req.originalUrl.startsWith("/api/webhooks/monnify/")) {
-            req.rawBody = Buffer.from(buffer);
-        }
+const captureWebhookRawBody = (req, res, buffer) => {
+    if (req.originalUrl.startsWith("/api/webhooks/nexus/") || req.originalUrl.startsWith("/api/webhooks/monnify/")) {
+        req.rawBody = Buffer.from(buffer);
     }
-}));
+};
+const standardJsonParser = express.json({ limit: "100kb", verify: captureWebhookRawBody });
+const gameAccountListingJsonParser = express.json({ limit: "12mb", verify: captureWebhookRawBody });
+app.use((req, res, next) => {
+    const parser = req.method === "POST" && req.path === "/api/game-account-listings"
+        ? gameAccountListingJsonParser
+        : standardJsonParser;
+    return parser(req, res, next);
+});
 
 // express-session's default MemoryStore leaks memory and drops every session
 // on restart. Persist sessions in SQLite so logins survive deploys.
