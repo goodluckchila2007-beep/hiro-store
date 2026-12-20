@@ -13,9 +13,9 @@ type Product = {
   id: number; categoryId: string; offerId: string; title: string;
   retailPriceNgn: number; available: number; amountType?: { type?: string; min?: number; step?: number } | null; supplierPriceUsd?: number; supplierNote?: string; regionRestriction?: string;
 };
-type CartLine = { key: string; category: GameCategory; product: Product; qty: number };
+type CartLine = { key: string; category: GameCategory; product: Product; qty: number; playerVerificationToken?: string };
 type IdentityCheck = { status: 'checking' | 'found' | 'not_found' | 'unavailable' | 'error'; message: string; nickname?: string | null; accountCountry?: string | null };
-type PlayerCheck = { status: 'checking' | 'verified' | 'not_verified' | 'not_found' | 'check_failed' | 'unsupported' | 'unknown' | 'error'; message: string; playerName?: string | null; region?: string | null };
+type PlayerCheck = { status: 'checking' | 'verified' | 'not_verified' | 'not_found' | 'check_failed' | 'unsupported' | 'region_mismatch' | 'region_unconfirmed' | 'unknown' | 'error'; message: string; playerName?: string | null; region?: string | null; verificationToken?: string | null };
 
 const API = API_BASE;
 const money = (amount: number) => new Intl.NumberFormat('en-NG', { style: 'currency', currency: 'NGN', maximumFractionDigits: 0 }).format(amount);
@@ -160,9 +160,9 @@ export default function HomePage() {
       const data = await response.json().catch(() => ({}));
       if ((verificationVersion.current[line.category.id] || 0) !== version) return;
       if (!response.ok || !data.success) throw new Error(data.message || 'Unable to verify this game account.');
-      const allowedStatuses: PlayerCheck['status'][] = ['verified', 'not_verified', 'not_found', 'check_failed', 'unsupported'];
+      const allowedStatuses: PlayerCheck['status'][] = ['verified', 'not_verified', 'not_found', 'check_failed', 'unsupported', 'region_mismatch', 'region_unconfirmed'];
       const status: PlayerCheck['status'] = allowedStatuses.includes(data.checkStatus) ? data.checkStatus : 'unknown';
-      const result = { status, message: String(data.message || 'Verification response received.'), playerName: data.playerName || null, region: data.region || null };
+      const result = { status, message: String(data.message || 'Verification response received.'), playerName: data.playerName || null, region: data.region || null, verificationToken: data.verificationToken || null };
       setPlayerChecks(current => ({ ...current, [line.key]: result }));
       if (status === 'verified') toast({ title: 'Player ID verified', description: data.playerName ? `Account name: ${data.playerName}` : result.message, kind: 'success' });
       else if (status === 'not_found') toast({ title: 'Account not found', description: result.message, kind: 'error' });
@@ -197,10 +197,12 @@ export default function HomePage() {
     if (!selectedProduct || !selectedCategory || !selectedKey) return;
     if (selectedCategory.fields.some(field => field.key === 'player_id') && !['verified', 'not_verified', 'check_failed', 'unsupported'].includes(playerChecks[selectedKey]?.status || '')) return;
     const key = selectedKey;
-    const line = { key, category: selectedCategory, product: selectedProduct, qty: 1 };
+    const requiresRegionalCheck = selectedCategory.id.startsWith('mobile_legends_') && !selectedCategory.id.endsWith('_global');
+    if (requiresRegionalCheck && (playerChecks[selectedKey]?.status !== 'verified' || !playerChecks[selectedKey]?.verificationToken)) return;
+    const line = { key, category: selectedCategory, product: selectedProduct, qty: 1, playerVerificationToken: playerChecks[selectedKey]?.verificationToken || undefined };
     setCart(current => {
       const existing = current.find(item => item.key === key);
-      if (existing) return current.map(item => item.key === key ? { ...item, qty: selectedProduct.amountType?.type === 'one' ? 1 : Math.min(20, item.qty + (selectedProduct.amountType?.step || 1)) } : item);
+      if (existing) return current.map(item => item.key === key ? { ...item, playerVerificationToken: line.playerVerificationToken, qty: selectedProduct.amountType?.type === 'one' ? 1 : Math.min(20, item.qty + (selectedProduct.amountType?.step || 1)) } : item);
       return [...current, line];
     });
     setCartFields(current => ({ ...current, [key]: { ...selectedFields } }));
@@ -237,10 +239,22 @@ export default function HomePage() {
   function applySavedGameAccount(lineKey: string, accountId: string) {
     const account = savedGameAccounts.find(item => String(item.id) === accountId);
     setCartFields(values => ({ ...values, [lineKey]: account ? { ...account.fields } : {} }));
+    setCart(lines => lines.map(line => line.key === lineKey ? { ...line, playerVerificationToken: undefined } : line));
+    setPlayerChecks(current => Object.fromEntries(Object.entries(current).filter(([key]) => key !== lineKey)));
   }
 
   function updateCartField(lineKey: string, fieldKey: string, value: string) {
     setCartFields(values => ({ ...values, [lineKey]: { ...(values[lineKey] || {}), [fieldKey]: value } }));
+    setCart(lines => lines.map(line => line.key === lineKey ? { ...line, playerVerificationToken: undefined } : line));
+    setPlayerChecks(current => Object.fromEntries(Object.entries(current).filter(([key]) => key !== lineKey)));
+  }
+
+  function reverifyCartLine(line: CartLine) {
+    setSelectedCategory(line.category);
+    setSelectedProduct(line.product);
+    setSelectedFields({ ...(cartFields[line.key] || {}) });
+    setCartOpen(true);
+    setNotice('Verify the current player details again before checkout.');
   }
 
   function changeCartQuantity(key: string, qty: number) {
@@ -285,7 +299,7 @@ export default function HomePage() {
             const saved = { ...(cartFields[line.key] || {}) };
             if (!saved.server && saved.server_id) saved.server = saved.server_id;
             delete saved.server_id;
-            return { categoryId: line.category.id, offerId: line.product.offerId, qty: line.qty, playerFields: saved };
+            return { categoryId: line.category.id, offerId: line.product.offerId, qty: line.qty, playerFields: saved, playerVerificationToken: line.playerVerificationToken };
           }),
           couponCode,
           coinsToRedeem
@@ -417,7 +431,7 @@ export default function HomePage() {
       </> : <>
         <div className="section-kicker">YOUR CART / MONNIFY SANDBOX</div><h2 id="checkout-title">Your selected packs.</h2>
         {cart.length === 0 ? <div className="empty-state">Your cart is empty. Choose a game offer to get started.</div> : <form onSubmit={checkout}>
-          {cart.map(line => <div className="cart-line" key={line.key}><div className="cart-line-heading"><div><b>{line.product.title}</b><small>{line.category.name} · {line.category.restriction}</small><small className="cart-restriction">{line.product.regionRestriction || line.product.supplierNote || line.category.restriction}</small></div><button type="button" onClick={() => removeCartLine(line.key)}>Remove</button></div>
+          {cart.map(line => <div className="cart-line" key={line.key}><div className="cart-line-heading"><div><b>{line.product.title}</b><small>{line.category.name} · {line.category.restriction}</small><small className="cart-restriction">{line.product.regionRestriction || line.product.supplierNote || line.category.restriction}</small></div><button type="button" onClick={() => removeCartLine(line.key)}>Remove</button></div><button type="button" className="verify-player-btn" onClick={() => reverifyCartLine(line)}>Reverify player details</button>
             <div className="cart-line-bottom"><label className="form-field">Quantity<input type="number" min={line.product.amountType?.type === "multiple" ? line.product.amountType.min || 1 : 1} step={line.product.amountType?.type === "multiple" ? line.product.amountType.step || 1 : 1} max="20" disabled={line.product.amountType?.type === "one"} value={line.qty} onChange={event => changeCartQuantity(line.key, Number(event.target.value))} /></label><b>{money(Number(line.product.retailPriceNgn) * line.qty)}</b></div>
           </div>)}
           <label className="form-field">Coupon code (optional)<input value={couponCode} onChange={event => setCouponCode(event.target.value.toUpperCase())} placeholder="Enter coupon code" /></label>
