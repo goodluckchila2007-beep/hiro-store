@@ -67,6 +67,7 @@ function setup(options = {}) {
   const requireAdmin = (req, res, next) => { req.session = { userId: 1 }; next(); };
   createMonnifyPaymentRoutes({
     app, db, requireLogin, requireAdmin,
+    getUsdNgnRate: options.getUsdNgnRate || (() => null),
     frontendOrigin: "http://localhost:3001",
     clientFactory: options.clientFactory || (() => client),
     createReference: () => "HIRO-TEST-000001",
@@ -95,7 +96,7 @@ async function initialize(base, overrides = {}) {
 }
 
 test("initializes sandbox checkout from server-side product pricing and stores a pending order", async t => {
-  const h = setup(); t.after(() => h.close());
+  const h = setup({ getUsdNgnRate: () => 1500 }); t.after(() => h.close());
   const response = await initialize(await h.base, { items: [{ categoryId: "mobile_legends_global", offerId: "mlbb:test:pack", qty: 1, price: 1, playerFields: { player_id: "123456789", server: "1234" } }] });
   const data = await response.json();
   assert.equal(response.status, 200);
@@ -112,6 +113,10 @@ test("initializes sandbox checkout from server-side product pricing and stores a
   const payment = h.db.prepare("SELECT * FROM monnify_transactions WHERE payment_reference = ?").get(data.paymentReference);
   assert.equal(payment.status, "PENDING");
   assert.equal(payment.amount_ngn, 2500);
+  const item = h.db.prepare("SELECT supplier_price_usd, supplier_cost_ngn, supplier_fx_rate FROM order_items WHERE order_id = ?").get(data.orderId);
+  assert.equal(item.supplier_price_usd, 1.25);
+  assert.equal(item.supplier_cost_ngn, 1875);
+  assert.equal(item.supplier_fx_rate, 1500);
 });
 
 test("failed Monnify initialization cancels the pending order and never marks it paid", async t => {
@@ -207,4 +212,15 @@ test("Admin payment report returns only recorded payment metadata", async t => {
   assert.equal(data.payments[0].amountNgn, 2500);
   assert.equal(data.payments[0].customerEmail, "buyer@example.com");
   assert.equal("secretKey" in data.payments[0], false);
+});
+
+test("leaves supplier NGN cost explicitly uncosted when no configured FX rate exists", async t => {
+  const h = setup(); t.after(() => h.close());
+  const response = await initialize(await h.base);
+  const data = await response.json();
+  assert.equal(response.status, 200);
+  const item = h.db.prepare("SELECT supplier_price_usd, supplier_cost_ngn, supplier_fx_rate FROM order_items WHERE order_id = ?").get(data.orderId);
+  assert.equal(item.supplier_price_usd, 1.25);
+  assert.equal(item.supplier_cost_ngn, 0);
+  assert.equal(item.supplier_fx_rate, null);
 });
