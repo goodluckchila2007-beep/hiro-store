@@ -12,6 +12,7 @@ const { ensureGameAccountSchema, listPublicGameAccountListings, createGameAccoun
 const { getCategory, normalizePlayerFields } = require("./lib/game-categories");
 const { ensureNexusOrderSchema, recordNexusWebhook, applyNexusOrderSnapshot } = require("./lib/nexus-order-store");
 const { recordSupplierOrder } = require("./lib/nexus-order-store");
+const { expireUnpaidGameAccountTransactions } = require("./lib/game-account-transactions");
 const { ensureAdminManualOrderSchema, createManualOrderIntent, updateManualOrderSubmission, listManualOrders } = require("./lib/admin-manual-order-store");
 const { ensureNexusCatalogueSchema, importNexusSnapshot, updateNexusProduct } = require("./lib/nexus-admin-catalogue");
 const nexusProductionMapping = require("./mlbb-products-mapping.json");
@@ -5929,6 +5930,11 @@ function expireOldPendingOrders() {
             safeExpiryHours
         );
         for (const orderId of expiredOrderIds) reverseOrderRewards(orderId, "Unpaid checkout expired");
+        const expiredAccountSales = expireUnpaidGameAccountTransactions(db, {
+            now: new Date().toISOString(),
+            expiryHours: Number(getSetting("pending_order_expiry_hours", "24"))
+        });
+        if (expiredAccountSales > 0) logger.info(`Expired ${expiredAccountSales} unpaid game-account reservation(s).`);
 
         if (result.changes > 0) {
             logger.info(
