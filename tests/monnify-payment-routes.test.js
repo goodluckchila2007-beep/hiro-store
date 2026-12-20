@@ -204,6 +204,36 @@ test("webhook verifies with Monnify server API and safely acknowledges duplicate
   assert.equal(h.commitCount, 1);
 });
 
+test("admin reconciliation recovers a paid order when the buyer never returns to the browser", async t => {
+  const h = setup(); t.after(() => h.close());
+  const base = await h.base;
+  const init = await (await initialize(base)).json();
+  h.setVerification({ paymentStatus: "PAID", amountPaid: 2500, currencyCode: "NGN", transactionReference: "MNFY-TEST-1" });
+  const response = await fetch(base + "/api/admin/payments/monnify/reconcile", {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ limit: 10 })
+  });
+  const data = await response.json();
+  assert.equal(response.status, 200);
+  assert.deepEqual(data.summary, { skipped: false, checked: 1, paid: 1, failed: 0, unresolved: 0, errors: 0 });
+  assert.equal(h.db.prepare("SELECT status FROM orders WHERE order_id = ?").get(init.orderId).status, "Paid");
+  assert.equal(h.commitCount, 1);
+});
+
+test("admin reconciliation leaves an unresolved Monnify payment pending", async t => {
+  const h = setup(); t.after(() => h.close());
+  const base = await h.base;
+  const init = await (await initialize(base)).json();
+  const response = await fetch(base + "/api/admin/payments/monnify/reconcile", {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ limit: 10 })
+  });
+  const data = await response.json();
+  assert.equal(response.status, 200);
+  assert.equal(data.summary.checked, 1);
+  assert.equal(data.summary.unresolved, 1);
+  assert.equal(h.db.prepare("SELECT status FROM orders WHERE order_id = ?").get(init.orderId).status, "Pending");
+  assert.equal(h.commitCount, 0);
+});
+
 test("Admin payment report returns only recorded payment metadata", async t => {
   const h = setup(); t.after(() => h.close());
   const base = await h.base;
