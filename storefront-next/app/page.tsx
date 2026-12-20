@@ -253,6 +253,9 @@ export default function HomePage() {
   }
 
   function reverifyCartLine(line: CartLine) {
+    verificationVersion.current[line.category.id] = (verificationVersion.current[line.category.id] || 0) + 1;
+    setPlayerChecks(current => Object.fromEntries(Object.entries(current).filter(([key]) => key !== line.key)));
+    setCart(lines => lines.map(item => item.key === line.key ? { ...item, playerVerificationToken: undefined } : item));
     setSelectedCategory(line.category);
     setSelectedProduct(line.product);
     setSelectedFields({ ...(cartFields[line.key] || {}) });
@@ -429,7 +432,7 @@ export default function HomePage() {
             {playerChecks[selectedKey]?.status === 'checking' ? 'Verifying account…' : playerChecks[selectedKey]?.status === 'verified' ? 'Verified ✓' : playerChecks[selectedKey]?.status === 'not_found' ? 'Account not found' : playerChecks[selectedKey]?.status === 'not_verified' ? 'Format check only' : playerChecks[selectedKey]?.status === 'check_failed' ? 'Check unavailable' : playerChecks[selectedKey]?.status === 'unsupported' ? 'Check unsupported' : 'Verify Player ID'}
           </button>
           {playerChecks[selectedKey] && <p className={`validation-message ${playerChecks[selectedKey].status}`} role="status">{playerChecks[selectedKey].message}{playerChecks[selectedKey].playerName ? <strong> · {playerChecks[selectedKey].playerName}</strong> : null}</p>}
-          <small>Only “verified” confirms the account and displays the returned username. “Not verified”, “check failed” and “unsupported” let you continue with a warning; “not found” must be corrected. Each product is checked separately.</small>
+          <small>Only “verified” confirms the account and displays the returned username. Regional products also require the verified player region to match the selected product region. Each product is checked separately.</small>
         </div>}
         <button type="button" className="primary-btn checkout-submit" onClick={addSelectedToCart} disabled={selectedCategory.fields.some(field => field.required && !selectedFields[field.key]?.trim()) || (selectedCategory.id.startsWith('mobile_legends_') && !selectedCategory.id.endsWith('_global') ? playerChecks[selectedKey]?.status !== 'verified' || !playerChecks[selectedKey]?.verificationToken : (selectedCategory.fields.some(field => field.key === 'player_id') && !['verified', 'not_verified', 'check_failed', 'unsupported'].includes(playerChecks[selectedKey]?.status || '')))}>{selectedCategory.id.startsWith('mobile_legends_') && !selectedCategory.id.endsWith('_global') && playerChecks[selectedKey]?.status !== 'verified' ? 'Verify player region to continue' : playerChecks[selectedKey]?.status === 'verified' ? 'Add verified pack to cart' : 'Continue to cart'}</button>
       </> : <>
