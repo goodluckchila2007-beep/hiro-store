@@ -18,6 +18,11 @@ test("regional categories require exact normalized player-region compatibility",
   assert.equal(isRegionCompatible("mobile_legends_indonesia", "Philippines"), false);
   assert.equal(isRegionCompatible("mobile_legends_indonesia", ""), false);
   assert.equal(isRegionCompatible("mobile_legends_global", ""), true);
+  assert.equal(isRegionCompatible("mobile_legends_russia", "RU"), true);
+  assert.equal(isRegionCompatible("mobile_legends_turkey", "TR"), true);
+  assert.equal(isRegionCompatible("mobile_legends_sgmy", "Singapore"), true);
+  assert.equal(isRegionCompatible("mobile_legends_sgmy", "Malaysia"), true);
+  assert.equal(isRegionCompatible("mobile_legends_sgmy", "Philippines"), false);
 });
 
 test("player verification token is bound to product, category and exact player details", () => {
