@@ -32,6 +32,7 @@ export default function HomePage() {
   const [query, setQuery] = useState('');
   const [cart, setCart] = useState<CartLine[]>([]);
   const [cartFields, setCartFields] = useState<Record<string, Record<string, string>>>({});
+  const [cartRegions, setCartRegions] = useState<Record<string, string>>({});
   const [playerChecks, setPlayerChecks] = useState<Record<string, PlayerCheck>>({});
   const [identityChecks, setIdentityChecks] = useState<Record<string, IdentityCheck>>({});
   const verificationVersion = useRef<Record<string, number>>({});
@@ -80,8 +81,9 @@ export default function HomePage() {
     if (cartLoaded) {
       sessionStorage.setItem('hiro-store-cart-v2', JSON.stringify(cart));
       sessionStorage.setItem('hiro-store-cart-fields-v2', JSON.stringify(cartFields));
+      sessionStorage.setItem('hiro-store-cart-regions-v1', JSON.stringify(cartRegions));
     }
-  }, [cart, cartFields, cartLoaded]);
+  }, [cart, cartFields, cartRegions, cartLoaded]);
 
   useEffect(() => {
     fetch(`${API}/me`, { credentials: 'include' })
@@ -210,6 +212,7 @@ export default function HomePage() {
       return [...current, line];
     });
     setCartFields(current => ({ ...current, [key]: { ...selectedFields } }));
+    setCartRegions(current => ({ ...current, [key]: current[key] || '' }));
     setLastAddedOffer(selectedProduct.offerId);
     setCartFlight(true);
     window.setTimeout(() => { setLastAddedOffer(current => current === selectedProduct.offerId ? '' : current); setCartFlight(false); }, 850);
@@ -274,11 +277,16 @@ export default function HomePage() {
     if (removed) toast({ title: 'Removed from cart', description: removed.product.title, kind: 'info' });
     setPlayerChecks(current => { const next = { ...current }; delete next[key]; return next; });
     setCartFields(fields => { const next = { ...fields }; delete next[key]; return next; });
+    setCartRegions(regions => { const next = { ...regions }; delete next[key]; return next; });
   }
 
   async function checkout(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (checkoutLoading || !cart.length) return;
+    if (cart.some(line => !/^[A-Za-z]{2}$/.test(cartRegions[line.key] || ''))) {
+      setNotice('Enter the actual two-letter country code for each game account before checkout (for example ID or PH).');
+      return;
+    }
     const staleVerification = cart.find(line => {
       if (!line.category.fields.some(field => field.key === 'player_id')) return false;
       const fields = { ...(cartFields[line.key] || {}) };
@@ -310,7 +318,7 @@ export default function HomePage() {
             const saved = { ...(cartFields[line.key] || {}) };
             if (!saved.server && saved.server_id) saved.server = saved.server_id;
             delete saved.server_id;
-            return { categoryId: line.category.id, offerId: line.product.offerId, qty: line.qty, playerFields: saved };
+            return { categoryId: line.category.id, offerId: line.product.offerId, qty: line.qty, playerFields: saved, accountRegion: cartRegions[line.key] };
           }),
           couponCode,
           coinsToRedeem
@@ -440,7 +448,7 @@ export default function HomePage() {
         <div className="section-kicker">YOUR CART / MONNIFY SANDBOX</div><h2 id="checkout-title">Your selected packs.</h2>
         {cart.length === 0 ? <div className="empty-state">Your cart is empty. Choose a game offer to get started.</div> : <form onSubmit={checkout}>
           {cart.map(line => <div className="cart-line" key={line.key}><div className="cart-line-heading"><div><b>{line.product.title}</b><small>{line.category.name} · {line.category.restriction}</small><small className="cart-restriction">{line.product.regionRestriction || line.product.supplierNote || line.category.restriction}</small></div><button type="button" onClick={() => removeCartLine(line.key)}>Remove</button></div>
-            <div className="cart-line-bottom"><label className="form-field">Quantity<input type="number" min={line.product.amountType?.type === "multiple" ? line.product.amountType.min || 1 : 1} step={line.product.amountType?.type === "multiple" ? line.product.amountType.step || 1 : 1} max="20" disabled={line.product.amountType?.type === "one"} value={line.qty} onChange={event => changeCartQuantity(line.key, Number(event.target.value))} /></label><b>{money(Number(line.product.retailPriceNgn) * line.qty)}</b></div>
+            <label className="form-field">Account country code<input required maxLength={2} pattern="[A-Za-z]{2}" value={cartRegions[line.key]||''} onChange={event=>setCartRegions(regions=>({...regions,[line.key]:event.target.value.toUpperCase().slice(0,2)}))} placeholder="e.g. ID"/><small>Enter the actual country of the game account, not the region of the selected product.</small></label><div className="cart-line-bottom"><label className="form-field">Quantity<input type="number" min={line.product.amountType?.type === "multiple" ? line.product.amountType.min || 1 : 1} step={line.product.amountType?.type === "multiple" ? line.product.amountType.step || 1 : 1} max="20" disabled={line.product.amountType?.type === "one"} value={line.qty} onChange={event => changeCartQuantity(line.key, Number(event.target.value))} /></label><b>{money(Number(line.product.retailPriceNgn) * line.qty)}</b></div>
           </div>)}
           <label className="form-field">Coupon code (optional)<input value={couponCode} onChange={event => setCouponCode(event.target.value.toUpperCase())} placeholder="Enter coupon code" /></label>
           {coinsEnabled && coinBalance > 0 && <label className="form-field">Hiro Coins to redeem (available: {coinBalance.toLocaleString('en-NG')})<input type="number" min="0" max={coinBalance} value={coinsToRedeem || ''} onChange={event => setCoinsToRedeem(Math.max(0, Math.min(coinBalance, Number(event.target.value) || 0)))} placeholder="0" /></label>}
