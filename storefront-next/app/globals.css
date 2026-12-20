@@ -735,3 +735,9 @@ body { background: #070a12; color: var(--white); }
 
 .manual-identity-check{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;grid-column:1/-1}.manual-identity-check .identity-check-result,.manual-identity-check>small{grid-column:1/-1}.manual-identity-check .identity-check-result{margin:0}
 @media(max-width:760px){.manual-identity-check{grid-template-columns:1fr}}
+
+
+.hiro-account-listing-photos{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:12px 0}
+.hiro-account-listing-photos img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:10px;background:#eef1f6}
+@media(max-width:640px){.hiro-account-listing-photos{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
