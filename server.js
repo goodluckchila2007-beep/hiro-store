@@ -2056,9 +2056,9 @@ app.get("/api/account/game-account-listings", (req, res) => {
     if (!userId) return res.status(401).json({ success: false, message: "Please sign in." });
     try {
         const listings = db.prepare(`SELECT id, public_ref AS publicRef, game, title, description,
-          asking_price_ngn AS askingPriceNgn, status, review_reason AS reviewReason,
+          asking_price_ngn AS askingPriceNgn, skin_count AS skinCount, highest_rank AS highestRank, account_region AS accountRegion, photos_json AS photosJson, status, review_reason AS reviewReason,
           created_at AS createdAt, updated_at AS updatedAt
-          FROM game_account_listings WHERE seller_user_id = ? ORDER BY created_at DESC`).all(userId);
+          FROM game_account_listings WHERE seller_user_id = ? ORDER BY created_at DESC`).all(userId).map(row => { let photos = []; try { photos = JSON.parse(row.photosJson || '[]'); } catch {} return { ...row, photos: Array.isArray(photos) ? photos : [], photosJson: undefined }; });
         return res.json({ success: true, listings });
     } catch (error) {
         logger.error("Seller listings lookup error:", error.message);
@@ -2080,7 +2080,7 @@ app.get("/api/admin/game-account-listings", requireAdmin, (req, res) => {
             sellerName: row.seller_name, sellerEmail: row.seller_email, sellerPhone: row.seller_phone,
             sellerBankName: decryptField(row.seller_bank_name) || '', sellerBankAccountName: decryptField(row.seller_bank_account_name) || '', sellerBankAccountNumber: decryptField(row.seller_bank_account_number) || '',
             game: row.game, title: row.title, description: row.description,
-            askingPriceNgn: row.asking_price_ngn, ownershipEvidence: row.ownership_evidence,
+            askingPriceNgn: row.asking_price_ngn, skinCount: row.skin_count, highestRank: row.highest_rank, accountRegion: row.account_region, photos: (() => { try { const value = JSON.parse(row.photos_json || '[]'); return Array.isArray(value) ? value : []; } catch { return []; } })(), ownershipEvidence: row.ownership_evidence,
             sellerDeclaration: Boolean(row.seller_declaration), identityVerified: Boolean(row.identity_verified),
             ownershipVerified: Boolean(row.ownership_verified), transferPolicyConfirmed: Boolean(row.transfer_policy_confirmed),
             identityEvidenceRef: row.identity_evidence_ref || "", ownershipEvidenceRef: row.ownership_evidence_ref || "",
