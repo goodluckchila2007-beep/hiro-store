@@ -2,6 +2,7 @@ const path = require("path");
 const { createRewardsLedger } = require("./lib/rewards-ledger");
 const { createMonnifyPaymentRoutes } = require("./lib/monnify-payment-routes");
 const { createNexusAutoFulfillment } = require("./lib/nexus-auto-fulfillment");
+const { ensureCapitalSchema, createCapitalEntry, reverseCapitalEntry, getCapitalSummary } = require("./lib/capital-management");
 const { expireAwaitingTransferTransactions } = require("./lib/game-account-expiry");
 const { encryptField, decryptField, resolveKey, migrateSellerBankDetails } = require("./lib/field-encryption");
 const { expireOldPendingOrders: runSafePendingOrderExpiry } = require("./lib/pending-order-expiry");
@@ -1833,6 +1834,43 @@ function requireAdmin(req, res, next) {
     req.session.userRole = user.role;
     next();
 }
+
+ensureCapitalSchema(db);
+
+app.get("/api/admin/capital", requireAdmin, (req, res) => {
+    try {
+        return res.json({ success: true, ...getCapitalSummary(db) });
+    } catch (error) {
+        logger.error("Capital summary failed:", error.message);
+        return res.status(500).json({ success: false, message: "Unable to load Capital Management." });
+    }
+});
+
+app.post("/api/admin/capital", requireAdmin, (req, res) => {
+    try {
+        const result = createCapitalEntry(db, { ...req.body, actorUserId: req.session.userId });
+        if (!result.ok) return res.status(result.status).json({ success: false, message: result.message });
+        db.prepare("INSERT INTO admin_activity_log (admin_id, admin_email, action, method, path, created_at) SELECT id, email, ?, 'POST', '/api/admin/capital', ? FROM users WHERE id = ?")
+            .run("Created capital ledger entry " + result.entryRef, new Date().toISOString(), req.session.userId);
+        return res.status(201).json({ success: true, entry: result, message: "Capital ledger entry recorded." });
+    } catch (error) {
+        logger.error("Capital entry creation failed:", error.message);
+        return res.status(500).json({ success: false, message: "Unable to record this capital entry." });
+    }
+});
+
+app.post("/api/admin/capital/:id/reverse", requireAdmin, (req, res) => {
+    try {
+        const result = reverseCapitalEntry(db, req.params.id, req.session.userId, req.body?.reason);
+        if (!result.ok) return res.status(result.status).json({ success: false, message: result.message });
+        db.prepare("INSERT INTO admin_activity_log (admin_id, admin_email, action, method, path, created_at) SELECT id, email, ?, 'POST', ?, ? FROM users WHERE id = ?")
+            .run("Reversed capital ledger entry #" + req.params.id, "/api/admin/capital/" + req.params.id + "/reverse", new Date().toISOString(), req.session.userId);
+        return res.json({ success: true, message: "Capital entry reversed with an audit record." });
+    } catch (error) {
+        logger.error("Capital entry reversal failed:", error.message);
+        return res.status(500).json({ success: false, message: "Unable to reverse this capital entry." });
+    }
+});
 
 const nexusAutoFulfillment = createNexusAutoFulfillment({
     db,
