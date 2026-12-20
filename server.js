@@ -2195,7 +2195,18 @@ function createNexusProductionPlayerCheckClient() {
 }
 
 /* Customer-side MLBB account verification. Credentials stay on the server. */
-app.post("/api/nexus/player-check", async (req, res) => {
+const nexusPlayerCheckLimiter = rateLimit({
+    windowMs: 60 * 1000,
+    max: 12,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { success: false, message: "Too many player checks. Please wait a minute before trying again." }
+});
+const nexusPlayerCheckCache = new Map();
+const NEXUS_PLAYER_CHECK_CACHE_TTL_MS = 5 * 60 * 1000;
+const NEXUS_PLAYER_CHECK_CACHE_MAX_ENTRIES = 500;
+
+app.post("/api/nexus/player-check", nexusPlayerCheckLimiter, async (req, res) => {
     try {
         const productId = String(req.body?.productId || "").trim();
         const deliveryData = req.body?.deliveryData;
@@ -2228,6 +2239,15 @@ app.post("/api/nexus/player-check", async (req, res) => {
             }
         }
 
+        const cacheKey = crypto.createHash("sha256")
+            .update(JSON.stringify({ productId: product.nexus_product_id, deliveryData: safeDeliveryData }))
+            .digest("hex");
+        const cached = nexusPlayerCheckCache.get(cacheKey);
+        if (cached && cached.expiresAt > Date.now()) {
+            return res.json({ ...cached.response, cacheHit: true });
+        }
+        if (cached) nexusPlayerCheckCache.delete(cacheKey);
+
         const nexus = createNexusProductionPlayerCheckClient();
         const verification = await nexus.checkPlayer(product.nexus_product_id, safeDeliveryData);
         const responseData = verification?.data && typeof verification.data === "object" ? verification.data : verification;
@@ -2245,12 +2265,23 @@ app.post("/api/nexus/player-check", async (req, res) => {
             not_found: "Nexus could not find this account. Check the User ID and Server ID before continuing.",
             check_failed: "Nexus could not complete the check right now. This does not mean the account is invalid; you may retry or continue."
         };
-        return res.json({
+        const responsePayload = {
             success: true, checkStatus: verificationStatus,
             verified: verified ? true : verificationStatus === "not_found" ? false : null,
             playerName: typeof playerName === "string" ? playerName.slice(0, 100) : null,
             region: responseData?.region ?? null, message: messages[verificationStatus]
-        });
+        };
+        if (["verified", "not_verified", "not_found"].includes(verificationStatus)) {
+            if (nexusPlayerCheckCache.size >= NEXUS_PLAYER_CHECK_CACHE_MAX_ENTRIES) {
+                const oldestKey = nexusPlayerCheckCache.keys().next().value;
+                if (oldestKey) nexusPlayerCheckCache.delete(oldestKey);
+            }
+            nexusPlayerCheckCache.set(cacheKey, {
+                response: responsePayload,
+                expiresAt: Date.now() + NEXUS_PLAYER_CHECK_CACHE_TTL_MS
+            });
+        }
+        return res.json(responsePayload);
     } catch (error) {
         // Log enough diagnostic context to identify local configuration/network/API failures.
         // Never log request deliveryData, Shop tokens, or other customer secrets.
