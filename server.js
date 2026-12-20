@@ -4728,23 +4728,14 @@ app.get("/api/admin/analytics", requireAdmin, (req, res) => {
 
         const supplierCostRow = db.prepare(`
             SELECT
-                COALESCE(
-                    SUM(
-                        oi.supplier_cost_ngn *
-                        oi.quantity
-                    ),
-                    0
-                ) AS cost
+                COALESCE(SUM(oi.supplier_cost_ngn * oi.quantity), 0) AS cost,
+                COUNT(*) AS total_items,
+                SUM(CASE WHEN oi.supplier_cost_ngn > 0 THEN 1 ELSE 0 END) AS costed_items,
+                SUM(CASE WHEN oi.supplier_cost_ngn <= 0 THEN 1 ELSE 0 END) AS uncosted_items
             FROM order_items oi
-            INNER JOIN orders o
-                ON o.order_id =
-                   oi.order_id
+            INNER JOIN orders o ON o.order_id = oi.order_id
             WHERE o.amount_charged > 0
-              AND o.status NOT IN (
-                    'Refunded',
-                    'Cancelled',
-                    'Failed'
-              )
+              AND o.status NOT IN ('Refunded', 'Cancelled', 'Failed')
         `).get();
 
 
@@ -4954,10 +4945,8 @@ app.get("/api/admin/analytics", requireAdmin, (req, res) => {
                         oi.quantity
                     ) AS total_sell,
 
-                    SUM(
-                        oi.supplier_cost_ngn *
-                        oi.quantity
-                    ) AS total_cost
+                    SUM(oi.supplier_cost_ngn * oi.quantity) AS total_cost,
+                    SUM(CASE WHEN oi.supplier_cost_ngn <= 0 THEN 1 ELSE 0 END) AS uncosted_items
 
                 FROM order_items oi
 
@@ -4994,12 +4983,15 @@ app.get("/api/admin/analytics", requireAdmin, (req, res) => {
                             0
                         );
 
-                    const profit =
-                        sell - cost;
+                    const uncostedItems = Number(row.uncosted_items || 0);
+                    const profitReliable = uncostedItems === 0;
+                    const profit = profitReliable ? sell - cost : null;
 
                     return {
                         title:
                             row.title,
+                        uncostedItems,
+                        profitReliable,
 
                         unitsSold:
                             Number(
@@ -5016,15 +5008,9 @@ app.get("/api/admin/analytics", requireAdmin, (req, res) => {
                         profit,
 
                         margin:
-                            sell > 0
-                                ? Number(
-                                    (
-                                        profit /
-                                        sell *
-                                        100
-                                    ).toFixed(2)
-                                )
-                                : 0
+                            profitReliable && sell > 0
+                                ? Number((((profit || 0) / sell) * 100).toFixed(2))
+                                : null
                     };
                 }
             );
@@ -5167,28 +5153,18 @@ app.get("/api/admin/analytics", requireAdmin, (req, res) => {
             ) / 100;
 
 
-        const supplierCost =
-            Number(
-                supplierCostRow.cost ||
-                0
-            );
-
-
-        const profit =
-            totalRevenue -
-            supplierCost;
-
-
-        const profitMargin =
-            totalRevenue > 0
-                ? Number(
-                    (
-                        profit /
-                        totalRevenue *
-                        100
-                    ).toFixed(2)
-                )
-                : 0;
+        const supplierCost = Number(supplierCostRow.cost || 0);
+        const totalSupplierCostItems = Number(supplierCostRow.total_items || 0);
+        const costedSupplierItems = Number(supplierCostRow.costed_items || 0);
+        const uncostedSupplierItems = Number(supplierCostRow.uncosted_items || 0);
+        const supplierCostCoveragePercent = totalSupplierCostItems > 0
+            ? Number(((costedSupplierItems / totalSupplierCostItems) * 100).toFixed(2))
+            : 100;
+        const profitReliable = uncostedSupplierItems === 0;
+        const profit = profitReliable ? totalRevenue - supplierCost : null;
+        const profitMargin = profitReliable && totalRevenue > 0
+            ? Number((((profit || 0) / totalRevenue) * 100).toFixed(2))
+            : profitReliable ? 0 : null;
 
 
         const paidOrders =
@@ -5260,6 +5236,11 @@ app.get("/api/admin/analytics", requireAdmin, (req, res) => {
                     ) / 100,
 
                 supplierCost,
+                supplierCostCoveragePercent,
+                totalSupplierCostItems,
+                costedSupplierItems,
+                uncostedSupplierItems,
+                profitReliable,
 
                 grossProfit:
                     profit,
