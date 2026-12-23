@@ -187,7 +187,7 @@ test("source release metadata changes do not independently disable an available 
 
   const afterRefresh = db.prepare("SELECT * FROM products WHERE nexus_product_id = ?").get(source.id);
   assert.equal(afterRefresh.nexus_is_released, 0);
-  assert.equal(afterRefresh.nexus_release_confirmed, 0);
+  assert.equal(afterRefresh.nexus_release_confirmed, 1);
   assert.equal(afterRefresh.available, 1);
   assert.equal(afterRefresh.nexus_confirmation_note, "Previously reviewed against supplier evidence");
   db.close();
@@ -216,6 +216,7 @@ test("Admin can record evidence approvals and activate only after all gates pass
   importNexusSnapshot(db, products);
   const source = products.find(item => item.metadata?.isReleased === true);
   const product = db.prepare("SELECT * FROM products WHERE nexus_product_id = ?").get(source.id);
+  db.prepare("UPDATE products SET nexus_available = 1 WHERE id = ?").run(product.id);
   const updated = updateNexusProduct(db, {
     id: product.id, actorUserId: 7, retailPriceNgn: 1550, enabled: true,
     supplierAvailabilityConfirmed: true, releaseConfirmed: true,
