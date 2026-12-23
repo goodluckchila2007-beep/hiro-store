@@ -31,8 +31,11 @@ test("Nexus countryPolicy worldwide, allow and deny rules are authoritative", ()
     assert.equal(evaluateNexusRegionCompatibility({ countryPolicy: { kind: "deny", countries: ["ID"] } }, "NG").allowed, true);
 });
 
-test("missing country policy stays unknown; display grouping and legacy regionRestriction never grant eligibility", () => {
-    assert.equal(evaluateNexusRegionCompatibility({ id: "mlbb:pass-global:weekly" }, "NG").status, "unknown_policy");
+test("missing policy uses category grouping only after explicit Admin region confirmation", () => {
+    const globalPass = { nexus_source_category_id: "mlbb:pass-global", nexus_region_confirmed: 1 };
+    assert.equal(evaluateNexusRegionCompatibility(globalPass, "NG").allowed, true);
+    assert.equal(evaluateNexusRegionCompatibility({ ...globalPass, nexus_region_confirmed: 0 }, "NG").status, "unknown_policy");
+    assert.equal(evaluateNexusRegionCompatibility({ ...globalPass, nexus_region_confirmed: 1 }, "ID").status, "unknown_policy");
     assert.equal(evaluateNexusRegionCompatibility({ regionRestriction: ["NG"] }, "NG").status, "unknown_policy");
     assert.equal(evaluateNexusRegionCompatibility({ countryPolicy: { kind: "unrecognised", countries: ["NG"] } }, "NG").status, "unknown_policy");
 });
