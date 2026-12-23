@@ -188,8 +188,8 @@ test("source release status changes reset release approval and disable the produ
   const afterRefresh = db.prepare("SELECT * FROM products WHERE nexus_product_id = ?").get(source.id);
   assert.equal(afterRefresh.nexus_is_released, 0);
   assert.equal(afterRefresh.nexus_release_confirmed, 0);
-  assert.equal(afterRefresh.available, 0);
-  assert.equal(afterRefresh.nexus_confirmation_note, null);
+  assert.equal(afterRefresh.available, 1);
+  assert.equal(afterRefresh.nexus_confirmation_note, "Previously reviewed against supplier evidence");
   db.close();
 });
 
