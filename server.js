@@ -2617,7 +2617,7 @@ app.post("/api/admin/manual-nexus-orders", requireAdmin, async (req, res) => {
         `).get(productId);
         if (!product) return res.status(404).json({ success: false, message: "This Nexus product is not in the inspected catalogue." });
         if (Number(product.nexus_available) !== 1) {
-            return res.status(409).json({ success: false, message: "This Nexus product is not confirmed available and released. Refresh the catalogue before ordering." });
+            return res.status(409).json({ success: false, message: "This Nexus product is not currently available according to Nexus. Refresh the catalogue before ordering." });
         }
         let fields = [], amountType = {};
         try { fields = JSON.parse(product.nexus_delivery_data_json || "[]"); } catch {}
@@ -3927,7 +3927,7 @@ app.post("/api/admin/orders/:orderId/items/:itemId/recover", requireAdmin, async
         if (!savedDeliveryData.server && !savedDeliveryData.server_id && item.server_id) savedDeliveryData.server_id = item.server_id;
         const productRow = db.prepare("SELECT nexus_delivery_data_json, nexus_available, nexus_is_released FROM products WHERE nexus_product_id = ? LIMIT 1").get(previous.product_id);
         if (!productRow || Number(productRow.nexus_available) !== 1) {
-            return res.status(409).json({ success: false, message: "This supplier product is no longer confirmed available and released. Manual review is required; no recovery request was sent." });
+            return res.status(409).json({ success: false, message: "This supplier product is no longer available according to Nexus. Manual review is required; no recovery request was sent." });
         }
         let requiredDeliveryFields = [];
         try { requiredDeliveryFields = JSON.parse(productRow?.nexus_delivery_data_json || "[]"); } catch {}
