@@ -49,7 +49,7 @@ function setup(options = {}) {
   ) VALUES (1, 'mobile_legends_global', 'mlbb:test:pack', 'Test Diamonds', 2500, 1, 1.25, '{"type":"one"}',
     'mlbb:test:pack', 1, 1, 1, 1, '[{"id":"player_id","label":"User ID","required":true},{"id":"server","label":"Server ID","required":true}]',
     1, 0, 'Supplier availability, region and fulfilment evidence reviewed.')`).run();
-  db.prepare("UPDATE products SET nexus_country_policy_json = '{\"allowedCountries\":[\"ID\"]}' WHERE id = 1").run();
+  db.prepare("UPDATE products SET nexus_country_policy_json = '{\"kind\":\"allow\",\"countries\":[\"ID\"]}' WHERE id = 1").run();
 
   let verification = options.verification || { paymentStatus: "PENDING", amountPaid: 0, currencyCode: "NGN", transactionReference: "MNFY-TEST-1" };
   let initializedRedirectUrl = "";
