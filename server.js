@@ -1894,7 +1894,10 @@ createMonnifyPaymentRoutes({
         const configured = Number(getSetting("nexus_usd_ngn_rate", ""));
         return Number.isFinite(configured) && configured > 0 ? configured : null;
     },
-    onPaymentConfirmed: orderId => nexusAutoFulfillment.processPaidOrder(orderId),
+    onPaymentConfirmed: orderId => nexusAutoFulfillment.processPaidOrder(orderId).catch(error => {
+        logger.error('Automatic Nexus fulfilment could not start after verified payment:', error.message);
+        throw error;
+    }),
     getMaxQuantity: () => getSetting("max_quantity", "20"),
     isMaintenanceMode: () => getSetting("maintenance_mode", "0") === "1",
     frontendOrigin: FRONTEND_ORIGIN
@@ -1959,7 +1962,7 @@ app.post("/api/admin/logout", requireAdmin, (req, res) => {
 });
 
 
-require("./lib/game-account-transaction-routes").mountGameAccountTransactionRoutes(app, db, requireAdmin);
+require("./lib/game-account-transaction-routes").mountGameAccountTransactionRoutes(app, db, requireAdmin, getSetting);
 migrateSellerBankDetails(db);
 const gameAccountExpiryTimer = setInterval(() => {
     try { expireAwaitingTransferTransactions(db); } catch (error) {
