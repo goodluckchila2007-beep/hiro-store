@@ -41,7 +41,7 @@ test("direct top-ups and code products remain distinct fulfilment paths", () => 
   assert.equal(report.amountTypes.multiple, 2);
 });
 
-test("unknown availability or release status is never treated as saleable", () => {
+test("unknown or degraded availability is blocked, while isReleased metadata alone does not block saleability", () => {
   const product = { available: null, metadata: null };
   const approval = { regionConfirmed: true, fulfilmentConfirmed: true, retailPriceNgn: 1000 };
   assert.equal(isExplicitlyPurchasable(product, approval), false);
