@@ -17,7 +17,8 @@ const { getCategory, normalizePlayerFields } = require("./lib/game-categories");
 const { ensureNexusOrderSchema, recordNexusWebhook, applyNexusOrderSnapshot } = require("./lib/nexus-order-store");
 const { recordSupplierOrder } = require("./lib/nexus-order-store");
 const { ensureAdminManualOrderSchema, createManualOrderIntent, updateManualOrderSubmission, listManualOrders } = require("./lib/admin-manual-order-store");
-const { ensureNexusCatalogueSchema, importNexusSnapshot, updateNexusProduct } = require("./lib/nexus-admin-catalogue");
+const { ensureNexusCatalogueSchema, importNexusSnapshot, updateNexusProduct, syncNexusMetadata } = require("./lib/nexus-admin-catalogue");
+const { NexusProductionReadOnlyClient } = require("./lib/nexus-production-readonly");
 const nexusProductionMapping = require("./mlbb-products-mapping.json");
 
 require("dotenv").config({
@@ -2236,6 +2237,41 @@ app.patch("/api/admin/catalogue/settings", requireAdmin, (req, res) => {
     return res.json({ success: true, usdNgnRate: rate, message: "Nexus exchange rate saved. Existing retail prices were not changed." });
 });
 
+
+app.post("/api/admin/catalogue/sync-nexus-metadata", requireAdmin, async (req, res) => {
+    try {
+        const client = new NexusProductionReadOnlyClient();
+        const [catalog, metadataProducts, statusResponse] = await Promise.all([
+            client.getCatalog(),
+            client.getAllCatalogMetadata({ limit: 100 }),
+            client.getProductStatus()
+        ]);
+        const catalogProducts = Array.isArray(catalog?.products) ? catalog.products : [];
+        const statusProducts = Array.isArray(statusResponse) ? statusResponse :
+            Array.isArray(statusResponse?.products) ? statusResponse.products :
+            Array.isArray(statusResponse?.items) ? statusResponse.items : [];
+        const report = syncNexusMetadata(db, { metadataProducts, catalogProducts, statusProducts });
+        logger.info("Nexus v3 metadata and availability synced.", {
+            actorUserId: req.session.userId,
+            updated: report.updated,
+            missingMetadata: report.missingMetadata,
+            unavailable: report.unavailable,
+            unknownStatus: report.unknownStatus
+        });
+        return res.json({
+            success: true,
+            message: "Nexus metadata and product status synced. Products whose supplier status or country policy is unknown remain unavailable for checkout.",
+            report
+        });
+    } catch (error) {
+        logger.error("Nexus metadata sync failed:", error.message);
+        return res.status(error.status === 401 || error.status === 403 ? 502 : 500).json({
+            success: false,
+            message: error.message || "Unable to sync Nexus metadata."
+        });
+    }
+});
+
 app.post("/api/admin/catalogue/import-nexus", requireAdmin, (req, res) => {
     try {
         const report = importNexusSnapshot(db, nexusProductionMapping);
@@ -2580,7 +2616,7 @@ app.post("/api/admin/manual-nexus-orders", requireAdmin, async (req, res) => {
             FROM products WHERE nexus_product_id = ? LIMIT 1
         `).get(productId);
         if (!product) return res.status(404).json({ success: false, message: "This Nexus product is not in the inspected catalogue." });
-        if (Number(product.nexus_available) !== 1 || Number(product.nexus_is_released) !== 1) {
+        if (Number(product.nexus_available) !== 1) {
             return res.status(409).json({ success: false, message: "This Nexus product is not confirmed available and released. Refresh the catalogue before ordering." });
         }
         let fields = [], amountType = {};
@@ -3890,7 +3926,7 @@ app.post("/api/admin/orders/:orderId/items/:itemId/recover", requireAdmin, async
         if (!savedDeliveryData.player_id && item.player_id) savedDeliveryData.player_id = item.player_id;
         if (!savedDeliveryData.server && !savedDeliveryData.server_id && item.server_id) savedDeliveryData.server_id = item.server_id;
         const productRow = db.prepare("SELECT nexus_delivery_data_json, nexus_available, nexus_is_released FROM products WHERE nexus_product_id = ? LIMIT 1").get(previous.product_id);
-        if (!productRow || Number(productRow.nexus_available) !== 1 || Number(productRow.nexus_is_released) !== 1) {
+        if (!productRow || Number(productRow.nexus_available) !== 1) {
             return res.status(409).json({ success: false, message: "This supplier product is no longer confirmed available and released. Manual review is required; no recovery request was sent." });
         }
         let requiredDeliveryFields = [];
