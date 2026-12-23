@@ -10,7 +10,8 @@ const {
   ensureNexusCatalogueSchema,
   importNexusSnapshot,
   canActivateProduct,
-  updateNexusProduct
+  updateNexusProduct,
+  syncNexusMetadata
 } = require("../lib/nexus-admin-catalogue");
 
 const products = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "mlbb-products-mapping.json"), "utf8"));
@@ -173,7 +174,7 @@ test("delivery requirement changes reset fulfilment approval, clear evidence and
   db.close();
 });
 
-test("source release status changes reset release approval and disable the product", () => {
+test("source release metadata changes do not independently disable an available product", () => {
   const db = createDb();
   importNexusSnapshot(db, products);
   const source = products.find(item => item.metadata?.isReleased === true);
@@ -186,23 +187,23 @@ test("source release status changes reset release approval and disable the produ
 
   const afterRefresh = db.prepare("SELECT * FROM products WHERE nexus_product_id = ?").get(source.id);
   assert.equal(afterRefresh.nexus_is_released, 0);
-  assert.equal(afterRefresh.nexus_release_confirmed, 0);
-  assert.equal(afterRefresh.available, 0);
-  assert.equal(afterRefresh.nexus_confirmation_note, null);
+  assert.equal(afterRefresh.nexus_release_confirmed, 1);
+  assert.equal(afterRefresh.available, 1);
+  assert.equal(afterRefresh.nexus_confirmation_note, "Previously reviewed against supplier evidence");
   db.close();
 });
 
 test("a Nexus product activates only with all evidence-backed approvals", () => {
   const base = {
-    retail_price_ngn: 500, nexus_available: null, nexus_is_released: 1,
-    nexus_supplier_availability_confirmed: 1, nexus_release_confirmed: 1,
+    retail_price_ngn: 500, nexus_available: 1, nexus_is_released: 1,
+    nexus_supplier_availability_confirmed: 1, nexus_release_confirmed: 0,
     nexus_region_confirmed: 1, nexus_fulfilment_confirmed: 1,
     nexus_confirmation_note: "Supplier portal and fulfilment policy reviewed."
   };
   assert.equal(canActivateProduct(base), true);
-  assert.equal(canActivateProduct({ ...base, nexus_is_released: 0 }), false);
+  assert.equal(canActivateProduct({ ...base, nexus_is_released: 0 }), true);
   assert.equal(canActivateProduct({ ...base, nexus_supplier_availability_confirmed: 0 }), false);
-  assert.equal(canActivateProduct({ ...base, nexus_release_confirmed: 0 }), false);
+  assert.equal(canActivateProduct({ ...base, nexus_release_confirmed: 0 }), true);
   assert.equal(canActivateProduct({ ...base, nexus_region_confirmed: 0 }), false);
   assert.equal(canActivateProduct({ ...base, nexus_fulfilment_confirmed: 0 }), false);
   assert.equal(canActivateProduct({ ...base, nexus_available: 0 }), false);
@@ -215,6 +216,7 @@ test("Admin can record evidence approvals and activate only after all gates pass
   importNexusSnapshot(db, products);
   const source = products.find(item => item.metadata?.isReleased === true);
   const product = db.prepare("SELECT * FROM products WHERE nexus_product_id = ?").get(source.id);
+  db.prepare("UPDATE products SET nexus_available = 1 WHERE id = ?").run(product.id);
   const updated = updateNexusProduct(db, {
     id: product.id, actorUserId: 7, retailPriceNgn: 1550, enabled: true,
     supplierAvailabilityConfirmed: true, releaseConfirmed: true,
@@ -231,13 +233,16 @@ test("Admin can record evidence approvals and activate only after all gates pass
   db.close();
 });
 
-test("Admin cannot activate a product that Nexus explicitly marks unreleased", () => {
+test("Nexus isReleased false does not independently block an available product", () => {
   const db = createDb();
   importNexusSnapshot(db, products);
   const source = products.find(item => item.metadata?.isReleased === false);
   const product = db.prepare("SELECT * FROM products WHERE nexus_product_id = ?").get(source.id);
+  db.prepare(`UPDATE products SET nexus_available = 1, nexus_supplier_availability_confirmed = 1,
+    nexus_region_confirmed = 1, nexus_fulfilment_confirmed = 1,
+    nexus_confirmation_note = 'Supplier status and region evidence checked.' WHERE id = ?`).run(product.id);
   const result = updateNexusProduct(db, { id: product.id, actorUserId: 7, retailPriceNgn: 500, enabled: true });
-  assert.equal(result.status, 409);
+  assert.equal(result.product.available, 1);
   db.close();
 });
 
@@ -249,5 +254,27 @@ test("Admin cannot activate a product without supplier availability confirmation
   db.prepare("UPDATE products SET nexus_supplier_availability_confirmed = 0 WHERE id = ?").run(product.id);
   const result = updateNexusProduct(db, { id: product.id, actorUserId: 7, retailPriceNgn: 500, enabled: true });
   assert.equal(result.status, 409);
+  db.close();
+});
+
+
+test("metadata sync uses Nexus status and countryPolicy; missing policy stays null", () => {
+  const db = createDb();
+  importNexusSnapshot(db, products);
+  const source = products[0];
+  const report = syncNexusMetadata(db, {
+    metadataProducts: [{ productId: source.id, metadata: { countryPolicy: { kind: "allow", countries: ["NG"] }, isReleased: false, region: { global: true, label: "global" } } }],
+    catalogProducts: [{ id: source.id, status: "available" }],
+    statusProducts: [],
+    now: "2026-12-23T00:00:00.000Z"
+  });
+  const row = db.prepare("SELECT * FROM products WHERE nexus_product_id = ?").get(source.id);
+  assert.equal(report.updated, 340);
+  assert.equal(row.nexus_available, 1);
+  assert.deepEqual(JSON.parse(row.nexus_country_policy_json), { kind: "allow", countries: ["NG"] });
+  assert.equal(row.nexus_is_released, 0);
+  assert.equal(row.available, 0);
+  const missing = db.prepare("SELECT nexus_country_policy_json FROM products WHERE nexus_product_id = ?").get(products[1].id);
+  assert.equal(missing.nexus_country_policy_json, null);
   db.close();
 });

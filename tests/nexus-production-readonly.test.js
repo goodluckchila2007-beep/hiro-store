@@ -63,3 +63,31 @@ test("production catalogue inspection surfaces supplier errors without leaking t
         return true;
     });
 });
+
+
+test("production metadata endpoint supports cursor pagination and status lookup using GET", async () => {
+    const requests = [];
+    const client = new NexusProductionReadOnlyClient({
+        shopToken: "shop-id:production-secret",
+        fetch: async (url, options) => {
+            requests.push({ url: String(url), options });
+            const parsed = new URL(String(url));
+            if (parsed.pathname.endsWith("/catalog/metadata")) {
+                const cursor = parsed.searchParams.get("cursor");
+                return new Response(JSON.stringify(cursor
+                    ? { products: [{ productId: "p2", metadata: { countryPolicy: { kind: "worldwide" } } }] }
+                    : { products: [{ productId: "p1", metadata: { countryPolicy: { kind: "allow", countries: ["NG"] } } }], nextCursor: "page-2" }));
+            }
+            return new Response(JSON.stringify({ products: [{ productId: "p3", status: "degraded" }] }));
+        }
+    });
+    const metadata = await client.getAllCatalogMetadata({ limit: 50 });
+    const status = await client.getProductStatus();
+    assert.deepEqual(metadata.map(item => item.productId), ["p1", "p2"]);
+    assert.equal(status.products[0].status, "degraded");
+    assert.equal(requests.length, 3);
+    assert.ok(requests.every(item => item.options.method === "GET"));
+    assert.ok(requests[0].url.includes("limit=50"));
+    assert.ok(requests[1].url.includes("cursor=page-2"));
+    assert.ok(requests[2].url.endsWith("/api/v3/products/status"));
+});

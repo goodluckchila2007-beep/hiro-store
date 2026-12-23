@@ -3,6 +3,7 @@
 require("dotenv").config({ path: require("node:path").join(__dirname, ".env") });
 
 const { NexusProductionReadOnlyClient, PRODUCTION_BASE_URL } = require("./lib/nexus-production-readonly");
+const { getStorefrontRegionForProduct } = require("./lib/nexus-region-policy");
 
 function asArray(value) {
     return Array.isArray(value) ? value : [];
@@ -12,10 +13,24 @@ function isMlbb(value) {
     return /mobile legends|\bmlbb\b/i.test(String(value || ""));
 }
 
-function summarizeCatalog(catalog) {
+function asProductList(value) {
+    if (Array.isArray(value)) return value;
+    if (Array.isArray(value?.products)) return value.products;
+    if (Array.isArray(value?.items)) return value.items;
+    if (Array.isArray(value?.data)) return value.data;
+    return [];
+}
+
+function summarizeCatalog(catalog, metadataRows = [], statusResponse = {}) {
     const games = asArray(catalog?.games);
     const categories = asArray(catalog?.categories);
     const products = asArray(catalog?.products);
+    const metadataById = new Map(metadataRows.map(row => [
+        String(row.productId || row.id || ""),
+        row.metadata && typeof row.metadata === "object" ? row.metadata : row
+    ]).filter(([id]) => id));
+    const statusRows = asProductList(statusResponse);
+    const statusById = new Map(statusRows.map(row => [String(row.productId || row.id || ""), row.status]).filter(([id]) => id));
     const mlbbGames = games.filter(game =>
         isMlbb(game.name || game.title) || /^mlbb$/i.test(String(game.id || ""))
     );
@@ -59,15 +74,29 @@ function summarizeCatalog(catalog) {
             countryPolicy: product.countryPolicy ?? null,
             regionRestriction: product.regionRestriction ?? null,
             available: product.available ?? product.isAvailable ?? null,
-            metadata: product.metadata ?? null
+            status: product.status ?? statusById.get(String(product.id)) ?? null,
+            metadata: metadataById.has(String(product.id))
+                ? metadataById.get(String(product.id))
+                : (product.metadata ?? null),
+            storefrontRegion: getStorefrontRegionForProduct({
+                ...product,
+                metadata: metadataById.get(String(product.id)) || product.metadata || null,
+                sourceCategoryId: product.categoryId || product.category?.id || product.sourceCategoryId
+            })
         }))
     };
 }
 
 async function main() {
     const client = new NexusProductionReadOnlyClient();
-    const catalog = await client.getCatalog();
-    const report = summarizeCatalog(catalog);
+    const [catalog, metadataRows, productStatus] = await Promise.all([
+        client.getCatalog(),
+        client.getAllCatalogMetadata({ limit: 100 }),
+        client.getProductStatus()
+    ]);
+    const report = summarizeCatalog(catalog, metadataRows, productStatus);
+    report.metadataProducts = metadataRows.length;
+    report.statusResponseCount = asProductList(productStatus).length;
     console.log(JSON.stringify(report, null, 2));
     if (report.counts.mlbbProducts === 0) {
         console.error("No MLBB products were identified. Do not substitute test fixtures or guess product IDs.");

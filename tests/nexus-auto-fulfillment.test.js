@@ -16,7 +16,7 @@ function setup() {
       INSERT INTO orders VALUES ('HS-1','Paid','2026-12-20T00:00:00.000Z');
       INSERT INTO monnify_transactions VALUES ('HS-1','PAID');
       INSERT INTO order_items VALUES (1,'HS-1','3 Diamonds',1,'mlbb:diamonds-indonesia','3','ID','{"player_id":"123456789","server":"1234"}','Pending',NULL);
-      INSERT INTO products VALUES ('mlbb:diamonds-indonesia','3','mlbb:diamonds-indonesia:3',1,1,1,1,1,1,'Verified supplier region and fulfilment evidence.','{"type":"one"}','[{"id":"player_id","required":true},{"id":"server","required":true}]','{"allowedCountries":["ID"]}',NULL);
+      INSERT INTO products VALUES ('mlbb:diamonds-indonesia','3','mlbb:diamonds-indonesia:3',1,1,1,1,1,1,'Verified supplier region and fulfilment evidence.','{"type":"one"}','[{"id":"player_id","required":true},{"id":"server","required":true}]','{"kind":"allow","countries":["ID"]}',NULL);
     `);
     ensureNexusOrderSchema(db);
     return db;
