@@ -80,6 +80,7 @@ function summarizeCatalog(catalog, metadataRows = [], statusResponse = {}) {
                 : (product.metadata ?? null),
             storefrontRegion: getStorefrontRegionForProduct({
                 ...product,
+                metadata: metadataById.get(String(product.id)) || product.metadata || null,
                 sourceCategoryId: product.categoryId || product.category?.id || product.sourceCategoryId
             })
         }))
