@@ -4,7 +4,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const Database = require("better-sqlite3");
 const express = require("express");
-const { createMonnifyPaymentRoutes } = require("../lib/monnify-payment-routes");
+const { createMonnifyPaymentRoutes, resolveCheckoutCategoryIds } = require("../lib/monnify-payment-routes");
 
 function setup(options = {}) {
   const db = new Database(":memory:");
@@ -48,7 +48,7 @@ function setup(options = {}) {
     nexus_available, nexus_is_released, nexus_confirmation_note
   ) VALUES (1, 'mobile_legends_global', 'mlbb:test:pack', 'Test Diamonds', 2500, 1, 1.25, '{"type":"one"}',
     'mlbb:test:pack', 1, 1, 1, 1, '[{"id":"player_id","label":"User ID","required":true},{"id":"server","label":"Server ID","required":true}]',
-    NULL, NULL, 'Supplier availability, release, region and fulfilment evidence reviewed.')`).run();
+    1, 0, 'Supplier availability, region and fulfilment evidence reviewed.')`).run();
   db.prepare("UPDATE products SET nexus_country_policy_json = '{\"allowedCountries\":[\"ID\"]}' WHERE id = 1").run();
 
   let verification = options.verification || { paymentStatus: "PENDING", amountPaid: 0, currencyCode: "NGN", transactionReference: "MNFY-TEST-1" };
@@ -270,7 +270,7 @@ test("checkout rejects a player region that is not in the supplier allowlist", a
   const response = await initialize(await h.base, { items: [{ categoryId: "mobile_legends_global", offerId: "mlbb:test:pack", qty: 1, accountRegion: "PH", playerFields: { player_id: "123456789", server: "1234" } }] });
   const data = await response.json();
   assert.equal(response.status, 409);
-  assert.equal(data.code, "region_not_allowed");
+  assert.equal(data.code, "country_not_allowed");
   assert.equal(h.db.prepare("SELECT COUNT(*) AS n FROM orders").get().n, 0);
 });
 
