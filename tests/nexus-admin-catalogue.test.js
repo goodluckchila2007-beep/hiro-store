@@ -174,7 +174,7 @@ test("delivery requirement changes reset fulfilment approval, clear evidence and
   db.close();
 });
 
-test("source release status changes reset release approval and disable the product", () => {
+test("source release metadata changes do not independently disable an available product", () => {
   const db = createDb();
   importNexusSnapshot(db, products);
   const source = products.find(item => item.metadata?.isReleased === true);
