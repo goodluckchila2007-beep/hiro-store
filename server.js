@@ -3385,22 +3385,32 @@ app.get("/api/store/public-settings", (req, res) => {
 
 
 /* Public MLBB catalogue: allowlisted region destinations. Only active, priced DB offers are returned. */
-const PUBLIC_MLBB_CATEGORIES = new Set(["mobile_legends_global","mobile_legends_philippines","mobile_legends_indonesia","mobile_legends_malaysia","mobile_legends_sgmy","mobile_legends_singapore","mobile_legends_brazil","mobile_legends_russia","mobile_legends_turkey","mobile_legends_united_states","mobile_legends_vietnam","mobile_legends_code_products","mobile_legends_unassigned"]);
+const PUBLIC_MLBB_CATEGORIES = new Set(["mobile_legends_global","mobile_legends_philippines","mobile_legends_indonesia","mobile_legends_singapore_malaysia","mobile_legends_malaysia","mobile_legends_sgmy","mobile_legends_singapore","mobile_legends_brazil","mobile_legends_russia","mobile_legends_turkey","mobile_legends_united_states","mobile_legends_vietnam","mobile_legends_code_products","mobile_legends_unassigned"]);
 app.get("/api/products", (req, res) => {
     try {
         const category = String(req.query.category || "mobile_legends_global").trim();
         if (!PUBLIC_MLBB_CATEGORIES.has(category)) {
             return res.status(400).json({ success: false, message: "Unknown or unavailable game region." });
         }
+        const categoryIds = category === "mobile_legends_singapore_malaysia"
+            ? ["mobile_legends_malaysia", "mobile_legends_sgmy", "mobile_legends_singapore"]
+            : [category];
+        const placeholders = categoryIds.map(() => "?").join(", ");
         const products = db.prepare(`
-            SELECT id, category_id AS categoryId, offer_id AS offerId, title,
+            SELECT id, category_id AS sourceCategoryId, offer_id AS offerId, title,
                    supplier_note AS supplierNote, region_restriction AS regionRestriction,
                    retail_price_ngn AS retailPriceNgn, available,
                    nexus_amount_type_json AS amountTypeJson,
+                   nexus_country_policy_json AS countryPolicyJson,
+                   nexus_region_confirmed AS regionConfirmed,
+                   nexus_source_category_id AS nexusSourceCategoryId,
                    created_at AS createdAt, updated_at AS updatedAt
-            FROM products WHERE category_id = ? AND (available = 1 OR nexus_product_id IS NOT NULL) ORDER BY id ASC
-        `).all(category).map(product => ({
+            FROM products WHERE category_id IN (${placeholders}) AND (available = 1 OR nexus_product_id IS NOT NULL) ORDER BY id ASC
+        `).all(...categoryIds).map(product => ({
             ...product,
+            categoryId: category,
+            regionConfirmed: Boolean(product.regionConfirmed),
+            countryPolicy: (() => { try { return product.countryPolicyJson ? JSON.parse(product.countryPolicyJson) : null; } catch { return null; } })(),
             amountType: (() => { try { return product.amountTypeJson ? JSON.parse(product.amountTypeJson) : null; } catch { return null; } })()
         }));
         return res.json({ success: true, products });
