@@ -2,23 +2,41 @@
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { evaluateNexusRegionCompatibility } = require("../lib/nexus-region-policy");
+const {
+    normalizeCountry,
+    getStorefrontRegionForCountry,
+    getStorefrontRegionForProduct,
+    evaluateNexusRegionCompatibility
+} = require("../lib/nexus-region-policy");
 
-test("region policy fails closed when supplier evidence is missing or unrecognised", () => {
-    assert.equal(evaluateNexusRegionCompatibility({}, "ID").status, "unknown_policy");
-    assert.equal(evaluateNexusRegionCompatibility({ countryPolicy: { something: ["ID"] } }, "ID").status, "unknown_policy");
-    assert.equal(evaluateNexusRegionCompatibility({ countryPolicy: { allowedCountries: ["ID"] } }, "").status, "missing_region");
+test("Nigeria is grouped under Global in the storefront", () => {
+    assert.equal(normalizeCountry("Nigeria"), "ng");
+    assert.deepEqual(getStorefrontRegionForCountry("NG"), { id: "global", label: "Global" });
 });
 
-test("explicit supplier allow and deny lists are enforced", () => {
-    const product = { countryPolicy: { allowedCountries: ["ID", "PH"] }, regionRestriction: { blockedCountries: ["PH"] } };
-    assert.equal(evaluateNexusRegionCompatibility(product, "ID").allowed, true);
-    assert.equal(evaluateNexusRegionCompatibility(product, "PH").status, "region_blocked");
-    assert.equal(evaluateNexusRegionCompatibility(product, "SG").status, "region_not_allowed");
+test("regional storefront groups are simple and combine Singapore with Malaysia", () => {
+    assert.equal(getStorefrontRegionForCountry("ID").id, "indonesia");
+    assert.equal(getStorefrontRegionForCountry("PH").id, "philippines");
+    assert.equal(getStorefrontRegionForCountry("SG").id, "singapore-malaysia");
+    assert.equal(getStorefrontRegionForCountry("MY").id, "singapore-malaysia");
+    assert.equal(getStorefrontRegionForProduct({ sourceCategoryId: "mlbb:pass-global" }).id, "global");
+    assert.equal(getStorefrontRegionForProduct({ id: "mlbb:diamonds-turkey:123" }).id, "turkey");
 });
 
+test("Nexus countryPolicy worldwide, allow and deny rules are authoritative", () => {
+    assert.equal(evaluateNexusRegionCompatibility({ countryPolicy: { kind: "worldwide" } }, "NG").allowed, true);
+    assert.equal(evaluateNexusRegionCompatibility({ countryPolicy: { kind: "allow", countries: ["ID"] } }, "ID").allowed, true);
+    assert.equal(evaluateNexusRegionCompatibility({ countryPolicy: { kind: "allow", countries: ["ID"] } }, "NG").status, "country_not_allowed");
+    assert.equal(evaluateNexusRegionCompatibility({ countryPolicy: { kind: "deny", countries: ["ID"] } }, "ID").status, "country_blocked");
+    assert.equal(evaluateNexusRegionCompatibility({ countryPolicy: { kind: "deny", countries: ["ID"] } }, "NG").allowed, true);
+});
 
-test("raw regionRestriction arrays are treated as restrictions, never as allowlists", () => {
-    assert.equal(evaluateNexusRegionCompatibility({ regionRestriction: ["ID"] }, "ID").status, "region_blocked");
-    assert.equal(evaluateNexusRegionCompatibility({ regionRestriction: ["ID"] }, "PH").status, "unknown_policy");
+test("missing country policy stays unknown; display grouping and legacy regionRestriction never grant eligibility", () => {
+    assert.equal(evaluateNexusRegionCompatibility({ id: "mlbb:pass-global:weekly" }, "NG").status, "unknown_policy");
+    assert.equal(evaluateNexusRegionCompatibility({ regionRestriction: ["NG"] }, "NG").status, "unknown_policy");
+    assert.equal(evaluateNexusRegionCompatibility({ countryPolicy: { kind: "unrecognised", countries: ["NG"] } }, "NG").status, "unknown_policy");
+});
+
+test("invalid account country fails closed", () => {
+    assert.equal(evaluateNexusRegionCompatibility({ countryPolicy: { kind: "worldwide" } }, "").status, "missing_region");
 });
