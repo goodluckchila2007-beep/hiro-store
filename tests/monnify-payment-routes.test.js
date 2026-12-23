@@ -298,3 +298,11 @@ test("verified payment triggers automatic fulfilment hook once, not on repeated 
   await new Promise(resolve => setImmediate(resolve));
   assert.equal(h.paymentConfirmedCount, 1);
 });
+
+
+test("Singapore and Malaysia storefront group resolves to all supplier category destinations", () => {
+  assert.deepEqual(resolveCheckoutCategoryIds("mobile_legends_singapore_malaysia"), [
+    "mobile_legends_malaysia", "mobile_legends_sgmy", "mobile_legends_singapore"
+  ]);
+  assert.deepEqual(resolveCheckoutCategoryIds("mobile_legends_global"), ["mobile_legends_global"]);
+});
