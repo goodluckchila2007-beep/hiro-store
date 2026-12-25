@@ -23,7 +23,7 @@ function setup() {
 }
 
 test("automatic Nexus fulfilment is locked off unless both server and admin gates are enabled", async () => {
-    process.env.NEXUS_AUTO_FULFILLMENT_ALLOW_SANDBOX = "false";
+    process.env.NEXUS_AUTO_FULFILLMENT_ALLOW_PRODUCTION = "false";
     const db = setup();
     const processor = createNexusAutoFulfillment({ db, getSetting: () => "1", clientFactory: () => { throw new Error("must not call"); } });
     const result = await processor.processPaidOrder("HS-1");
@@ -31,14 +31,22 @@ test("automatic Nexus fulfilment is locked off unless both server and admin gate
     db.close();
 });
 
+test("automatic fulfilment refuses any non-production Nexus host", async () => {
+    process.env.NEXUS_AUTO_FULFILLMENT_ALLOW_PRODUCTION = "true";
+    const db = setup();
+    const processor = createNexusAutoFulfillment({ db, getSetting: () => "1", clientFactory: () => ({ baseUrl: "https://nexus-sandbox.amadeustech.dev", async createOrder() { throw new Error("must not call"); } }) });
+    await assert.rejects(processor.processPaidOrder("HS-1"), /production endpoint/);
+    db.close();
+});
+
 test("automatic fulfilment submits only after verified payment and persists a stable idempotency key", async () => {
-    process.env.NEXUS_AUTO_FULFILLMENT_ALLOW_SANDBOX = "true";
+    process.env.NEXUS_AUTO_FULFILLMENT_ALLOW_PRODUCTION = "true";
     const db = setup();
     let calls = 0;
     const processor = createNexusAutoFulfillment({
       db, getSetting: () => "1",
       clientFactory: () => ({
-        baseUrl: "https://nexus-sandbox.amadeustech.dev",
+        baseUrl: "https://nexus.amadeustech.dev",
         async createOrder(payload) {
           calls += 1;
           return { id: "N-1", externalId: payload.externalId, status: "pending", updatedAt: "2026-12-20T00:01:00.000Z" };
@@ -59,13 +67,13 @@ test("automatic fulfilment submits only after verified payment and persists a st
 
 
 test("unknown supplier submission outcome is never blindly retried", async () => {
-    process.env.NEXUS_AUTO_FULFILLMENT_ALLOW_SANDBOX = "true";
+    process.env.NEXUS_AUTO_FULFILLMENT_ALLOW_PRODUCTION = "true";
     const db = setup();
     let calls = 0;
     const processor = createNexusAutoFulfillment({
       db, getSetting: () => "1",
       clientFactory: () => ({
-        baseUrl: "https://nexus-sandbox.amadeustech.dev",
+        baseUrl: "https://nexus.amadeustech.dev",
         async createOrder() { calls += 1; throw new Error("network timeout"); }
       })
     });
@@ -79,7 +87,7 @@ test("unknown supplier submission outcome is never blindly retried", async () =>
 });
 
 test("automatic fulfilment does not run for an order without verified Monnify payment", async () => {
-    process.env.NEXUS_AUTO_FULFILLMENT_ALLOW_SANDBOX = "true";
+    process.env.NEXUS_AUTO_FULFILLMENT_ALLOW_PRODUCTION = "true";
     const db = setup();
     db.prepare("UPDATE monnify_transactions SET status='PENDING' WHERE order_id='HS-1'").run();
     let calls = 0;
