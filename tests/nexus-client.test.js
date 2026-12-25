@@ -11,9 +11,14 @@ const {
     verifyNexusWebhook
 } = require("../lib/nexus-client");
 
-test("defaults to the Nexus sandbox, not production", () => {
-    assert.equal(DEFAULT_BASE_URL, "https://nexus-sandbox.amadeustech.dev");
+test("defaults to the Nexus production endpoint only", () => {
+    assert.equal(DEFAULT_BASE_URL, "https://nexus.amadeustech.dev");
     assert.equal(normalizeBaseUrl("https://nexus-sandbox.amadeustech.dev/"), DEFAULT_BASE_URL);
+});
+
+test("rejects Nexus sandbox and alternate hosts", () => {
+    assert.throws(() => new NexusClient({ baseUrl: "https://nexus-sandbox.amadeustech.dev", shopToken: "shop-id:test" }), /production-only/);
+    assert.throws(() => new NexusClient({ baseUrl: "https://example.com", shopToken: "shop-id:test" }), /production-only/);
 });
 
 test("rejects base URLs with credentials, query strings or fragments", () => {
