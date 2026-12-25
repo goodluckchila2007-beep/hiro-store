@@ -13,7 +13,8 @@ const {
 
 test("defaults to the Nexus production endpoint only", () => {
     assert.equal(DEFAULT_BASE_URL, "https://nexus.amadeustech.dev");
-    assert.equal(normalizeBaseUrl("https://nexus-sandbox.amadeustech.dev/"), DEFAULT_BASE_URL);
+    assert.equal(normalizeBaseUrl("https://nexus.amadeustech.dev/"), DEFAULT_BASE_URL);
+    assert.throws(() => normalizeBaseUrl("https://nexus-sandbox.amadeustech.dev/"), /production HTTPS endpoint/);
 });
 
 test("rejects Nexus sandbox and alternate hosts", () => {
