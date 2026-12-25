@@ -2322,11 +2322,7 @@ app.patch("/api/admin/catalogue/:id", requireAdmin, (req, res) => {
 });
 
 function createNexusProductionClient() {
-    const nexus = new NexusClient();
-    if (new URL(nexus.baseUrl).hostname !== "nexus-production.amadeustech.dev") {
-        throw new Error("HIRO STORE is production-locked; production Nexus endpoints are disabled.");
-    }
-    return nexus;
+    return new NexusClient();
 }
 
 function createNexusProductionPlayerCheckClient() {
@@ -2447,7 +2443,7 @@ app.post("/api/nexus/player-check", nexusPlayerCheckLimiter, nexusPlayerCheckSho
         const unsafeBaseUrl = String(error.message || "").includes("production-only");
         return res.status(502).json({
             success: false,
-            errorCode: missingToken ? "NEXUS_CONFIG_MISSING" : unsafeBaseUrl ? "NEXUS_production_URL_REQUIRED" : error.errorCode || "NEXUS_PLAYER_CHECK_FAILED",
+            errorCode: missingToken ? "NEXUS_CONFIG_MISSING" : unsafeBaseUrl ? "NEXUS_PRODUCTION_ENDPOINT_REQUIRED" : error.errorCode || "NEXUS_PLAYER_CHECK_FAILED",
             message: missingToken
                 ? "Nexus production Shop credentials are not configured on the backend. Please contact support."
                 : unsafeBaseUrl
@@ -2682,7 +2678,7 @@ app.post("/api/admin/manual-nexus-orders", requireAdmin, async (req, res) => {
             return res.status(201).json({
                 success: true, orderId: intent.orderId, externalId: intent.externalId,
                 nexusOrderId, supplierStatus: status,
-                message: "Manual order submitted to the Nexus production. No customer payment was taken."
+                message: "Manual order submitted to Nexus production. No customer payment was taken."
             });
         } catch (error) {
             const uncertain = !error.status || Number(error.status) >= 500 || error.details?.cause === "timeout" || error.details?.cause === "network";
