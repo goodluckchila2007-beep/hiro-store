@@ -1879,7 +1879,7 @@ app.post("/api/admin/capital/:id/reverse", requireAdmin, (req, res) => {
 const nexusAutoFulfillment = createNexusAutoFulfillment({
     db,
     getSetting,
-    clientFactory: createNexusSandboxClient,
+    clientFactory: createNexusProductionClient,
     logger
 });
 
@@ -2321,10 +2321,10 @@ app.patch("/api/admin/catalogue/:id", requireAdmin, (req, res) => {
     }
 });
 
-function createNexusSandboxClient() {
+function createNexusProductionClient() {
     const nexus = new NexusClient();
-    if (new URL(nexus.baseUrl).hostname !== "nexus-sandbox.amadeustech.dev") {
-        throw new Error("HIRO STORE is sandbox-locked; production Nexus endpoints are disabled.");
+    if (new URL(nexus.baseUrl).hostname !== "nexus-production.amadeustech.dev") {
+        throw new Error("HIRO STORE is production-locked; production Nexus endpoints are disabled.");
     }
     return nexus;
 }
@@ -2444,10 +2444,10 @@ app.post("/api/nexus/player-check", nexusPlayerCheckLimiter, nexusPlayerCheckSho
                 message: "Nexus does not support automatic account checks for this product. Double-check your details; you may continue." });
         }
         const missingToken = String(error.message || "").includes("NEXUS_PRODUCTION_SHOP_TOKEN");
-        const unsafeBaseUrl = String(error.message || "").includes("sandbox-locked");
+        const unsafeBaseUrl = String(error.message || "").includes("production-only");
         return res.status(502).json({
             success: false,
-            errorCode: missingToken ? "NEXUS_CONFIG_MISSING" : unsafeBaseUrl ? "NEXUS_SANDBOX_URL_REQUIRED" : error.errorCode || "NEXUS_PLAYER_CHECK_FAILED",
+            errorCode: missingToken ? "NEXUS_CONFIG_MISSING" : unsafeBaseUrl ? "NEXUS_production_URL_REQUIRED" : error.errorCode || "NEXUS_PLAYER_CHECK_FAILED",
             message: missingToken
                 ? "Nexus production Shop credentials are not configured on the backend. Please contact support."
                 : unsafeBaseUrl
@@ -2505,7 +2505,7 @@ app.post("/api/webhooks/nexus/:pathSecret", (req, res) => {
     if (!req.is("application/json") || !Buffer.isBuffer(req.rawBody)) {
         return res.status(415).json({ success: false, message: "A raw JSON webhook body is required." });
     }
-    if (!verifyNexusWebhook(req.rawBody, req.get("Sign"), process.env.NEXUS_SHOP_TOKEN || "")) {
+    if (!verifyNexusWebhook(req.rawBody, req.get("Sign"), process.env.NEXUS_PRODUCTION_SHOP_TOKEN || "")) {
         return res.status(401).json({ success: false, message: "Invalid webhook signature." });
     }
     try {
@@ -2539,14 +2539,14 @@ app.post("/api/webhooks/nexus/:pathSecret", (req, res) => {
 });
 
 /* =========================================================
-   ADMIN — NEXUS SANDBOX CONNECTION
+   ADMIN — NEXUS production CONNECTION
 ========================================================= */
 
 // Read-only diagnostics first: catalogue and balance can be checked without
 // changing local retail prices or submitting a supplier order.
 app.get("/api/admin/nexus/catalog", requireAdmin, async (req, res) => {
     try {
-        const nexus = createNexusSandboxClient();
+        const nexus = createNexusProductionClient();
         const catalog = await nexus.getCatalog({ includeMetadata: true, language: "en" });
         return res.json({ success: true, catalog });
     } catch (error) {
@@ -2554,14 +2554,14 @@ app.get("/api/admin/nexus/catalog", requireAdmin, async (req, res) => {
         return res.status(error.status && error.status >= 400 && error.status < 500 ? 502 : 503).json({
             success: false,
             errorCode: error.errorCode || "NEXUS_UNAVAILABLE",
-            message: "Unable to retrieve the Nexus sandbox catalogue. Check the server-side Nexus configuration."
+            message: "Unable to retrieve the Nexus production catalogue. Check the server-side Nexus configuration."
         });
     }
 });
 
 app.get("/api/admin/nexus/balance", requireAdmin, async (req, res) => {
     try {
-        const nexus = createNexusSandboxClient();
+        const nexus = createNexusProductionClient();
         const balance = await nexus.getBalance();
         return res.json({ success: true, balance });
     } catch (error) {
@@ -2569,7 +2569,7 @@ app.get("/api/admin/nexus/balance", requireAdmin, async (req, res) => {
         return res.status(error.status && error.status >= 400 && error.status < 500 ? 502 : 503).json({
             success: false,
             errorCode: error.errorCode || "NEXUS_UNAVAILABLE",
-            message: "Unable to retrieve the Nexus sandbox balance. Check the server-side Nexus configuration."
+            message: "Unable to retrieve the Nexus production balance. Check the server-side Nexus configuration."
         });
     }
 });
@@ -2643,7 +2643,7 @@ app.post("/api/admin/manual-nexus-orders", requireAdmin, async (req, res) => {
                 return res.status(400).json({ success: false, message: "Quantity does not match this product's supplier amount rules." });
             }
         }
-        const nexus = createNexusSandboxClient();
+        const nexus = createNexusProductionClient();
         const now = new Date().toISOString();
         const createIntentAndSupplier = db.transaction(() => {
             const created = createManualOrderIntent(db, {
@@ -2676,13 +2676,13 @@ app.post("/api/admin/manual-nexus-orders", requireAdmin, async (req, res) => {
             const status = currentSupplier?.supplier_status || "pending";
             updateManualOrderSubmission(db, {
                 orderId: intent.orderId, actorUserId: req.session.userId, nexusOrderId,
-                status, errorCode: currentSupplier?.error_code || null, action: "sandbox_order_submitted",
-                note: "Nexus sandbox response received. Latest supplier status retained if a webhook arrived first; no customer payment was taken.", now
+                status, errorCode: currentSupplier?.error_code || null, action: "production_order_submitted",
+                note: "Nexus production response received. Latest supplier status retained if a webhook arrived first; no customer payment was taken.", now
             });
             return res.status(201).json({
                 success: true, orderId: intent.orderId, externalId: intent.externalId,
                 nexusOrderId, supplierStatus: status,
-                message: "Manual order submitted to the Nexus sandbox. No customer payment was taken."
+                message: "Manual order submitted to the Nexus production. No customer payment was taken."
             });
         } catch (error) {
             const uncertain = !error.status || Number(error.status) >= 500 || error.details?.cause === "timeout" || error.details?.cause === "network";
@@ -2691,7 +2691,7 @@ app.post("/api/admin/manual-nexus-orders", requireAdmin, async (req, res) => {
                 orderId: intent.orderId, actorUserId: req.session.userId, status,
                 errorCode: error.errorCode || (uncertain ? "SUBMISSION_UNKNOWN" : "SUPPLIER_REJECTED"),
                 action: uncertain ? "submission_outcome_unknown" : "submission_rejected",
-                note: uncertain ? "Do not submit again. Reconcile the existing external ID first." : "Nexus rejected the sandbox submission.",
+                note: uncertain ? "Do not submit again. Reconcile the existing external ID first." : "Nexus rejected the production submission.",
                 now
             });
             if (!uncertain) {
@@ -2703,7 +2703,7 @@ app.post("/api/admin/manual-nexus-orders", requireAdmin, async (req, res) => {
                 submissionUnknown: uncertain,
                 message: uncertain
                     ? "The supplier outcome is unknown. Do not submit again; reconcile this exact external ID."
-                    : "Nexus rejected the manual sandbox order. Review the error and correct the details before creating a new order."
+                    : "Nexus rejected the manual production order. Review the error and correct the details before creating a new order."
             });
         }
     } catch (error) {
@@ -2739,7 +2739,7 @@ app.post("/api/admin/nexus/orders/:externalId/reconcile", requireAdmin, async (r
             }
             return res.status(404).json({ success: false, message: "Supplier order not found." });
         }
-        const nexus = createNexusSandboxClient();
+        const nexus = createNexusProductionClient();
         const response = await nexus.getOrderByExternalId(externalId);
         const result = applyNexusOrderSnapshot(db, externalId, response);
         if (!result.matched) return res.status(404).json({ success: false, message: "No matching Nexus order was returned." });
@@ -3957,7 +3957,7 @@ app.post("/api/admin/orders/:orderId/items/:itemId/recover", requireAdmin, async
         if (!Object.keys(deliveryData).length) {
             return res.status(409).json({ success: false, message: "This item has no saved delivery details. Manual review is required; no supplier request was sent." });
         }
-        const nexus = createNexusSandboxClient();
+        const nexus = createNexusProductionClient();
         externalId = "hiro-recovery-" + crypto.randomUUID();
         const now = new Date().toISOString();
         const lock = db.prepare("INSERT OR IGNORE INTO admin_order_recovery_locks (order_item_id, external_id, created_at) VALUES (?, ?, ?)").run(itemId, externalId, now);
@@ -4296,8 +4296,8 @@ app.get("/api/admin/settings", requireAdmin, (req, res) => {
 
         autoFulfillmentEnabled:
             getSetting("auto_fulfillment_enabled", "0") === "1" &&
-            process.env.NEXUS_AUTO_FULFILLMENT_ALLOW_SANDBOX === "true",
-        autoFulfillmentAvailable: process.env.NEXUS_AUTO_FULFILLMENT_ALLOW_SANDBOX === "true",
+            process.env.NEXUS_AUTO_FULFILLMENT_ALLOW_PRODUCTION === "true",
+        autoFulfillmentAvailable: process.env.NEXUS_AUTO_FULFILLMENT_ALLOW_PRODUCTION === "true",
 
         maxQuantity:
             Number(
@@ -4375,8 +4375,8 @@ app.patch("/api/admin/settings", requireAdmin, (req, res) => {
         }
 
         if (typeof req.body?.autoFulfillmentEnabled === "boolean") {
-            if (req.body.autoFulfillmentEnabled && process.env.NEXUS_AUTO_FULFILLMENT_ALLOW_SANDBOX !== "true") {
-                return res.status(409).json({ success: false, message: "Automatic Nexus fulfilment is locked off. Set the explicit sandbox-only server flag after completing supplier and payment testing." });
+            if (req.body.autoFulfillmentEnabled && process.env.NEXUS_AUTO_FULFILLMENT_ALLOW_PRODUCTION !== "true") {
+                return res.status(409).json({ success: false, message: "Automatic Nexus fulfilment is locked off. Set the explicit production-only server flag after completing supplier and payment testing." });
             }
             setSetting("auto_fulfillment_enabled", req.body.autoFulfillmentEnabled ? "1" : "0");
         }
