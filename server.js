@@ -2279,7 +2279,7 @@ app.post("/api/admin/catalogue/import-nexus", requireAdmin, (req, res) => {
         });
         return res.json({
             success: true,
-            message: "Nexus catalogue refreshed. Existing retail prices and activation settings were preserved; new products start inactive.",
+            message: "Nexus catalogue refreshed.",
             report
         });
     } catch (error) {
@@ -2304,11 +2304,6 @@ app.patch("/api/admin/catalogue/:id", requireAdmin, (req, res) => {
             actorUserId: req.session.userId,
             retailPriceNgn: body.retailPriceNgn,
             enabled: booleanOrUndefined(body.enabled),
-            supplierAvailabilityConfirmed: booleanOrUndefined(body.supplierAvailabilityConfirmed),
-            releaseConfirmed: booleanOrUndefined(body.releaseConfirmed),
-            regionConfirmed: booleanOrUndefined(body.regionConfirmed),
-            fulfilmentConfirmed: booleanOrUndefined(body.fulfilmentConfirmed),
-            confirmationNote: body.confirmationNote,
         });
         if (result.error) return res.status(result.status).json({ success: false, message: result.error });
         return res.json({ success: true, message: "Nexus product settings saved.", product: result.product });
