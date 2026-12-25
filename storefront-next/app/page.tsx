@@ -4,7 +4,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import Script from 'next/script';
 import { GlassFold } from '@/components/ui/glass-fold';
-import { FormEvent, useEffect, useMemo, useRef, useState } from 'react';
+import { FormEvent, useEffect, useMemo, useState } from 'react';
 import { launchCategories, type GameCategory } from '@/lib/catalogue';
 import { API_BASE, apiFetch } from '@/lib/api-client';
 import { useToast } from '@/components/ui/toast-provider';
@@ -14,12 +14,9 @@ type Product = {
   retailPriceNgn: number; available: number; amountType?: { type?: string; min?: number; step?: number } | null; supplierPriceUsd?: number; supplierNote?: string; regionRestriction?: string;
 };
 type CartLine = { key: string; category: GameCategory; product: Product; qty: number };
-type IdentityCheck = { status: 'checking' | 'found' | 'not_found' | 'unavailable' | 'error'; message: string; nickname?: string | null; accountCountry?: string | null };
-type PlayerCheck = { status: 'checking' | 'verified' | 'not_verified' | 'not_found' | 'check_failed' | 'unsupported' | 'unknown' | 'error'; message: string; playerName?: string | null; region?: string | null; fingerprint?: string };
 
 const API = API_BASE;
 const money = (amount: number) => new Intl.NumberFormat('en-NG', { style: 'currency', currency: 'NGN', maximumFractionDigits: 0 }).format(amount);
-const playerCheckFingerprint = (productId: string, deliveryData: Record<string, string>) => JSON.stringify([productId, Object.entries(deliveryData).sort(([a], [b]) => a.localeCompare(b))]);
 
 export default function HomePage() {
   const { toast } = useToast();
@@ -33,9 +30,6 @@ export default function HomePage() {
   const [cart, setCart] = useState<CartLine[]>([]);
   const [cartFields, setCartFields] = useState<Record<string, Record<string, string>>>({});
   const [cartRegions, setCartRegions] = useState<Record<string, string>>({});
-  const [playerChecks, setPlayerChecks] = useState<Record<string, PlayerCheck>>({});
-  const [identityChecks, setIdentityChecks] = useState<Record<string, IdentityCheck>>({});
-  const verificationVersion = useRef<Record<string, number>>({});
   const [cartOpen, setCartOpen] = useState(false);
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const [selectedCategory, setSelectedCategory] = useState<GameCategory | null>(null);
@@ -123,62 +117,6 @@ export default function HomePage() {
     else sessionStorage.removeItem(storageKey);
   }, [selectedFields, selectedCategory, cartLoaded]);
 
-  async function verifyYanjiestoreIdentity(key: string, deliveryData: Record<string, string>) {
-    setIdentityChecks(current => ({ ...current, [key]: { status: 'checking', message: 'Looking up your account nickname and country…' } }));
-    try {
-      const response = await apiFetch('/api/yanjiestore/player-check', {
-        method: 'POST', credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ playerId: deliveryData.player_id || '', serverId: deliveryData.server_id || deliveryData.server || '' })
-      });
-      const data = await response.json().catch(() => ({}));
-      if (!response.ok || !data.success) throw new Error(data.message || 'Account identity lookup is temporarily unavailable.');
-      const result: IdentityCheck = {
-        status: data.checkStatus === 'found' ? 'found' : data.checkStatus === 'not_found' ? 'not_found' : 'unavailable',
-        message: String(data.message || 'Account lookup complete.'),
-        nickname: typeof data.nickname === 'string' ? data.nickname : null,
-        accountCountry: typeof data.accountCountry === 'string' ? data.accountCountry : null
-      };
-      setIdentityChecks(current => ({ ...current, [key]: result }));
-      if (result.status === 'found') toast({ title: 'Account details found', description: result.nickname + ' · ' + result.accountCountry, kind: 'success' });
-      else toast({ title: result.status === 'not_found' ? 'Account not found' : 'Identity lookup unavailable', description: result.message, kind: 'info' });
-    } catch (error) {
-      const message = error instanceof Error ? error.message : 'Account identity lookup is temporarily unavailable.';
-      setIdentityChecks(current => ({ ...current, [key]: { status: 'error', message } }));
-      toast({ title: 'Identity lookup unavailable', description: message, kind: 'info' });
-    }
-  }
-
-  async function verifyPlayer(line: CartLine, deliveryData: Record<string, string> = cartFields[line.key] || {}) {
-    const version = verificationVersion.current[line.category.id] || 0;
-    // The storefront labels this input "Zone / Server ID"; Nexus names the same field "server".
-    const nexusDeliveryData = { ...deliveryData, server: deliveryData.server || deliveryData.server_id || '' };
-    const fingerprint = playerCheckFingerprint(line.product.offerId, nexusDeliveryData);
-    setPlayerChecks(current => ({ ...current, [line.key]: { status: 'checking', message: 'Checking your game account with Nexus…', fingerprint } }));
-    try {
-      const response = await apiFetch('/api/nexus/player-check', {
-        method: 'POST', credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ productId: line.product.offerId, deliveryData: nexusDeliveryData })
-      });
-      const data = await response.json().catch(() => ({}));
-      if ((verificationVersion.current[line.category.id] || 0) !== version) return;
-      if (!response.ok || !data.success) throw new Error(data.message || 'Unable to verify this game account.');
-      const allowedStatuses: PlayerCheck['status'][] = ['verified', 'not_verified', 'not_found', 'check_failed', 'unsupported'];
-      const status: PlayerCheck['status'] = allowedStatuses.includes(data.checkStatus) ? data.checkStatus : 'unknown';
-      const result = { status, message: String(data.message || 'Verification response received.'), playerName: data.playerName || null, region: data.region || null, fingerprint };
-      setPlayerChecks(current => ({ ...current, [line.key]: result }));
-      if (status === 'verified') toast({ title: 'Player ID verified', description: data.playerName ? `Account name: ${data.playerName}` : result.message, kind: 'success' });
-      else if (status === 'not_found') toast({ title: 'Account not found', description: result.message, kind: 'error' });
-      else toast({ title: status === 'check_failed' ? 'Check temporarily unavailable' : status === 'unsupported' ? 'Automatic check not supported' : 'Please double-check your details', description: result.message, kind: 'info' });
-    } catch (error) {
-      if ((verificationVersion.current[line.category.id] || 0) !== version) return;
-      const message = error instanceof Error ? error.message : 'Unable to verify this game account.';
-      setPlayerChecks(current => ({ ...current, [line.key]: { status: 'error', message } }));
-      toast({ title: 'Verification failed', description: message, kind: 'error' });
-    }
-  }
-
   function openCheckout(product: Product) {
     const storageKey = `hiro-player-details-v1:${active.id}`;
     let remembered: Record<string, string> = {};
@@ -191,19 +129,11 @@ export default function HomePage() {
   }
 
   function updateSelectedField(fieldKey: string, value: string) {
-    if (selectedCategory) verificationVersion.current[selectedCategory.id] = (verificationVersion.current[selectedCategory.id] || 0) + 1;
     setSelectedFields(current => ({ ...current, [fieldKey]: value }));
-    if (selectedCategory) setIdentityChecks(current => Object.fromEntries(Object.entries(current).filter(([key]) => key !== selectedKey)));
-    if (selectedCategory) setPlayerChecks(current => Object.fromEntries(Object.entries(current).filter(([key]) => !key.startsWith(`${selectedCategory.id}:`))));
   }
 
   function addSelectedToCart() {
     if (!selectedProduct || !selectedCategory || !selectedKey) return;
-    const selectedNexusFields = { ...selectedFields, server: selectedFields.server || selectedFields.server_id || '' };
-    if (selectedCategory.fields.some(field => field.key === 'player_id') && (
-      !['verified', 'not_verified', 'check_failed', 'unsupported'].includes(playerChecks[selectedKey]?.status || '') ||
-      playerChecks[selectedKey]?.fingerprint !== playerCheckFingerprint(selectedProduct.offerId, selectedNexusFields)
-    )) return;
     const key = selectedKey;
     const line = { key, category: selectedCategory, product: selectedProduct, qty: 1 };
     setCart(current => {
@@ -246,14 +176,11 @@ export default function HomePage() {
   function applySavedGameAccount(lineKey: string, accountId: string) {
     const account = savedGameAccounts.find(item => String(item.id) === accountId);
     const line = cart.find(item => item.key === lineKey);
-    if (line) verificationVersion.current[line.category.id] = (verificationVersion.current[line.category.id] || 0) + 1;
-    setPlayerChecks(current => { const next = { ...current }; delete next[lineKey]; return next; });
     setCartFields(values => ({ ...values, [lineKey]: account ? { ...account.fields } : {} }));
   }
 
   function updateCartField(lineKey: string, fieldKey: string, value: string) {
     const line = cart.find(item => item.key === lineKey);
-    if (line) verificationVersion.current[line.category.id] = (verificationVersion.current[line.category.id] || 0) + 1;
     setPlayerChecks(current => { const next = { ...current }; delete next[lineKey]; return next; });
     setCartFields(values => ({ ...values, [lineKey]: { ...(values[lineKey] || {}), [fieldKey]: value } }));
   }
@@ -275,7 +202,6 @@ export default function HomePage() {
     const removed = cart.find(line => line.key === key);
     setCart(lines => lines.filter(line => line.key !== key));
     if (removed) toast({ title: 'Removed from cart', description: removed.product.title, kind: 'info' });
-    setPlayerChecks(current => { const next = { ...current }; delete next[key]; return next; });
     setCartFields(fields => { const next = { ...fields }; delete next[key]; return next; });
     setCartRegions(regions => { const next = { ...regions }; delete next[key]; return next; });
   }
@@ -285,19 +211,6 @@ export default function HomePage() {
     if (checkoutLoading || !cart.length) return;
     if (cart.some(line => !/^[A-Za-z]{2}$/.test(cartRegions[line.key] || ''))) {
       setNotice('Enter the actual two-letter country code for each game account before checkout (for example ID or PH).');
-      return;
-    }
-    const staleVerification = cart.find(line => {
-      if (!line.category.fields.some(field => field.key === 'player_id')) return false;
-      const fields = { ...(cartFields[line.key] || {}) };
-      fields.server = fields.server || fields.server_id || '';
-      const check = playerChecks[line.key];
-      return !check || !['verified', 'not_verified', 'check_failed', 'unsupported'].includes(check.status) ||
-        check.fingerprint !== playerCheckFingerprint(line.product.offerId, fields);
-    });
-    if (staleVerification) {
-      setNotice('Please re-verify the Player ID after changing or replacing account details in your cart.');
-      toast({ title: 'Player verification required', description: 'The saved verification no longer matches the current cart details.', kind: 'info' });
       return;
     }
     if (!authenticated) {
@@ -421,29 +334,8 @@ export default function HomePage() {
         <div className="selected-pack-summary"><div><small>{selectedCategory.name}</small><b>{selectedProduct.title}</b></div><strong>{money(Number(selectedProduct.retailPriceNgn))}</strong></div>
         <p className="form-hint">Enter your User ID and Server ID once. Hiro remembers them for this region in this browser session, so you can choose another pack without typing them again.</p>
         {selectedCategory.fields.map(field => <label className="form-field" key={field.key}>{field.label}{field.required && <i>*</i>}{field.type === 'select' ? <select required={field.required} value={selectedFields[field.key] || ''} onChange={event => updateSelectedField(field.key, event.target.value)}><option value="">Choose {field.label}</option>{field.options?.map(option => <option key={option} value={option}>{option}</option>)}</select> : <input required={field.required} value={selectedFields[field.key] || ''} onChange={event => updateSelectedField(field.key, event.target.value)} placeholder={`Enter ${field.label}`} />}</label>)}
-        {savedGameAccounts.some(account => account.categoryId === selectedCategory.id) && <label className="form-field saved-account-select">Use a saved game account<select defaultValue="" onChange={event => { const account = savedGameAccounts.find(item => String(item.id) === event.target.value); if (account) { verificationVersion.current[selectedCategory.id] = (verificationVersion.current[selectedCategory.id] || 0) + 1; setSelectedFields(account.fields); setPlayerChecks(current => Object.fromEntries(Object.entries(current).filter(([key]) => !key.startsWith(`${selectedCategory.id}:`)))); setIdentityChecks(current => Object.fromEntries(Object.entries(current).filter(([key]) => key !== selectedKey))); } }}><option value="">Use entered details</option>{savedGameAccounts.filter(account => account.categoryId === selectedCategory.id).map(account => <option key={account.id} value={account.id}>{account.label}</option>)}</select></label>}
-        {selectedCategory.fields.some(field => field.key === 'player_id') && <div className="player-validation">
-          <div className="identity-check-panel">
-            <div><b>Account identity check</b><small>Look up the in-game nickname and account-created country.</small></div>
-            <button type="button" className="verify-player-btn identity-verify-btn" onClick={() => verifyYanjiestoreIdentity(selectedKey, selectedFields)} disabled={identityChecks[selectedKey]?.status === 'checking' || !selectedFields.player_id?.trim() || !(selectedFields.server_id || selectedFields.server)?.trim()}>
-              {identityChecks[selectedKey]?.status === 'checking' ? 'Looking up…' : identityChecks[selectedKey]?.status === 'found' ? 'Refresh account details' : 'Check nickname & country'}
-            </button>
-          </div>
-          {identityChecks[selectedKey] && <p className={`identity-check-result ${identityChecks[selectedKey].status}`} role="status">
-            {identityChecks[selectedKey].message}
-            {identityChecks[selectedKey].nickname && <strong> · {identityChecks[selectedKey].nickname}</strong>}
-            {identityChecks[selectedKey].accountCountry && <span> · Account country: {identityChecks[selectedKey].accountCountry}</span>}
-          </p>}
-          <small>This is an identity lookup only. Confirm the nickname and country yourself; it does not guarantee that a region or top-up is eligible.</small>
-          <div className="nexus-check-divider"/>
-          <b className="nexus-check-label">Supplier product verification</b>
-          <button type="button" className="verify-player-btn" onClick={() => verifyPlayer({ key: selectedKey, category: selectedCategory, product: selectedProduct, qty: 1 }, selectedFields)} disabled={playerChecks[selectedKey]?.status === 'checking' || selectedCategory.fields.some(field => field.required && !selectedFields[field.key]?.trim())}>
-            {playerChecks[selectedKey]?.status === 'checking' ? 'Verifying account…' : playerChecks[selectedKey]?.status === 'verified' ? 'Verified ✓' : playerChecks[selectedKey]?.status === 'not_found' ? 'Account not found' : playerChecks[selectedKey]?.status === 'not_verified' ? 'Format check only' : playerChecks[selectedKey]?.status === 'check_failed' ? 'Check unavailable' : playerChecks[selectedKey]?.status === 'unsupported' ? 'Check unsupported' : 'Verify Player ID'}
-          </button>
-          {playerChecks[selectedKey] && <p className={`validation-message ${playerChecks[selectedKey].status}`} role="status">{playerChecks[selectedKey].message}{playerChecks[selectedKey].playerName ? <strong> · {playerChecks[selectedKey].playerName}</strong> : null}</p>}
-          <small>Only “verified” confirms the account and displays the returned username. “Not verified”, “check failed” and “unsupported” let you continue with a warning; “not found” must be corrected. Each product is checked separately.</small>
-        </div>}
-        <button type="button" className="primary-btn checkout-submit" onClick={addSelectedToCart} disabled={selectedCategory.fields.some(field => field.required && !selectedFields[field.key]?.trim()) || (selectedCategory.fields.some(field => field.key === 'player_id') && !['verified', 'not_verified', 'check_failed', 'unsupported'].includes(playerChecks[selectedKey]?.status || ''))}>{playerChecks[selectedKey]?.status === 'verified' ? 'Add verified pack to cart' : 'Continue to cart'}</button>
+        {savedGameAccounts.some(account => account.categoryId === selectedCategory.id) && <label className="form-field saved-account-select">Use a saved game account<select defaultValue="" onChange={event => { const account = savedGameAccounts.find(item => String(item.id) === event.target.value); if (account) setSelectedFields(account.fields); }}><option value="">Use entered details</option>{savedGameAccounts.filter(account => account.categoryId === selectedCategory.id).map(account => <option key={account.id} value={account.id}>{account.label}</option>)}</select></label>}
+        <button type="button" className="primary-btn checkout-submit" onClick={addSelectedToCart} disabled={selectedCategory.fields.some(field => field.required && !selectedFields[field.key]?.trim())}>Continue to cart</button>
       </> : <>
         <div className="section-kicker">YOUR CART / MONNIFY SANDBOX</div><h2 id="checkout-title">Your selected packs.</h2>
         {cart.length === 0 ? <div className="empty-state">Your cart is empty. Choose a game offer to get started.</div> : <form onSubmit={checkout}>
