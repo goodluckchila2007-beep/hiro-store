@@ -3807,7 +3807,7 @@ app.post("/api/admin/orders/:orderId/items/:itemId/recover", requireAdmin, async
         if (!order.paid_at || Number(order.amount_charged || 0) <= 0 || ["Refunded", "Cancelled", "Failed"].includes(order.status)) {
             return res.status(409).json({ success: false, message: "Recovery is only allowed for a confirmed paid customer order that has not been refunded or cancelled." });
         }
-        const item = db.prepare("SELECT id, order_id, offer_id, fulfillment_status, player_id, server_id, player_fields_json FROM order_items WHERE id = ? AND order_id = ?").get(itemId, orderId);
+        const item = db.prepare("SELECT id, order_id, offer_id, fulfillment_status, player_id, server_id, player_fields_json, quantity, supplier_price_usd FROM order_items WHERE id = ? AND order_id = ?").get(itemId, orderId);
         if (!item) return res.status(404).json({ success: false, message: "Order item not found." });
         if (String(item.fulfillment_status || "").toLowerCase() !== "failed") {
             return res.status(409).json({ success: false, message: "Only an item explicitly marked Failed can be recovered. Pending or unknown outcomes must be reconciled first." });
@@ -3862,6 +3862,13 @@ app.post("/api/admin/orders/:orderId/items/:itemId/recover", requireAdmin, async
         }
         if (liveBalance <= 0) {
             return res.status(409).json({ success: false, errorCode: "NOT_ENOUGH_SHOP_BALANCE", message: "Nexus production balance is still zero. Fund the shop before requesting a recovery order." });
+        }
+        const requiredSupplierBalance = Number(item.supplier_price_usd) * Math.max(1, Number(item.quantity) || 1);
+        if (!Number.isFinite(requiredSupplierBalance) || requiredSupplierBalance <= 0) {
+            return res.status(409).json({ success: false, message: "This item has no reliable recorded USD supplier cost. Manual review is required; no recovery order was created." });
+        }
+        if (liveBalance + 0.0000001 < requiredSupplierBalance) {
+            return res.status(409).json({ success: false, errorCode: "NOT_ENOUGH_SHOP_BALANCE", requiredBalanceUsd: requiredSupplierBalance, availableBalanceUsd: liveBalance, message: "Nexus production balance is below this item's recorded supplier cost. Fund the shop before requesting recovery." });
         }
         externalId = "hiro-recovery-" + crypto.randomUUID();
         const now = new Date().toISOString();
