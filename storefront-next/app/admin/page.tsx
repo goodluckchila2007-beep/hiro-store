@@ -46,7 +46,7 @@ export default function AdminDashboardPage(){
  useEffect(()=>{if(authorized)load(section);},[authorized,section,load]);
  async function lookupOrder(value=orderLookup){
   const id=value.trim();if(!id){setNotice('Enter an order ID to search.');return;}
-  setOrderDetailLoading(true);setOrderDetail(null);setShowOrderPlayerData(false);
+  setOrderDetailLoading(true);setOrderDetail(null);setShowOrderPlayerData(false);setNexusBalance(null);setNexusBalanceConfirmed(false);setNexusOutcome(null);
   try{const r=await apiFetch('/api/admin/orders/'+encodeURIComponent(id),{credentials:'include',headers:{Accept:'application/json'}}),d=await r.json().catch(()=>({}));
    if(!r.ok||!d.success)throw new Error(d.message||'Order lookup failed.');
    setOrderDetail(d.order);setOrderLookup(d.order.orderId);
