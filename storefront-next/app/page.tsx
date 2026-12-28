@@ -180,7 +180,6 @@ export default function HomePage() {
   }
 
   function updateCartField(lineKey: string, fieldKey: string, value: string) {
-    const line = cart.find(item => item.key === lineKey);
     setCartFields(values => ({ ...values, [lineKey]: { ...(values[lineKey] || {}), [fieldKey]: value } }));
   }
 
