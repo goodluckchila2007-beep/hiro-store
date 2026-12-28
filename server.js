@@ -2478,6 +2478,9 @@ app.post("/api/admin/manual-nexus-orders", requireAdmin, async (req, res) => {
                 message: "An earlier manual order has an unresolved supplier outcome. Reconcile that exact order before creating another."
             });
         }
+        if (req.body?.confirmProductionOrder !== true) {
+            return res.status(400).json({ success: false, message: "Explicitly confirm that this action creates a real Nexus production order and may debit the live shop balance." });
+        }
         const orderType = String(req.body?.orderType || "").trim();
         const purpose = String(req.body?.purpose || "").trim().slice(0, 500);
         const productId = String(req.body?.productId || "").trim().slice(0, 180);
