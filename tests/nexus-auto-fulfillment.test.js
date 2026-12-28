@@ -10,11 +10,11 @@ function setup() {
     const db = new Database(":memory:");
     db.exec(`
       CREATE TABLE orders (order_id TEXT PRIMARY KEY, status TEXT, paid_at TEXT);
-      CREATE TABLE monnify_transactions (order_id TEXT, status TEXT, currency TEXT DEFAULT 'NGN');
+      CREATE TABLE monnify_transactions (order_id TEXT, status TEXT, currency TEXT DEFAULT 'NGN', amount_ngn INTEGER DEFAULT 2500);
       CREATE TABLE order_items (id INTEGER PRIMARY KEY, order_id TEXT, title TEXT, quantity INTEGER, category_id TEXT, offer_id TEXT, player_region TEXT, player_fields_json TEXT, fulfillment_status TEXT, fulfillment_error TEXT);
       CREATE TABLE products (category_id TEXT, offer_id TEXT, nexus_product_id TEXT, nexus_available INTEGER, nexus_is_released INTEGER, nexus_supplier_availability_confirmed INTEGER, nexus_release_confirmed INTEGER, nexus_region_confirmed INTEGER, nexus_fulfilment_confirmed INTEGER, nexus_confirmation_note TEXT, nexus_amount_type_json TEXT, nexus_delivery_data_json TEXT, nexus_country_policy_json TEXT, nexus_region_restriction_json TEXT);
       INSERT INTO orders VALUES ('HS-1','Paid','2026-12-20T00:00:00.000Z');
-      INSERT INTO monnify_transactions VALUES ('HS-1','PAID','NGN');
+      INSERT INTO monnify_transactions VALUES ('HS-1','PAID','NGN',2500);
       INSERT INTO order_items VALUES (1,'HS-1','3 Diamonds',1,'mlbb:diamonds-indonesia','3','ID','{"player_id":"123456789","server":"1234"}','Pending',NULL);
       INSERT INTO products VALUES ('mlbb:diamonds-indonesia','3','mlbb:diamonds-indonesia:3',1,1,1,1,1,1,'Verified supplier region and fulfilment evidence.','{"type":"one"}','[{"id":"player_id","required":true},{"id":"server","required":true}]','{"kind":"allow","countries":["ID"]}',NULL);
     `);
