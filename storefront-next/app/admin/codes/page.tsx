@@ -5,17 +5,28 @@ import Link from 'next/link';
 import {apiFetch} from '@/lib/api-client';
 
 type Campaign={id:number;title:string;gameCategoryId:string;diamondAmount:number;winnerCount:number;startsAt:string|null;endsAt:string|null;active:boolean;issuedCount:number;pendingCount:number;fulfilledCount:number};
-type GiveawayCode={id:number;campaignId:number;code:string;status:string;playerId:string|null;serverId:string|null;redeemedAt:string|null;fulfilledAt:string|null;customerName:string|null;customerEmail:string|null};\ntype AdminReferral={userId:number;name:string;email:string;code:string|null;createdAt:string|null};\ntype StoreCoupon={id:number;code:string;discountType:string;discountValue:number;active:boolean;redemptionCount:number;endsAt:string|null};
+type GiveawayCode={id:number;campaignId:number;code:string;status:string;playerId:string|null;serverId:string|null;redeemedAt:string|null;fulfilledAt:string|null;customerName:string|null;customerEmail:string|null};
+type AdminReferral={userId:number;name:string;email:string;code:string|null;createdAt:string|null};
+type StoreCoupon={id:number;code:string;discountType:string;discountValue:number;active:boolean;redemptionCount:number;endsAt:string|null};
 
 export default function AdminCodesPage(){
  const [authorized,setAuthorized]=useState(false),[checking,setChecking]=useState(true),[loading,setLoading]=useState(false),[saving,setSaving]=useState(false),[notice,setNotice]=useState('');
- const [campaigns,setCampaigns]=useState<Campaign[]>([]),[codes,setCodes]=useState<GiveawayCode[]>([]),[admins,setAdmins]=useState<AdminReferral[]>([]),[coupons,setCoupons]=useState<StoreCoupon[]>([]);\n const [discountCode,setDiscountCode]=useState(''),[discountType,setDiscountType]=useState('percent'),[discountValue,setDiscountValue]=useState('10'),[discountUsage,setDiscountUsage]=useState('0'),[couponSaving,setCouponSaving]=useState(false);
+ const [campaigns,setCampaigns]=useState<Campaign[]>([]),[codes,setCodes]=useState<GiveawayCode[]>([]),[admins,setAdmins]=useState<AdminReferral[]>([]),[coupons,setCoupons]=useState<StoreCoupon[]>([]);
+ const [discountCode,setDiscountCode]=useState(''),[discountType,setDiscountType]=useState('percent'),[discountValue,setDiscountValue]=useState('10'),[discountUsage,setDiscountUsage]=useState('0'),[couponSaving,setCouponSaving]=useState(false);
  const [title,setTitle]=useState('Weekly MLBB Diamond Giveaway'),[gameCategoryId,setGameCategoryId]=useState('mobile_legends_global'),[diamondAmount,setDiamondAmount]=useState('23'),[winnerCount,setWinnerCount]=useState('5'),[startsAt,setStartsAt]=useState(''),[endsAt,setEndsAt]=useState('');
  const load=useCallback(async()=>{
   setLoading(true);setNotice('');
-  try{const r=await apiFetch('/api/admin/giveaways',{credentials:'include',headers:{Accept:'application/json'}}),d=await r.json().catch(()=>({}));
-   if(!r.ok||!d.success)throw new Error(d.message||'Could not load code management.');
-   setCampaigns(d.campaigns||[]);setCodes(d.codes||[]);
+  try{
+   const [giveawayResponse,referralResponse,couponResponse]=await Promise.all([
+    apiFetch('/api/admin/giveaways',{credentials:'include',headers:{Accept:'application/json'}}),
+    apiFetch('/api/admin/referral-codes',{credentials:'include',headers:{Accept:'application/json'}}),
+    apiFetch('/api/admin/coupons',{credentials:'include',headers:{Accept:'application/json'}})
+   ]);
+   const [d,rd,cd]=await Promise.all([giveawayResponse.json().catch(()=>({})),referralResponse.json().catch(()=>({})),couponResponse.json().catch(()=>({}))]);
+   if(!giveawayResponse.ok||!d.success)throw new Error(d.message||'Could not load code management.');
+   if(!referralResponse.ok||!rd.success)throw new Error(rd.message||'Could not load administrator referral codes.');
+   if(!couponResponse.ok||!cd.success)throw new Error(cd.message||'Could not load store discount codes.');
+   setCampaigns(d.campaigns||[]);setCodes(d.codes||[]);setAdmins(rd.admins||[]);setCoupons(cd.coupons||[]);
   }catch(e){setNotice(e instanceof Error?e.message:'Could not load code management.');}
   finally{setLoading(false);}
  },[]);
@@ -82,7 +93,8 @@ export default function AdminCodesPage(){
      <div className="mt-5 border-t border-slate-100 pt-4"><h3 className="mb-2 text-sm font-semibold">Existing discount codes</h3>{coupons.slice(0,8).map(c=><div key={c.id} className="flex justify-between border-b border-slate-100 py-2 text-sm"><span className="font-mono font-semibold">{c.code}</span><span>{c.discountType==='percent'?c.discountValue+'%':'₦'+c.discountValue} · {c.redemptionCount} used · {c.active?'Active':'Paused'}</span></div>)}</div>
     </div>
    </section>
-\n   <section className="grid gap-6 lg:grid-cols-[380px_1fr]">
+
+   <section className="grid gap-6 lg:grid-cols-[380px_1fr]">
     <form onSubmit={createCampaign} className="h-fit space-y-4 rounded-lg border border-slate-200 bg-white p-5">
      <div><h2 className="text-lg font-semibold">Create diamond giveaway</h2><p className="mt-1 text-xs text-slate-500">Each winner receives one random, uppercase, one-time code.</p></div>
      <label className="block text-sm font-medium">Campaign name<input value={title} onChange={e=>setTitle(e.target.value)} required minLength={3} maxLength={120} className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2"/></label>
