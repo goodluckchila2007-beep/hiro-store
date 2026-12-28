@@ -1,6 +1,7 @@
 const path = require("path");
 const { installStaffManagement } = require("./lib/staff-management");
 const { installStaffFinance } = require("./lib/staff-finance");
+const { installCodeManagement } = require("./lib/code-management");
 const { createRewardsLedger } = require("./lib/rewards-ledger");
 const { createMonnifyPaymentRoutes } = require("./lib/monnify-payment-routes");
 const { createNexusAutoFulfillment } = require("./lib/nexus-auto-fulfillment");
@@ -5758,6 +5759,7 @@ setInterval(
 
 installStaffManagement({ app, db, bcrypt, requireAdmin, authLimiter });
 installStaffFinance({ app, db, requireAdmin });
+installCodeManagement({ app, db, requireAdmin, getCategory });
 
 app.use((err, req, res, next) => {
     console.error("Unhandled route error:", err);
