@@ -1883,6 +1883,88 @@ const nexusAutoFulfillment = createNexusAutoFulfillment({
     logger
 });
 
+// This one-order diagnostic is separate from automatic fulfilment. Only the
+// environment-managed owner may invoke it, and it requires a verified Monnify
+// payment plus an explicit confirmation phrase on every submission.
+const nexusControlledTestOwnerId = configuredAdminEmail
+    ? Number(db.prepare("SELECT id FROM users WHERE email = ? AND role = 'admin'").get(configuredAdminEmail)?.id || 0)
+    : 0;
+
+function requireNexusControlledTestOwner(req, res, next) {
+    if (!nexusControlledTestOwnerId || Number(req.session?.userId) !== nexusControlledTestOwnerId) {
+        return res.status(403).json({ success: false, message: "Only the configured HIRO STORE owner can run a controlled Nexus test." });
+    }
+    next();
+}
+
+app.get("/api/admin/nexus/controlled-test/orders", requireAdmin, requireNexusControlledTestOwner, (req, res) => {
+    try {
+        const orders = db.prepare(`
+            SELECT o.order_id AS orderId, o.created_at AS createdAt, o.paid_at AS paidAt,
+                   p.payment_reference AS paymentReference, p.amount_ngn AS amountNgn,
+                   MAX(oi.title) AS title, MAX(oi.category_id) AS categoryId,
+                   MAX(oi.offer_id) AS offerId, MAX(oi.quantity) AS quantity,
+                   MAX(pr.nexus_product_id) AS nexusProductId
+            FROM orders o
+            INNER JOIN monnify_transactions p ON p.order_id = o.order_id
+            INNER JOIN order_items oi ON oi.order_id = o.order_id
+            LEFT JOIN products pr ON pr.category_id = oi.category_id AND pr.offer_id = oi.offer_id
+            WHERE o.status = 'Paid' AND o.paid_at IS NOT NULL
+              AND p.status = 'PAID' AND p.currency = 'NGN' AND p.amount_ngn > 0
+            GROUP BY o.order_id
+            HAVING COUNT(oi.id) = 1 AND MAX(oi.quantity) = 1
+               AND MAX(pr.nexus_product_id) IS NOT NULL
+               AND SUM(CASE WHEN EXISTS (
+                   SELECT 1 FROM supplier_orders so WHERE so.order_item_id = oi.id
+               ) THEN 1 ELSE 0 END) = 0
+            ORDER BY o.paid_at DESC
+            LIMIT 25
+        `).all();
+        return res.json({ success: true, orders });
+    } catch (error) {
+        logger.error("Could not list eligible Nexus controlled-test orders:", error.message);
+        return res.status(500).json({ success: false, message: "Unable to load eligible paid test orders." });
+    }
+});
+
+app.post("/api/admin/nexus/controlled-test/orders/:orderId/submit", requireAdmin, requireNexusControlledTestOwner, async (req, res) => {
+    const orderId = String(req.params.orderId || "").trim();
+    if (!orderId || orderId.length > 100) {
+        return res.status(400).json({ success: false, message: "A valid HIRO STORE order ID is required." });
+    }
+    if (String(req.body?.confirmation || "") !== "SUBMIT ONE TEST ORDER") {
+        return res.status(400).json({ success: false, message: "Type SUBMIT ONE TEST ORDER to confirm this single production supplier request." });
+    }
+    try {
+        const result = await nexusAutoFulfillment.processPaidOrder(orderId, { controlledTest: true });
+        if (result.skipped || result.blocked) {
+            return res.status(409).json({ success: false, result, message: "This order did not meet the controlled-test safety checks. No new supplier request was made." });
+        }
+        const supplierOrders = db.prepare(`
+            SELECT external_id AS externalId, nexus_order_id AS nexusOrderId, product_id AS productId,
+                   amount, submission_state AS submissionState, supplier_status AS supplierStatus,
+                   error_code AS errorCode, supplier_updated_at AS supplierUpdatedAt
+            FROM supplier_orders WHERE internal_order_id = ? ORDER BY id DESC
+        `).all(orderId);
+        logger.warn("Owner initiated a single verified-payment Nexus production diagnostic.", { orderId, result });
+        return res.json({
+            success: true,
+            result,
+            supplierOrders,
+            message: result.submitted
+                ? "Nexus accepted the order request. This confirms submission, not final delivery."
+                : result.failed
+                    ? "Nexus returned a definitive rejection. Review the supplier error code; this still confirms the production request reached Nexus."
+                    : result.unknown
+                        ? "The Nexus request outcome is unknown. Do not retry; reconcile the same external ID."
+                        : "The controlled Nexus test completed without a supplier submission."
+        });
+    } catch (error) {
+        logger.error("Controlled Nexus production test failed:", error.errorCode || error.status || error.name);
+        return res.status(503).json({ success: false, message: "The controlled Nexus test could not be completed. Check server-side Nexus configuration." });
+    }
+});
+
 createMonnifyPaymentRoutes({
     app,
     db,
