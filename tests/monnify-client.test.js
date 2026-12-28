@@ -70,6 +70,31 @@ test("initializes an NGN transaction using the server-held contract code", async
     assert.equal(calls[1].options.headers.Authorization, "Bearer token");
 });
 
+test("normalizes Monnify transaction-query legacy currency field before payment verification", async () => {
+    const client = new MonnifyClient({
+        ...credentials,
+        fetch: async (url) => {
+            if (String(url).endsWith("/api/v1/auth/login")) {
+                return new Response(JSON.stringify({ requestSuccessful: true, responseBody: { accessToken: "token", expiresIn: 3600 } }), { status: 200 });
+            }
+            return new Response(JSON.stringify({
+                requestSuccessful: true,
+                responseBody: {
+                    paymentStatus: "PAID",
+                    amountPaid: "2350.00",
+                    currency: "NGN",
+                    transactionReference: "MNFY|92|20261228220709|000033"
+                }
+            }), { status: 200 });
+        }
+    });
+    const result = await client.verifyTransaction({ paymentReference: "HIRO-TEST-000001" });
+    assert.equal(result.paymentStatus, "PAID");
+    assert.equal(result.amountPaid, "2350.00");
+    assert.equal(result.currencyCode, "NGN");
+    assert.equal(isVerifiedMonnifyPayment(result, 2350), true);
+});
+
 test("rejects invalid amounts, duplicate-shaped references and unsafe redirect URLs before network calls", async () => {
     let calls = 0;
     const client = new MonnifyClient({ ...credentials, fetch: async () => { calls++; return new Response("{}"); } });
