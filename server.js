@@ -3793,8 +3793,8 @@ app.post("/api/admin/orders/:orderId/items/:itemId/recover", requireAdmin, async
     const orderId = String(req.params.orderId || "").trim().slice(0, 120);
     const itemId = Number(req.params.itemId);
     const reason = String(req.body?.reason || "").trim().slice(0, 500);
-    if (!orderId || !Number.isSafeInteger(itemId) || itemId < 1 || req.body?.confirmOriginalFailure !== true || reason.length < 10) {
-        return res.status(400).json({ success: false, message: "Confirm the original failure and enter a recovery reason of at least 10 characters." });
+    if (!orderId || !Number.isSafeInteger(itemId) || itemId < 1 || req.body?.confirmProductionRecovery !== true || req.body?.balanceConfirmed !== true || reason.length < 10) {
+        return res.status(400).json({ success: false, message: "Confirm one Nexus production recovery, confirm the live production balance check, and enter a reason of at least 10 characters." });
     }
     let externalId = null;
     let lockCreated = false;
@@ -3841,6 +3841,25 @@ app.post("/api/admin/orders/:orderId/items/:itemId/recover", requireAdmin, async
             return res.status(409).json({ success: false, message: "This item has no saved delivery details. Manual review is required; no supplier request was sent." });
         }
         const nexus = createNexusProductionClient();
+        // Reconcile the exact original production external ID immediately before recovery.
+        // Never create a second order based only on a stale local Failed status.
+        const originalSnapshot = await nexus.getOrderByExternalId(previous.external_id);
+        const originalResult = applyNexusOrderSnapshot(db, previous.external_id, originalSnapshot);
+        if (!originalResult.matched) {
+            return res.status(409).json({ success: false, message: "Nexus did not return the original supplier order. No recovery order was created." });
+        }
+        const latestOriginal = db.prepare("SELECT supplier_status, error_code FROM supplier_orders WHERE external_id = ?").get(previous.external_id);
+        if (latestOriginal?.supplier_status !== "failed") {
+            return res.status(409).json({ success: false, message: "The original Nexus order is not currently confirmed failed. Its status was refreshed; do not submit another order." });
+        }
+        const liveBalanceResponse = await nexus.getBalance();
+        const liveBalance = Number(liveBalanceResponse?.balance ?? liveBalanceResponse?.availableBalance ?? liveBalanceResponse?.data?.balance);
+        if (!Number.isFinite(liveBalance)) {
+            return res.status(503).json({ success: false, message: "Nexus returned an unreadable production balance. No recovery order was created." });
+        }
+        if (liveBalance <= 0) {
+            return res.status(409).json({ success: false, errorCode: "NOT_ENOUGH_SHOP_BALANCE", message: "Nexus production balance is still zero. Fund the shop before requesting a recovery order." });
+        }
         externalId = "hiro-recovery-" + crypto.randomUUID();
         const now = new Date().toISOString();
         const lock = db.prepare("INSERT OR IGNORE INTO admin_order_recovery_locks (order_item_id, external_id, created_at) VALUES (?, ?, ?)").run(itemId, externalId, now);
