@@ -106,7 +106,7 @@ export default function NexusControlledTestPage() {
     <main className="min-h-screen bg-slate-50 px-5 py-8 text-slate-900">
       <div className="mx-auto max-w-3xl space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div><p className="text-xs font-semibold tracking-widest text-blue-700">HIRO STORE / OWNER CONTROLS</p><h1 className="mt-2 text-3xl font-semibold">Nexus production test</h1><p className="mt-2 text-sm text-slate-600">Use a Monnify sandbox-paid order to make one controlled request to Nexus production.</p></div>
+          <div><p className="text-xs font-semibold tracking-widest text-blue-700">HIRO STORE / OWNER CONTROLS</p><h1 className="mt-2 text-3xl font-semibold">Nexus production test</h1><p className="mt-2 text-sm text-slate-600">Use your own Monnify sandbox-paid order to make one controlled request to Nexus production.</p></div>
           <Link href="/admin" className="rounded-md border border-slate-300 px-4 py-2 text-sm font-medium">Back to admin</Link>
         </div>
 
@@ -123,8 +123,8 @@ export default function NexusControlledTestPage() {
 
         <section className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
           <div className="flex items-center justify-between gap-3"><h2 className="text-lg font-semibold">Eligible paid test orders</h2><button type="button" onClick={() => loadOrders().catch(error => setNotice(error.message))} className="rounded-md border border-slate-300 px-3 py-2 text-sm">Refresh</button></div>
-          <p className="text-sm text-slate-600">Only orders with a verified NGN Monnify payment, exactly one Nexus product, quantity one, and no previous supplier submission are listed.</p>
-          {orders.length === 0 ? <p className="rounded-lg bg-slate-50 p-4 text-sm text-slate-600">No eligible orders yet. Place and complete one Monnify sandbox checkout first.</p> : (
+          <p className="text-sm text-slate-600">Only your own orders with a verified NGN Monnify payment, exactly one Nexus product, quantity one, and no previous supplier submission are listed.</p>
+          {orders.length === 0 ? <p className="rounded-lg bg-slate-50 p-4 text-sm text-slate-600">No eligible orders yet. Place and complete one Monnify sandbox checkout while signed in to your owner account first.</p> : (
             <div className="space-y-3">
               <label className="block text-sm font-medium">Select the paid test order
                 <select value={selectedOrder} onChange={event => setSelectedOrder(event.target.value)} className="mt-2 w-full rounded-md border border-slate-300 bg-white p-3">
