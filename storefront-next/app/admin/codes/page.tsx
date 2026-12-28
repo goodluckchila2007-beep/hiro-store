@@ -5,11 +5,11 @@ import Link from 'next/link';
 import {apiFetch} from '@/lib/api-client';
 
 type Campaign={id:number;title:string;gameCategoryId:string;diamondAmount:number;winnerCount:number;startsAt:string|null;endsAt:string|null;active:boolean;issuedCount:number;pendingCount:number;fulfilledCount:number};
-type GiveawayCode={id:number;campaignId:number;code:string;status:string;playerId:string|null;serverId:string|null;redeemedAt:string|null;fulfilledAt:string|null;customerName:string|null;customerEmail:string|null};
+type GiveawayCode={id:number;campaignId:number;code:string;status:string;playerId:string|null;serverId:string|null;redeemedAt:string|null;fulfilledAt:string|null;customerName:string|null;customerEmail:string|null};\ntype AdminReferral={userId:number;name:string;email:string;code:string|null;createdAt:string|null};\ntype StoreCoupon={id:number;code:string;discountType:string;discountValue:number;active:boolean;redemptionCount:number;endsAt:string|null};
 
 export default function AdminCodesPage(){
  const [authorized,setAuthorized]=useState(false),[checking,setChecking]=useState(true),[loading,setLoading]=useState(false),[saving,setSaving]=useState(false),[notice,setNotice]=useState('');
- const [campaigns,setCampaigns]=useState<Campaign[]>([]),[codes,setCodes]=useState<GiveawayCode[]>([]);
+ const [campaigns,setCampaigns]=useState<Campaign[]>([]),[codes,setCodes]=useState<GiveawayCode[]>([]),[admins,setAdmins]=useState<AdminReferral[]>([]),[coupons,setCoupons]=useState<StoreCoupon[]>([]);\n const [discountCode,setDiscountCode]=useState(''),[discountType,setDiscountType]=useState('percent'),[discountValue,setDiscountValue]=useState('10'),[discountUsage,setDiscountUsage]=useState('0'),[couponSaving,setCouponSaving]=useState(false);
  const [title,setTitle]=useState('Weekly MLBB Diamond Giveaway'),[gameCategoryId,setGameCategoryId]=useState('mobile_legends_global'),[diamondAmount,setDiamondAmount]=useState('23'),[winnerCount,setWinnerCount]=useState('5'),[startsAt,setStartsAt]=useState(''),[endsAt,setEndsAt]=useState('');
  const load=useCallback(async()=>{
   setLoading(true);setNotice('');
@@ -30,6 +30,24 @@ export default function AdminCodesPage(){
   }catch(e){setNotice(e instanceof Error?e.message:'Could not create giveaway.');}
   finally{setSaving(false);}
  }
+
+ async function assignAll(){
+  const r=await apiFetch('/api/admin/referral-codes/assign-all',{method:'POST',credentials:'include',headers:{'Content-Type':'application/json'},body:'{}'}),d=await r.json().catch(()=>({}));
+  if(!r.ok||!d.success){setNotice(d.message||'Could not assign referral codes.');return;}setNotice(d.message);await load();
+ }
+ async function resetReferral(userId:number){
+  if(!window.confirm('Reset this administrator referral code? The old code will be retired.'))return;
+  const r=await apiFetch('/api/admin/referral-codes/'+userId+'/reset',{method:'POST',credentials:'include',headers:{'Content-Type':'application/json'},body:'{}'}),d=await r.json().catch(()=>({}));
+  if(!r.ok||!d.success){setNotice(d.message||'Could not reset referral code.');return;}setNotice(d.message+' New code: '+d.code);await load();
+ }
+ async function createDiscount(e:React.FormEvent){
+  e.preventDefault();setCouponSaving(true);setNotice('');
+  try{const r=await apiFetch('/api/admin/coupons',{method:'POST',credentials:'include',headers:{'Content-Type':'application/json'},body:JSON.stringify({code:discountCode.toUpperCase(),discountType,discountValue:Number(discountValue),usageLimit:Number(discountUsage),perUserLimit:1,eligibleCategories:[]})}),d=await r.json().catch(()=>({}));
+   if(!r.ok||!d.success)throw new Error(d.message||'Could not create discount code.');
+   setNotice(d.message);setDiscountCode('');await load();
+  }catch(e){setNotice(e instanceof Error?e.message:'Could not create discount code.');}
+  finally{setCouponSaving(false);}
+ }
  async function toggleCampaign(c:Campaign){
   const r=await apiFetch('/api/admin/giveaways/'+c.id,{method:'PATCH',credentials:'include',headers:{'Content-Type':'application/json'},body:JSON.stringify({active:!c.active})}),d=await r.json().catch(()=>({}));
   if(!r.ok||!d.success){setNotice(d.message||'Could not update campaign.');return;} await load();
@@ -47,7 +65,24 @@ export default function AdminCodesPage(){
     <Link href="/admin" className="rounded-md border border-slate-300 bg-white px-4 py-2 text-sm font-medium">Back to admin</Link>
    </header>
    {notice&&<div className="rounded-md border border-slate-200 bg-white p-3 text-sm">{notice}</div>}
-   <section className="grid gap-6 lg:grid-cols-[380px_1fr]">
+
+   <section className="grid gap-6 lg:grid-cols-2">
+    <div className="rounded-lg border border-slate-200 bg-white p-5">
+     <div className="flex flex-wrap items-center justify-between gap-2"><div><h2 className="text-lg font-semibold">Administrator referral codes</h2><p className="mt-1 text-xs text-slate-500">Each administrator receives a unique code. Resetting retires the old code without deleting its history.</p></div><button onClick={assignAll} className="rounded-md bg-blue-700 px-3 py-2 text-xs font-semibold text-white">Assign codes to all admins</button></div>
+     <div className="mt-4 space-y-2">{admins.map(a=><div key={a.userId} className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 py-2"><div><p className="text-sm font-medium">{a.name}</p><p className="text-xs text-slate-500">{a.email}</p><p className="font-mono text-sm font-semibold tracking-wider">{a.code||'Not assigned'}</p></div><button onClick={()=>resetReferral(a.userId)} className="rounded-md border border-slate-300 px-3 py-1.5 text-xs">Reset code</button></div>)}</div>
+    </div>
+    <div className="rounded-lg border border-slate-200 bg-white p-5">
+     <h2 className="text-lg font-semibold">Create store discount code</h2><p className="mt-1 text-xs text-slate-500">Uses the existing store coupon engine, redemption limits and checkout validation.</p>
+     <form onSubmit={createDiscount} className="mt-4 space-y-3">
+      <label className="block text-sm font-medium">Code<input value={discountCode} onChange={e=>setDiscountCode(e.target.value.toUpperCase().replace(/[^A-Z0-9_-]/g,''))} minLength={3} maxLength={32} required placeholder="HIRO10" className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 font-mono"/></label>
+      <div className="grid grid-cols-2 gap-3"><label className="block text-sm font-medium">Discount type<select value={discountType} onChange={e=>setDiscountType(e.target.value)} className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2"><option value="percent">Percentage</option><option value="fixed">Fixed NGN</option></select></label><label className="block text-sm font-medium">Value<input type="number" min="1" step={discountType==='percent'?'1':'1'} value={discountValue} onChange={e=>setDiscountValue(e.target.value)} required className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2"/></label></div>
+      <label className="block text-sm font-medium">Total usage limit (0 = unlimited)<input type="number" min="0" value={discountUsage} onChange={e=>setDiscountUsage(e.target.value)} className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2"/></label>
+      <button disabled={couponSaving} className="rounded-md bg-blue-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-60">{couponSaving?'Creating…':'Create discount code'}</button>
+     </form>
+     <div className="mt-5 border-t border-slate-100 pt-4"><h3 className="mb-2 text-sm font-semibold">Existing discount codes</h3>{coupons.slice(0,8).map(c=><div key={c.id} className="flex justify-between border-b border-slate-100 py-2 text-sm"><span className="font-mono font-semibold">{c.code}</span><span>{c.discountType==='percent'?c.discountValue+'%':'₦'+c.discountValue} · {c.redemptionCount} used · {c.active?'Active':'Paused'}</span></div>)}</div>
+    </div>
+   </section>
+\n   <section className="grid gap-6 lg:grid-cols-[380px_1fr]">
     <form onSubmit={createCampaign} className="h-fit space-y-4 rounded-lg border border-slate-200 bg-white p-5">
      <div><h2 className="text-lg font-semibold">Create diamond giveaway</h2><p className="mt-1 text-xs text-slate-500">Each winner receives one random, uppercase, one-time code.</p></div>
      <label className="block text-sm font-medium">Campaign name<input value={title} onChange={e=>setTitle(e.target.value)} required minLength={3} maxLength={120} className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2"/></label>
