@@ -338,3 +338,58 @@
 .hiro-admin-shell .nexus-approval-controls input[type=checkbox]{accent-color:#2563eb}
 .hiro-admin-shell .nexus-approval-controls input:not([type=checkbox]){grid-column:1/-1;width:100%;min-width:0;border:1px solid #dbe3ee;border-radius:6px;padding:8px 10px;background:#fff;font-size:12px}
 @media(max-width:700px){.hiro-admin-shell .nexus-approval-controls{grid-template-columns:1fr}}
+
+
+/* HIRO STORE admin contrast pass — keep every operational screen readable. */
+.hiro-admin-shell{--admin-ink:#101828;--admin-muted:#475467;--admin-line:#d0d5dd;--admin-soft:#f8fafc;color:#101828!important;background:#f8fafc!important}
+.hiro-admin-shell .hiro-admin-main,.hiro-admin-shell .hiro-admin-content{color:#101828!important;background:#f8fafc!important}
+.hiro-admin-shell .hiro-admin-sidebar{background:#fff!important;color:#344054!important;border-color:#d0d5dd!important}
+.hiro-admin-shell .hiro-admin-sidebar nav button{color:#344054!important}
+.hiro-admin-shell .hiro-admin-sidebar nav button:hover{color:#101828!important;background:#f2f4f7!important}
+.hiro-admin-shell .hiro-admin-sidebar nav button.active{color:#1849a9!important;background:#eff8ff!important;border-color:#b2ddff!important}
+.hiro-admin-shell .hiro-admin-brand b,.hiro-admin-shell .hiro-admin-heading h1,.hiro-admin-shell .hiro-admin-panel h2,.hiro-admin-shell .hiro-admin-panel h3,.hiro-admin-shell .hiro-admin-listing-top b{color:#101828!important}
+.hiro-admin-shell .hiro-admin-brand small,.hiro-admin-shell .hiro-admin-nav-label,.hiro-admin-shell .hiro-admin-sidebar-bottom span,.hiro-admin-shell .hiro-admin-top span{color:#475467!important}
+.hiro-admin-shell .hiro-admin-top{background:rgba(255,255,255,.98)!important;border-color:#d0d5dd!important}
+.hiro-admin-shell .hiro-admin-top b{color:#344054!important}
+.hiro-admin-shell .hiro-admin-heading p:not(.hiro-admin-kicker),.hiro-admin-shell .hiro-admin-muted,.hiro-admin-shell .hiro-admin-panel-head>span,.hiro-admin-shell .hiro-admin-stat-grid article small,.hiro-admin-shell .hiro-admin-summary-grid span,.hiro-admin-shell .hiro-admin-summary-grid small,.hiro-admin-shell .hiro-admin-table-wrap td,.hiro-admin-shell .hiro-admin-listing p,.hiro-admin-shell .hiro-admin-listing-top span,.hiro-admin-shell .hiro-admin-private,.hiro-admin-shell .hiro-admin-verification small,.hiro-admin-shell .hiro-order-detail-item small,.hiro-admin-shell .hiro-order-supplier-row small,.hiro-admin-shell .hiro-order-event{color:#475467!important}
+.hiro-admin-shell .hiro-admin-stat-grid article b,.hiro-admin-shell .hiro-admin-summary-grid b,.hiro-admin-shell .hiro-admin-table-wrap td b,.hiro-admin-shell .hiro-admin-listing-top b,.hiro-admin-shell .hiro-order-detail-item b,.hiro-admin-shell .hiro-order-supplier-row b{color:#101828!important}
+.hiro-admin-shell .hiro-admin-panel,.hiro-admin-shell .hiro-admin-stat-grid article,.hiro-admin-shell .hiro-admin-listing{background:#fff!important;border-color:#d0d5dd!important;color:#101828!important}
+.hiro-admin-shell .hiro-admin-summary-grid div,.hiro-admin-shell .hiro-admin-private,.hiro-admin-shell .hiro-admin-verification{background:#f8fafc!important;border-color:#d0d5dd!important}
+.hiro-admin-shell .hiro-admin-table-wrap{border-color:#d0d5dd!important;background:#fff!important}
+.hiro-admin-shell .hiro-admin-table-wrap th{background:#f2f4f7!important;color:#344054!important}
+.hiro-admin-shell .hiro-admin-table-wrap td{border-color:#eaecf0!important}
+.hiro-admin-shell .hiro-admin-table-wrap tbody tr:nth-child(even){background:#f9fafb!important}
+.hiro-admin-shell .hiro-admin-table-wrap tbody tr:hover{background:#eff8ff!important}
+.hiro-admin-shell input:not([type=checkbox]):not([type=radio]),.hiro-admin-shell select,.hiro-admin-shell textarea,.hiro-admin-shell .hiro-admin-reason{color:#101828!important;background:#fff!important;border-color:#98a2b3!important}
+.hiro-admin-shell input::placeholder,.hiro-admin-shell textarea::placeholder{color:#667085!important;opacity:1!important}
+.hiro-admin-shell select option{color:#101828!important;background:#fff!important}
+.hiro-admin-shell label,.hiro-admin-shell .hiro-admin-checks label,.hiro-admin-shell .hiro-admin-form-grid label,.hiro-admin-shell .hiro-admin-workspace label,.hiro-admin-shell .hiro-manual-order-form label,.hiro-admin-shell .nexus-approval-controls label{color:#344054!important}
+.hiro-admin-shell .hiro-admin-outline,.hiro-admin-shell .hiro-admin-small-action,.hiro-admin-shell .hiro-admin-actions button,.hiro-admin-shell .hiro-order-filters button,.hiro-admin-shell .hiro-nexus-pagination button{background:#fff!important;color:#1849a9!important;border-color:#98a2b3!important}
+.hiro-admin-shell .hiro-admin-outline:hover,.hiro-admin-shell .hiro-admin-small-action:hover,.hiro-admin-shell .hiro-admin-actions button:hover,.hiro-admin-shell .hiro-order-filters button:hover{background:#eff8ff!important;color:#1849a9!important}
+.hiro-admin-shell .hiro-admin-actions button.primary,.hiro-admin-shell .hiro-admin-button,.hiro-admin-shell .hiro-admin-top-actions .hiro-admin-logout{color:#fff!important}
+.hiro-admin-shell .hiro-admin-notice{background:#eff8ff!important;color:#1849a9!important;border-color:#84caff!important}
+.hiro-admin-shell .hiro-admin-kicker{color:#175cd3!important}
+.hiro-admin-shell .hiro-admin-empty{color:#475467!important}
+.hiro-admin-shell .hiro-admin-detail-section{border-color:#d0d5dd!important}
+.hiro-admin-shell .hiro-admin-detail-section h3{color:#101828!important}
+.hiro-admin-shell .hiro-order-search input,.hiro-admin-shell .hiro-manual-order-form input,.hiro-admin-shell .hiro-manual-order-form select{color:#101828!important;background:#fff!important}
+.hiro-admin-shell .hiro-nexus-product{background:#fff!important;border-color:#d0d5dd!important}
+.hiro-admin-shell .hiro-nexus-product-head b,.hiro-admin-shell .nexus-product-controls b{color:#101828!important}
+.hiro-admin-shell .hiro-nexus-product-head small,.hiro-admin-shell .nexus-product-controls small,.hiro-admin-shell .hiro-nexus-pagination span{color:#475467!important}
+.hiro-admin-shell .nexus-source-warning{color:#7a2e0e!important;background:#fffaeb!important}
+.hiro-admin-shell .admin-support-titlebar h1,.hiro-admin-shell .admin-support-queue-top b,.hiro-admin-shell .admin-support-detail-head h2{color:#101828!important}
+.hiro-admin-shell .admin-support-titlebar p:not(.admin-support-eyebrow),.hiro-admin-shell .admin-support-preview,.hiro-admin-shell .admin-support-footer{color:#475467!important}
+.hiro-admin-shell .admin-support-messages{background:#f8fafc!important}
+.hiro-admin-shell .admin-support-message p{color:#344054!important}
+.hiro-admin-login-page .hiro-admin-login-copy,.hiro-admin-login-page .hiro-admin-login-foot{color:#475467!important}
+.hiro-admin-login-page .hiro-admin-login-card label{color:#344054!important}
+.hiro-admin-login-page .hiro-admin-login-card input{color:#101828!important;background:#fff!important}
+.hiro-payment-check-result{margin-top:14px;padding:14px 16px;border:1px solid #84caff;border-radius:9px;background:#eff8ff;color:#1849a9;font-size:12px;line-height:1.7;overflow-wrap:anywhere}
+.hiro-payment-check-result strong{display:block;margin-bottom:5px;color:#1849a9;font-size:13px}
+.hiro-payment-check-result.error{border-color:#fda29b;background:#fef3f2;color:#912018}
+.hiro-payment-check-result.error strong{color:#912018}
+.hiro-payment-check-result dl{display:grid;grid-template-columns:minmax(120px,.5fr) minmax(0,1fr);gap:5px 14px;margin:9px 0 0}
+.hiro-payment-check-result dt{color:#475467;font-weight:600}
+.hiro-payment-check-result dd{margin:0;color:#101828;font-weight:700;overflow-wrap:anywhere}
+.hiro-admin-shell .hiro-payment-check-result{color:#1849a9!important}
+.hiro-admin-shell .hiro-payment-check-result.error{color:#912018!important}
