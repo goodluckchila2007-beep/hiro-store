@@ -5759,7 +5759,7 @@ setInterval(
 
 installStaffManagement({ app, db, bcrypt, requireAdmin, authLimiter });
 installStaffFinance({ app, db, requireAdmin });
-installCodeManagement({ app, db, requireAdmin, getCategory });
+installCodeManagement({ app, db, requireAdmin, getCategory, ownerUserId: configuredAdminEmail ? Number(db.prepare("SELECT id FROM users WHERE email=? AND role='admin'").get(configuredAdminEmail)?.id || 0) : undefined });
 
 app.use((err, req, res, next) => {
     console.error("Unhandled route error:", err);
