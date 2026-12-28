@@ -181,7 +181,6 @@ export default function HomePage() {
 
   function updateCartField(lineKey: string, fieldKey: string, value: string) {
     const line = cart.find(item => item.key === lineKey);
-    setPlayerChecks(current => { const next = { ...current }; delete next[lineKey]; return next; });
     setCartFields(values => ({ ...values, [lineKey]: { ...(values[lineKey] || {}), [fieldKey]: value } }));
   }
 
