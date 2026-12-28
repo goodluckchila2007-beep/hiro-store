@@ -1935,6 +1935,9 @@ app.post("/api/admin/nexus/controlled-test/orders/:orderId/submit", requireAdmin
     if (String(req.body?.confirmation || "") !== "SUBMIT ONE TEST ORDER") {
         return res.status(400).json({ success: false, message: "Type SUBMIT ONE TEST ORDER to confirm this single production supplier request." });
     }
+    if (req.body?.balanceConfirmed !== true) {
+        return res.status(400).json({ success: false, message: "Check the current Nexus balance and confirm it is empty before submitting this production test." });
+    }
     try {
         const result = await nexusAutoFulfillment.processPaidOrder(orderId, { controlledTest: true });
         if (result.skipped || result.blocked) {
