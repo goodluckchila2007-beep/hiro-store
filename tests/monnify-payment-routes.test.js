@@ -210,6 +210,24 @@ test("webhook verifies with Monnify server API and safely acknowledges duplicate
   assert.equal(h.commitCount, 1);
 });
 
+test("admin can reconcile the exact order and receives its authoritative Monnify status", async t => {
+  const h = setup(); t.after(() => h.close());
+  const base = await h.base;
+  const init = await (await initialize(base)).json();
+  h.setVerification({ paymentStatus: "PAID", amountPaid: 2500, currencyCode: "NGN", transactionReference: "MNFY-TEST-1" });
+  const response = await fetch(base + "/api/admin/orders/" + init.orderId + "/monnify/reconcile", {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: "{}"
+  });
+  const data = await response.json();
+  assert.equal(response.status, 200);
+  assert.equal(data.orderId, init.orderId);
+  assert.equal(data.paymentStatus, "PAID");
+  assert.equal(data.expectedAmountNgn, 2500);
+  assert.equal(data.amountPaid, 2500);
+  assert.equal(data.paid, true);
+  assert.equal(h.db.prepare("SELECT status FROM orders WHERE order_id = ?").get(init.orderId).status, "Paid");
+});
+
 test("admin reconciliation recovers a paid order when the buyer never returns to the browser", async t => {
   const h = setup(); t.after(() => h.close());
   const base = await h.base;
