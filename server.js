@@ -1,4 +1,5 @@
 const path = require("path");
+const { installStaffManagement } = require("./lib/staff-management");
 const { createRewardsLedger } = require("./lib/rewards-ledger");
 const { createMonnifyPaymentRoutes } = require("./lib/monnify-payment-routes");
 const { createNexusAutoFulfillment } = require("./lib/nexus-auto-fulfillment");
@@ -5753,6 +5754,8 @@ setInterval(
     expireOldPendingOrders,
     60 * 60 * 1000
 );
+
+installStaffManagement({ app, db, bcrypt, requireAdmin, authLimiter });
 
 app.use((err, req, res, next) => {
     console.error("Unhandled route error:", err);
