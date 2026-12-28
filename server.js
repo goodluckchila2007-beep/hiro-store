@@ -1909,7 +1909,7 @@ app.get("/api/admin/nexus/controlled-test/orders", requireAdmin, requireNexusCon
             INNER JOIN monnify_transactions p ON p.order_id = o.order_id
             INNER JOIN order_items oi ON oi.order_id = o.order_id
             LEFT JOIN products pr ON pr.category_id = oi.category_id AND pr.offer_id = oi.offer_id
-            WHERE o.status = 'Paid' AND o.paid_at IS NOT NULL
+            WHERE o.status = 'Paid' AND o.paid_at IS NOT NULL AND o.user_id = ?
               AND p.status = 'PAID' AND p.currency = 'NGN' AND p.amount_ngn > 0
             GROUP BY o.order_id
             HAVING COUNT(oi.id) = 1 AND MAX(oi.quantity) = 1
@@ -1919,7 +1919,7 @@ app.get("/api/admin/nexus/controlled-test/orders", requireAdmin, requireNexusCon
                ) THEN 1 ELSE 0 END) = 0
             ORDER BY o.paid_at DESC
             LIMIT 25
-        `).all();
+        `).all(nexusControlledTestOwnerId);
         return res.json({ success: true, orders });
     } catch (error) {
         logger.error("Could not list eligible Nexus controlled-test orders:", error.message);
@@ -1938,6 +1938,8 @@ app.post("/api/admin/nexus/controlled-test/orders/:orderId/submit", requireAdmin
     if (req.body?.balanceConfirmed !== true) {
         return res.status(400).json({ success: false, message: "Check the current Nexus balance and confirm it is empty before submitting this production test." });
     }
+    const ownerOrder = db.prepare("SELECT 1 FROM orders WHERE order_id = ? AND user_id = ?").get(orderId, nexusControlledTestOwnerId);
+    if (!ownerOrder) return res.status(404).json({ success: false, message: "Only your own paid sandbox test order can be submitted through this diagnostic." });
     try {
         const result = await nexusAutoFulfillment.processPaidOrder(orderId, { controlledTest: true });
         if (result.skipped || result.blocked) {
