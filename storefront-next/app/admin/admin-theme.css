@@ -366,7 +366,9 @@
 .hiro-admin-shell label,.hiro-admin-shell .hiro-admin-checks label,.hiro-admin-shell .hiro-admin-form-grid label,.hiro-admin-shell .hiro-admin-workspace label,.hiro-admin-shell .hiro-manual-order-form label,.hiro-admin-shell .nexus-approval-controls label{color:#344054!important}
 .hiro-admin-shell .hiro-admin-outline,.hiro-admin-shell .hiro-admin-small-action,.hiro-admin-shell .hiro-admin-actions button,.hiro-admin-shell .hiro-order-filters button,.hiro-admin-shell .hiro-nexus-pagination button{background:#fff!important;color:#1849a9!important;border-color:#98a2b3!important}
 .hiro-admin-shell .hiro-admin-outline:hover,.hiro-admin-shell .hiro-admin-small-action:hover,.hiro-admin-shell .hiro-admin-actions button:hover,.hiro-admin-shell .hiro-order-filters button:hover{background:#eff8ff!important;color:#1849a9!important}
-.hiro-admin-shell .hiro-admin-actions button.primary,.hiro-admin-shell .hiro-admin-button,.hiro-admin-shell .hiro-admin-top-actions .hiro-admin-logout{color:#fff!important}
+.hiro-admin-shell .hiro-admin-actions button.primary,.hiro-admin-shell .hiro-admin-button{color:#fff!important}
+.hiro-admin-shell .hiro-admin-top-actions .hiro-admin-logout{color:#ad4653!important;background:#fff!important}
+.hiro-admin-shell .hiro-admin-actions button.danger{color:#b42318!important;background:#fff!important;border-color:#fda29b!important}
 .hiro-admin-shell .hiro-admin-notice{background:#eff8ff!important;color:#1849a9!important;border-color:#84caff!important}
 .hiro-admin-shell .hiro-admin-kicker{color:#175cd3!important}
 .hiro-admin-shell .hiro-admin-empty{color:#475467!important}
