@@ -92,7 +92,7 @@ export default function AdminDashboardPage(){
  const orderFilterCounts={all:orders.length,attention:orders.filter(orderNeedsAttention).length,processing:orders.filter(orderIsProcessing).length,completed:orders.filter(orderIsCompleted).length};
  const filteredOrders=orders.filter(o=>orderStatusFilter==='all'||(orderStatusFilter==='attention'&&orderNeedsAttention(o))||(orderStatusFilter==='processing'&&orderIsProcessing(o))||(orderStatusFilter==='completed'&&orderIsCompleted(o)));
  return <main className={'hiro-admin-shell hiro-admin-overview-only '+(section==='catalogue'?'hiro-admin-catalogue-shell':'')}>
-  <aside className="hiro-admin-navrail"><div className="hiro-admin-navbrand"><span>H</span><div><b>HIRO STORE</b><small>OPERATIONS</small></div></div><p>WORKSPACE</p><nav>{nav.filter(([key])=>key==='overview'||key==='catalogue').map(([key,label])=><button type="button" key={key} className={section===key?'active':''} onClick={()=>setSection(key)}><span>{key==='overview'?'▦':'◇'}</span>{label}</button>)}</nav><div className="hiro-admin-navfoot">Nexus production only</div></aside>
+  <aside className="hiro-admin-sidebar hiro-admin-navrail"><div className="hiro-admin-navbrand"><span>H</span><div><b>HIRO STORE</b><small>OPERATIONS</small></div></div><p>WORKSPACE</p><nav>{nav.filter(([key])=>key==='overview'||key==='catalogue').map(([key,label])=><button type="button" key={key} className={section===key?'active':''} onClick={()=>setSection(key)}><span>{key==='overview'?'▦':'◇'}</span>{label}</button>)}</nav><div className="hiro-admin-navfoot">Nexus production only</div></aside>
   <section className="hiro-admin-main">
    <header className="hiro-admin-top">
     <div><span>HIRO STORE / ADMIN</span><b>{admin}</b></div>
