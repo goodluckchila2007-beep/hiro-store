@@ -20,6 +20,7 @@ export default function AdminDashboardPage(){
  const [orderStatusFilter,setOrderStatusFilter]=useState('all');
  const [recoveryReasons,setRecoveryReasons]=useState<Record<number,string>>({});
   const [nexusBalance,setNexusBalance]=useState<any>(null),[nexusBalanceLoading,setNexusBalanceLoading]=useState(false),[nexusBalanceConfirmed,setNexusBalanceConfirmed]=useState(false),[paymentReconcileBusy,setPaymentReconcileBusy]=useState(false),[paymentReconcileOutcome,setPaymentReconcileOutcome]=useState<any>(null);
+ const [commandCenter,setCommandCenter]=useState<any>(null);
  const [checks,setChecks]=useState<Record<number,{identityVerified:boolean;ownershipVerified:boolean;transferPolicyConfirmed:boolean;identityEvidenceRef:string;ownershipEvidenceRef:string;transferPolicyEvidenceRef:string}>>({});
  const [usdNgnRate,setUsdNgnRate]=useState(''),[catalogueQuery,setCatalogueQuery]=useState(''),[catalogueCategory,setCatalogueCategory]=useState('all'),[cataloguePage,setCataloguePage]=useState(0),[catalogueEdits,setCatalogueEdits]=useState<Record<number,{retailPriceNgn:string;enabled:boolean;supplierAvailabilityConfirmed:boolean;regionConfirmed:boolean;fulfilmentConfirmed:boolean;confirmationNote:string}>>({}),[catalogueImporting,setCatalogueImporting]=useState(false),[metadataSyncing,setMetadataSyncing]=useState(false),[fxSaving,setFxSaving]=useState(false),[savingProduct,setSavingProduct]=useState<number|null>(null),[settingsSaving,setSettingsSaving]=useState(false);
  const load=useCallback(async(target:Section)=>{
@@ -34,6 +35,8 @@ export default function AdminDashboardPage(){
  useEffect(()=>{apiFetch('/api/admin/session',{credentials:'include'}).then(async r=>{const d=await r.json().catch(()=>({}));if(!r.ok||!d.authenticated)throw new Error('Administrator sign-in required.');setAdmin(d.user?.name||d.user?.email||'Administrator');setAuthorized(true);}).catch(e=>setNotice(e.message||'Administrator sign-in required.')).finally(()=>setChecking(false));},[]);
  useEffect(()=>{if(authorized)load(section);},[authorized,section,load]);
  useEffect(()=>{if(!authorized)return;let active=true;setNexusBalanceLoading(true);apiFetch('/api/admin/nexus/balance',{credentials:'include',headers:{Accept:'application/json'}}).then(async response=>{const data=await response.json().catch(()=>({}));if(!response.ok||!data.success||data.balance==null)throw new Error(data.message||'Nexus balance unavailable.');if(active)setNexusBalance(data.balance);}).catch(error=>{if(active){setNexusBalance(null);setNotice(error instanceof Error?error.message:'Nexus balance unavailable.');}}).finally(()=>{if(active)setNexusBalanceLoading(false);});return()=>{active=false;};},[authorized]);
+ useEffect(()=>{if(!authorized)return;let active=true;let busy=false;const refresh=async()=>{if(busy)return;busy=true;try{const response=await apiFetch('/api/admin/command-center',{credentials:'include',headers:{Accept:'application/json'}});const data=await response.json().catch(()=>({}));if(!response.ok||!data.success)throw new Error(data.message||'Command Center status unavailable.');if(active)setCommandCenter(data);}catch{if(active)setCommandCenter(null);}finally{busy=false;}};refresh();const timer=window.setInterval(refresh,30000);return()=>{active=false;window.clearInterval(timer);};},[authorized]);
+
  async function lookupOrder(value=orderLookup){
   const id=value.trim();if(!id){setNotice('Enter an order ID to search.');return;}
   setOrderDetailLoading(true);setOrderDetail(null);setShowOrderPlayerData(false);setNexusBalance(null);setNexusBalanceConfirmed(false);setPaymentReconcileOutcome(null);
@@ -83,7 +86,7 @@ export default function AdminDashboardPage(){
    <header className="hiro-admin-top">
     <div><span>HIRO STORE / ADMIN</span><b>{admin}</b></div>
     <div className="hiro-admin-top-actions">
-     <button onClick={()=>load('overview')}>↻ Refresh</button>
+     <button onClick={()=>{load('overview');apiFetch('/api/admin/command-center',{credentials:'include',headers:{Accept:'application/json'}}).then(async r=>{const d=await r.json().catch(()=>({}));if(r.ok&&d.success)setCommandCenter(d);});}}>↻ Refresh</button>
      <button className="hiro-admin-logout" onClick={async()=>{const response=await apiFetch("/api/admin/logout",{method:"POST",credentials:"include"});if(response.ok){toast({title:'Admin signed out',kind:'success'});window.location.assign("/admin/login");}else{setNotice("Could not end the admin session. Please try again.");toast({title:'Could not sign out',description:'Please try again.',kind:'error'});}}}>Sign out</button>
     </div>
    </header>
@@ -98,6 +101,15 @@ export default function AdminDashboardPage(){
      <article><small>Monnify balance</small><b>—</b><span>Live balance source not connected</span></article>
      <article><small>Nexus balance</small><b>{nexusBalance==null?'—':money(Number(nexusBalance))}</b><span>{nexusBalance==null?'Live production balance unavailable': 'Live production balance'}</span></article>
     </div>
+
+    <section className="hiro-admin-command-center">
+     <div className="hiro-admin-command-heading"><div><p className="hiro-admin-kicker">COMMAND CENTER</p><h2>Live health</h2></div><span>{commandCenter?.checkedAt?'Auto-checks every 30 seconds':'Checking services…'}</span></div>
+     <div className="hiro-admin-health-strip">
+      <article><div className="hiro-admin-health-label"><span className="hiro-admin-health-dot" data-status={commandCenter?.nexus?.status||'unknown'}></span><small>Nexus production API</small></div><b>{commandCenter?.nexus?.status==='healthy'?'Operational':commandCenter?.nexus?.status==='unavailable'?'Unavailable':'Checking'}</b><span>Live production API check</span></article>
+      <article><div className="hiro-admin-health-label"><span className="hiro-admin-health-dot" data-status={commandCenter?.webhook?.status||'unknown'}></span><small>Monnify webhooks</small></div><b>{commandCenter?.webhook?.status==='configured'?'Configured':commandCenter?.webhook?.status==='not_configured'?'Not configured':commandCenter?.webhook?.status==='unknown'?'Unknown':'Checking'}</b><span>{commandCenter?.webhook?.lastReceivedAt?'Last received '+new Date(commandCenter.webhook.lastReceivedAt).toLocaleString():'No webhook received yet'} · {commandCenter?.webhook?.mode||'—'}</span></article>
+      <article><div className="hiro-admin-health-label"><span className="hiro-admin-health-dot" data-status={commandCenter?.fulfillment?.averageMinutes!=null?'healthy':'unknown'}></span><small>Average fulfilment latency</small></div><b>{commandCenter?.fulfillment?.averageMinutes!=null?commandCenter.fulfillment.averageMinutes.toFixed(1)+' min':'—'}</b><span>{commandCenter?.fulfillment?.sampleSize?commandCenter.fulfillment.sampleSize+' completed Nexus orders':'No completed timing records yet'}</span></article>
+     </div>
+    </section>
    </div>
   </section>
  </main>;
