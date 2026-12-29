@@ -462,3 +462,71 @@
 .hiro-admin-currency-settings button{border:0;border-radius:7px;background:#2563eb;color:#fff;padding:9px 12px;font-size:10px;font-weight:650}
 .hiro-admin-currency-settings>span{font-size:10px;color:#8794a7}
 @media(max-width:720px){.hiro-admin-queue-grid,.hiro-admin-revenue-cards{grid-template-columns:1fr}.hiro-admin-revenue-controls{align-items:flex-start;flex-direction:column}}
+
+/* Focused admin navigation and Catalogue & Pricing workspace */
+.hiro-admin-overview-only.hiro-admin-catalogue-shell{display:grid!important;grid-template-columns:228px minmax(0,1fr);min-height:100vh;background:#f8fafc}
+.hiro-admin-catalogue-shell .hiro-admin-navrail{position:sticky;top:0;height:100vh;display:flex;flex-direction:column;padding:24px 15px;background:#fff;border-right:1px solid #e4e7ec}
+.hiro-admin-navbrand{display:flex;align-items:center;gap:11px;padding:2px 8px 27px}
+.hiro-admin-navbrand>span{display:grid;place-items:center;width:34px;height:34px;background:#101828;color:#fff;font-weight:800;border-radius:8px}
+.hiro-admin-navbrand div{display:grid;gap:3px}.hiro-admin-navbrand b{font-size:12px;color:#101828;letter-spacing:.04em}.hiro-admin-navbrand small{font-size:9px;color:#667085;letter-spacing:.14em}
+.hiro-admin-navrail>p{margin:0 8px 10px;color:#98a2b3;font-size:9px;font-weight:750;letter-spacing:.14em}
+.hiro-admin-navrail nav{display:grid;gap:5px}
+.hiro-admin-navrail nav button{display:flex;align-items:center;gap:11px;width:100%;padding:11px 10px;border:1px solid transparent;border-radius:7px;background:transparent;color:#475467;text-align:left;font-size:12px;font-weight:600;cursor:pointer}
+.hiro-admin-navrail nav button span{width:18px;text-align:center;font-size:16px}
+.hiro-admin-navrail nav button.active{background:#f5f3ff;border-color:#e9dfff;color:#7c3aed}
+.hiro-admin-navfoot{margin-top:auto;padding:12px 8px;border-top:1px solid #eaecf0;color:#667085;font-size:10px}
+.hiro-admin-catalogue-shell .hiro-admin-main{min-width:0}
+.hiro-catalogue-workspace{max-width:1500px;margin:0 auto;padding:30px 34px 50px}
+.hiro-catalogue-heading{align-items:center}
+.hiro-catalogue-heading .hiro-admin-kicker{color:#8b5cf6!important}
+.hiro-catalogue-heading h1{color:#101828}
+.hiro-catalogue-refresh{padding:10px 13px;border:1px solid #d6bbfb;border-radius:7px;background:#fff;color:#7c3aed;font-size:11px;font-weight:700;cursor:pointer}
+.hiro-catalogue-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:22px 0}
+.hiro-catalogue-stats article{display:grid;gap:8px;padding:17px;background:#fff;border:1px solid #eaecf0;border-radius:9px}
+.hiro-catalogue-stats small{color:#667085;font-size:9px;font-weight:750;letter-spacing:.08em}
+.hiro-catalogue-stats b{color:#101828;font-size:23px;letter-spacing:-.04em}
+.hiro-catalogue-stats span{color:#667085;font-size:10px}
+.hiro-catalogue-provider{display:grid;grid-template-columns:1fr auto;gap:15px 20px;align-items:center;padding:16px 18px;background:#fff;border:1px solid #e9d7fe;border-left:3px solid #8b5cf6;border-radius:9px}
+.hiro-catalogue-provider>div:first-child{display:flex;align-items:center;gap:11px}
+.hiro-catalogue-provider-mark{display:grid;place-items:center;width:34px;height:34px;background:#f5f3ff;color:#7c3aed;border-radius:8px;font-weight:800}
+.hiro-catalogue-provider>div:first-child div{display:grid;gap:4px}
+.hiro-catalogue-provider b{color:#101828;font-size:12px}
+.hiro-catalogue-provider small,.hiro-catalogue-backup span{color:#667085;font-size:10px}
+.hiro-catalogue-status{padding:5px 8px;background:#ecfdf3;color:#027a48;border-radius:4px;font-size:9px;font-weight:800;letter-spacing:.06em}
+.hiro-catalogue-backup{grid-column:1/-1;display:flex;gap:10px;flex-wrap:wrap;padding-top:12px;border-top:1px solid #f2eaff}
+.hiro-catalogue-backup b{font-size:10px;color:#475467}
+.hiro-catalogue-list{margin-top:25px}
+.hiro-catalogue-list-head{display:flex;justify-content:space-between;align-items:end;gap:18px;margin-bottom:13px}
+.hiro-catalogue-list-head .hiro-admin-kicker{color:#8b5cf6!important}
+.hiro-catalogue-list-head h2{margin:0;color:#101828;font-size:18px}
+.hiro-catalogue-list-head>div:first-child>span{display:block;margin-top:5px;color:#667085;font-size:10px}
+.hiro-catalogue-filters{display:flex;gap:8px}
+.hiro-catalogue-filters input,.hiro-catalogue-filters select{min-width:180px;padding:9px 11px;border:1px solid #d0d5dd;border-radius:6px;background:#fff;color:#101828;font-size:11px}
+.hiro-catalogue-products{display:grid;gap:11px}
+.hiro-catalogue-product{padding:17px 18px;background:#fff;border:1px solid #eaecf0;border-radius:9px}
+.hiro-catalogue-product-top{display:flex;justify-content:space-between;gap:15px}
+.hiro-catalogue-product-top small{color:#8b5cf6;font-size:9px;font-weight:750;letter-spacing:.07em}
+.hiro-catalogue-product-top h3{margin:5px 0;color:#101828;font-size:14px}
+.hiro-catalogue-product-top>div>span{color:#667085;font-size:10px}
+.hiro-catalogue-pill{align-self:start;padding:5px 8px;background:#f2f4f7;color:#475467;border-radius:4px;font-size:9px;font-weight:750}
+.hiro-catalogue-pill.is-live{background:#ecfdf3;color:#027a48}
+.hiro-catalogue-price-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:15px}
+.hiro-catalogue-price-grid label{display:grid;gap:7px;padding:10px;background:#f9fafb;border:1px solid #f2f4f7;border-radius:6px;color:#667085;font-size:9px}
+.hiro-catalogue-price-grid b{color:#101828;font-size:12px}
+.hiro-catalogue-price-grid b.is-negative{color:#b42318}
+.hiro-catalogue-price-grid input{width:100%;min-width:0;padding:7px 8px;border:1px solid #d0d5dd;border-radius:5px;background:#fff;color:#101828;font-size:11px}
+.hiro-catalogue-controls{display:flex;gap:15px;flex-wrap:wrap;margin:13px 0}
+.hiro-catalogue-controls label{display:flex;align-items:center;gap:6px;color:#475467;font-size:10px}
+.hiro-catalogue-controls input{accent-color:#8b5cf6}
+.hiro-catalogue-controls .hiro-catalogue-toggle{margin-left:auto;color:#7c3aed;font-weight:750}
+.hiro-catalogue-foot{display:flex;gap:9px}
+.hiro-catalogue-foot>input{flex:1;min-width:0;padding:9px 10px;border:1px solid #d0d5dd;border-radius:6px;font-size:10px}
+.hiro-catalogue-foot>button{padding:9px 13px;border:0;border-radius:6px;background:#7c3aed;color:#fff;font-size:10px;font-weight:750;cursor:pointer}
+.hiro-catalogue-foot>button:disabled{opacity:.6;cursor:wait}
+.hiro-catalogue-meta{display:flex;gap:14px;flex-wrap:wrap;margin-top:11px;padding-top:10px;border-top:1px solid #f2f4f7;color:#667085;font-size:9px}
+.hiro-catalogue-empty{padding:35px;text-align:center;background:#fff;border:1px solid #eaecf0;border-radius:8px;color:#667085;font-size:12px}
+.hiro-catalogue-limit,.hiro-catalogue-footnote{color:#667085;font-size:10px;line-height:1.6}
+.hiro-catalogue-footnote{margin-top:18px;padding:12px 14px;background:#f9fafb;border-left:2px solid #d6bbfb}
+@media(max-width:1050px){.hiro-catalogue-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.hiro-catalogue-price-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.hiro-catalogue-list-head{align-items:flex-start;flex-direction:column}}
+@media(max-width:760px){.hiro-admin-overview-only.hiro-admin-catalogue-shell{grid-template-columns:1fr}.hiro-admin-catalogue-shell .hiro-admin-navrail{position:relative;height:auto;padding:12px 14px;border-right:0;border-bottom:1px solid #e4e7ec}.hiro-admin-navbrand{padding:0 5px 10px}.hiro-admin-navrail>p,.hiro-admin-navfoot{display:none}.hiro-admin-navrail nav{grid-template-columns:repeat(2,minmax(0,1fr))}.hiro-catalogue-workspace{padding:22px 15px 35px}.hiro-catalogue-provider{grid-template-columns:1fr auto}}
+@media(max-width:520px){.hiro-catalogue-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.hiro-catalogue-price-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.hiro-catalogue-foot{flex-direction:column}.hiro-catalogue-foot>button{width:100%}.hiro-catalogue-controls{display:grid;grid-template-columns:1fr}.hiro-catalogue-controls .hiro-catalogue-toggle{margin-left:0}.hiro-catalogue-filters{width:100%;flex-direction:column}.hiro-catalogue-filters input,.hiro-catalogue-filters select{width:100%;min-width:0}}
