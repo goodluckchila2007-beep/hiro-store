@@ -2336,7 +2336,7 @@ app.post("/api/webhooks/nexus/:pathSecret", (req, res) => {
     }
     try {
         const payloadHash = crypto.createHash("sha256").update(req.rawBody).digest("hex");
-        const result = recordNexusWebhook(db, { event: req.body, payloadHash });
+        const result = recordNexusWebhook(db, { event: req.body, payloadHash, receivedAt: new Date().toISOString() });
         if (result.applied) {
             const externalId = String(req.body?.order?.externalId || "");
             const supplier = db.prepare("SELECT order_item_id, supplier_status, external_id, nexus_order_id, error_code FROM supplier_orders WHERE nexus_order_id = ? OR external_id = ? ORDER BY id DESC LIMIT 1")
@@ -3629,12 +3629,12 @@ app.get("/api/admin/orders/:orderId", requireAdmin, (req, res) => {
             try { deliveryData = JSON.parse(manual.delivery_data_json || "{}"); } catch {}
             const supplierOrders = db.prepare(`
                 SELECT id, internal_order_id, order_item_id, provider, external_id, nexus_order_id,
-                    product_id, amount, supplier_status, error_code, supplier_updated_at, created_at, updated_at
+                    product_id, amount, supplier_status, error_code, supplier_updated_at, request_payload_json, response_payload_json, created_at, updated_at
                 FROM supplier_orders WHERE internal_order_id = ? ORDER BY created_at ASC
             `).all(orderId);
             const supplierEvents = db.prepare(`
                 SELECT id, event_type, nexus_order_id, external_id, supplier_status, error_code,
-                    supplier_updated_at, processing_status, received_at, processed_at
+                    supplier_updated_at, payload_json, processing_status, received_at, processed_at
                 FROM supplier_webhook_events WHERE external_id IN
                     (SELECT external_id FROM supplier_orders WHERE internal_order_id = ?)
                 ORDER BY received_at DESC LIMIT 50
@@ -3671,14 +3671,14 @@ app.get("/api/admin/orders/:orderId", requireAdmin, (req, res) => {
         `).all(orderId);
         const supplierOrders = db.prepare(`
             SELECT id, internal_order_id, order_item_id, provider, external_id, nexus_order_id,
-                product_id, amount, supplier_status, error_code, supplier_updated_at, created_at, updated_at
+                product_id, amount, supplier_status, error_code, supplier_updated_at, request_payload_json, response_payload_json, created_at, updated_at
             FROM supplier_orders
             WHERE internal_order_id = ? OR order_item_id IN (SELECT id FROM order_items WHERE order_id = ?)
             ORDER BY created_at ASC
         `).all(orderId, orderId);
         const supplierEvents = db.prepare(`
             SELECT id, event_type, nexus_order_id, external_id, supplier_status, error_code,
-                supplier_updated_at, processing_status, received_at, processed_at
+                supplier_updated_at, payload_json, processing_status, received_at, processed_at
             FROM supplier_webhook_events
             WHERE external_id IN (SELECT external_id FROM supplier_orders WHERE internal_order_id = ?
                 OR order_item_id IN (SELECT id FROM order_items WHERE order_id = ?))
