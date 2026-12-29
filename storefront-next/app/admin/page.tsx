@@ -6,6 +6,7 @@ import {apiFetch} from '@/lib/api-client';
 import {useToast} from '@/components/ui/toast-provider';
 import GameAccountTransactionsPanel from './game-account-transactions-panel';
 import AdminSupportInbox from './support-inbox';
+import CataloguePanel from './catalogue-panel';
 type Section='overview'|'catalogue'|'orders'|'payments'|'customers'|'game-accounts'|'buyer-enquiries'|'game-account-transactions'|'support'|'promotions'|'reports'|'capital'|'settings';
 type Listing={id:number;publicRef:string;sellerName:string;sellerEmail:string;sellerPhone:string;sellerBankName:string;sellerBankAccountName:string;sellerBankAccountNumber:string;game:string;title:string;description:string;askingPriceNgn:number;skinCount:number;highestRank:string;accountRegion:string;photos:string[];ownershipEvidence:string;status:string;reviewReason?:string|null;identityVerified:boolean;ownershipVerified:boolean;transferPolicyConfirmed:boolean;identityEvidenceRef:string;ownershipEvidenceRef:string;transferPolicyEvidenceRef:string;events?:{actorRole:string;action:string;reason?:string;createdAt:string}[]};
 const formatOverviewMoney=(n:number|null|undefined,currency:string,rate:number|null|undefined)=>{if(n==null)return '—';if(currency==='USD'&&(!rate||rate<=0))return 'Set USD/NGN rate';const value=currency==='USD'?Number(n)/Number(rate):Number(n);return new Intl.NumberFormat(currency==='NGN'?'en-NG':'en-US',{style:'currency',currency,maximumFractionDigits:currency==='NGN'?0:2}).format(value);};
@@ -90,7 +91,8 @@ export default function AdminDashboardPage(){
  const orderIsCompleted=(o:any)=>!['Refunded','Cancelled','Failed','Pending'].includes(String(o.paymentStatus))&&(String(o.status)==='Completed'||((o.items||[]).length>0&&(o.items||[]).every((i:any)=>String(i.fulfillmentStatus)==='Completed')));
  const orderFilterCounts={all:orders.length,attention:orders.filter(orderNeedsAttention).length,processing:orders.filter(orderIsProcessing).length,completed:orders.filter(orderIsCompleted).length};
  const filteredOrders=orders.filter(o=>orderStatusFilter==='all'||(orderStatusFilter==='attention'&&orderNeedsAttention(o))||(orderStatusFilter==='processing'&&orderIsProcessing(o))||(orderStatusFilter==='completed'&&orderIsCompleted(o)));
- return <main className="hiro-admin-shell hiro-admin-overview-only">
+ return <main className={'hiro-admin-shell hiro-admin-overview-only '+(section==='catalogue'?'hiro-admin-catalogue-shell':'')}>
+  <aside className="hiro-admin-navrail"><div className="hiro-admin-navbrand"><span>H</span><div><b>HIRO STORE</b><small>OPERATIONS</small></div></div><p>WORKSPACE</p><nav>{nav.filter(([key])=>key==='overview'||key==='catalogue').map(([key,label])=><button type="button" key={key} className={section===key?'active':''} onClick={()=>setSection(key)}><span>{key==='overview'?'▦':'◇'}</span>{label}</button>)}</nav><div className="hiro-admin-navfoot">Nexus production only</div></aside>
   <section className="hiro-admin-main">
    <header className="hiro-admin-top">
     <div><span>HIRO STORE / ADMIN</span><b>{admin}</b></div>
@@ -99,7 +101,7 @@ export default function AdminDashboardPage(){
      <button className="hiro-admin-logout" onClick={async()=>{const response=await apiFetch("/api/admin/logout",{method:"POST",credentials:"include"});if(response.ok){toast({title:'Admin signed out',kind:'success'});window.location.assign("/admin/login");}else{setNotice("Could not end the admin session. Please try again.");toast({title:'Could not sign out',description:'Please try again.',kind:'error'});}}}>Sign out</button>
     </div>
    </header>
-   <div className="hiro-admin-content">
+   {section==='overview'?<div className="hiro-admin-content">
     <div className="hiro-admin-heading"><div><p className="hiro-admin-kicker">CONTROL CENTRE</p><h1>Overview</h1><p>Your HIRO STORE business at a glance.</p></div></div>
     {notice&&<div className="hiro-admin-notice" role="status">{notice}<button onClick={()=>setNotice('')}>Dismiss</button></div>}
     {(loading||nexusBalanceLoading)&&<p className="hiro-admin-muted">Loading live overview data…</p>}
@@ -144,7 +146,7 @@ export default function AdminDashboardPage(){
      <div className="hiro-admin-currency-settings"><label>NGN per 1 USD<input inputMode="decimal" value={reportingRate} onChange={e=>setReportingRate(e.target.value)} placeholder="Enter reporting exchange rate"/></label><button type="button" disabled={preferencesSaving||(defaultCurrency==='USD'&&(!Number(reportingRate)||Number(reportingRate)<=0))} onClick={saveOverviewPreferences}>{preferencesSaving?'Saving…':'Save default currency & rate'}</button><span>Default currency: {defaultCurrency}. Choose USD or NGN above, then save to make it the default.</span></div>
     </section>
     </section>
-   </div>
+   </div>:<CataloguePanel products={products} usdNgnRate={usdNgnRate} onRefresh={()=>load('catalogue')} onNotice={setNotice}/>}
   </section>
  </main>;
 }
