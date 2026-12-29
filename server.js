@@ -2410,12 +2410,14 @@ app.get("/api/admin/overview-preferences", requireAdmin, (req, res) => {
 
 app.put("/api/admin/overview-preferences", requireAdmin, (req, res) => {
     const currency = String(req.body?.defaultCurrency || "").toUpperCase();
-    const rate = Number(req.body?.usdNgnRate);
+    const rawRate = String(req.body?.usdNgnRate ?? "").trim();
+    const rate = rawRate ? Number(rawRate) : Number(getSetting("overview_usd_ngn_rate", "0"));
     if (!["NGN", "USD"].includes(currency)) return res.status(400).json({ success: false, message: "Choose NGN or USD." });
-    if (!Number.isFinite(rate) || rate <= 0 || rate > 100000) return res.status(400).json({ success: false, message: "Enter a valid NGN-per-USD reporting rate." });
+    if (currency === "USD" && (!Number.isFinite(rate) || rate <= 0 || rate > 100000)) return res.status(400).json({ success: false, message: "Enter a valid NGN-per-USD reporting rate before making USD the default." });
+    if (rawRate && (!Number.isFinite(rate) || rate <= 0 || rate > 100000)) return res.status(400).json({ success: false, message: "Enter a valid NGN-per-USD reporting rate." });
     setSetting("overview_default_currency", currency);
-    setSetting("overview_usd_ngn_rate", String(rate));
-    return res.json({ success: true, defaultCurrency: currency, usdNgnRate: rate });
+    if (rawRate) setSetting("overview_usd_ngn_rate", String(rate));
+    return res.json({ success: true, defaultCurrency: currency, usdNgnRate: Number.isFinite(rate) && rate > 0 ? rate : null });
 });
 
 app.get("/api/admin/overview-queue", requireAdmin, (req, res) => {
