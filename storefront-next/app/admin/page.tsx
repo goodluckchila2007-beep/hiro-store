@@ -61,7 +61,7 @@ export default function AdminDashboardPage(){
   }finally{setPaymentReconcileBusy(false);}
  }
  async function checkNexusBalance(){
-  setNexusBalanceLoading(true);setNexusBalance(null);setNexusBalanceConfirmed(false);setNexusOutcome(null);
+  setNexusBalanceLoading(true);setNexusBalance(null);setNexusBalanceConfirmed(false);
   try{const r=await apiFetch('/api/admin/nexus/balance',{credentials:'include',headers:{Accept:'application/json'}}),d=await r.json().catch(()=>({}));if(!r.ok||!d.success||d.balance==null)throw new Error(d.message||'Could not retrieve the live Nexus production balance.');setNexusBalance(d.balance);}
   catch(e){const message=e instanceof Error?e.message:'Could not retrieve the Nexus production balance.';setNotice(message);toast({title:'Nexus balance unavailable',description:message,kind:'error'});}
   finally{setNexusBalanceLoading(false);}
