@@ -17,7 +17,7 @@ const money=(n:any)=>new Intl.NumberFormat('en-NG',{style:'currency',currency:'N
 const date=(v:any)=>v?new Date(v).toLocaleString():'—';
 const pretty=(v:any)=>{try{return JSON.stringify(typeof v==='string'?JSON.parse(v):v,null,2)}catch{return String(v||'—')}};
 function stateOf(o:Order):string {
-  if(['Refunded','Refunded'].includes(String(o.paymentStatus||o.status))) return 'Refunded';
+  if([o.paymentStatus,o.status].some(v=>String(v||'').toLowerCase()==='refunded')) return 'Refunded';
   if(String(o.paymentStatus||'').toLowerCase()==='paid' || o.paidAt){
     const states=(o.items||[]).map(i=>String(i.fulfillmentStatus||'').toLowerCase());
     if(states.length && states.every(s=>s==='completed')) return 'Completed';
