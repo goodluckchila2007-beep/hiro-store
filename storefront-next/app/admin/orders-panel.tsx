@@ -42,6 +42,8 @@ export default function OrdersPanel(){
  const [balanceConfirmed,setBalanceConfirmed]=useState(false);
  const [productionConfirmed,setProductionConfirmed]=useState(false);
  const [retryBusy,setRetryBusy]=useState(false);
+ const [operatorNote,setOperatorNote]=useState('');
+ const [noteBusy,setNoteBusy]=useState(false);
  const refresh=useCallback(async()=>{
   setBusy(true);setNotice('');
   try{const r=await apiFetch('/api/admin/orders',{credentials:'include',headers:{Accept:'application/json'}});const d=await r.json().catch(()=>({}));if(!r.ok||!d.success)throw new Error(d.message||'Could not load orders.');setOrders(d.orders||[]);}
@@ -56,6 +58,17 @@ export default function OrdersPanel(){
   try{const r=await apiFetch('/api/admin/orders/'+encodeURIComponent(id),{credentials:'include',headers:{Accept:'application/json'}});const d=await r.json().catch(()=>({}));if(!r.ok||!d.success)throw new Error(d.message||'Could not load order detail.');setSelected(d.order);}
   catch(e){setNotice(e instanceof Error?e.message:'Could not load order detail.');}
   finally{setDetailBusy(false);}
+ }
+ async function saveOperatorNote(){
+  if(!selected||operatorNote.trim().length<3)return;
+  setNoteBusy(true);setNotice('');
+  try{
+   const r=await apiFetch('/api/admin/orders/'+encodeURIComponent(selected.orderId)+'/notes',{method:'POST',credentials:'include',headers:{'Content-Type':'application/json'},body:JSON.stringify({note:operatorNote})});
+   const d=await r.json().catch(()=>({}));
+   if(!r.ok||!d.success)throw new Error(d.message||'Could not save operator note.');
+   setOperatorNote('');await openOrder(selected.orderId);setNotice('Operator note saved.');
+  }catch(e){setNotice(e instanceof Error?e.message:'Could not save operator note.');}
+  finally{setNoteBusy(false);}
  }
  async function retry(){
   if(!selected||retryItem==null)return;
@@ -91,7 +104,7 @@ export default function OrdersPanel(){
    {retryItem!==null&&<div className="hiro-orders-retry-form"><h3>Confirm Nexus production recovery</h3><p>Only retry after confirming the prior supplier attempt is explicitly failed. Unknown or pending outcomes must be reconciled first. This action submits a new, separately identified attempt.</p><label>Operator reason<textarea value={reason} onChange={e=>setReason(e.target.value)} placeholder="Explain why this failed item is safe to resubmit (at least 10 characters)."/></label><label className="hiro-orders-check"><input type="checkbox" checked={balanceConfirmed} onChange={e=>setBalanceConfirmed(e.target.checked)}/> I checked the live Nexus production balance.</label><label className="hiro-orders-check"><input type="checkbox" checked={productionConfirmed} onChange={e=>setProductionConfirmed(e.target.checked)}/> I confirm one production recovery for this failed item.</label><div><button className="hiro-orders-retry" disabled={retryBusy||reason.trim().length<10||!balanceConfirmed||!productionConfirmed} onClick={retry}>{retryBusy?'Submitting…':'Confirm safe retry'}</button><button className="hiro-admin-outline" onClick={()=>setRetryItem(null)}>Cancel</button></div></div>}
    <h3>Supplier attempts &amp; callback timeline</h3>
    <div className="hiro-orders-events">{(selected.supplierOrders||[]).map((ev:any)=><article key={'s'+ev.id}><span className="hiro-orders-event-dot"/><div><b>{ev.provider||'nexus'} · {ev.supplier_status||'pending'}</b><small>External ID: {ev.external_id} · Nexus ID: {ev.nexus_order_id||'awaiting response'}</small><small>Created {date(ev.created_at)} · Updated {date(ev.supplier_updated_at||ev.updated_at)}</small><small>Request SHA-256: {ev.request_payload_hash||'—'}</small><details><summary>Redacted request / response payload</summary><pre>{pretty({request:ev.request_payload_json,response:ev.response_payload_json})}</pre></details></div></article>)}{(selected.supplierEvents||[]).map((ev:any)=><article key={'w'+ev.id}><span className="hiro-orders-event-dot callback"/><div><b>Callback · {ev.processing_status} · {ev.supplier_status}</b><small>Received {date(ev.received_at)} · Provider updated {date(ev.supplier_updated_at)} · Processed {date(ev.processed_at)}</small><small>Event {ev.event_type} · Payload SHA-256 {ev.payload_hash}</small><details><summary>Redacted callback payload</summary><pre>{pretty(ev.payload_json)}</pre></details></div></article>)}{!(selected.supplierOrders||[]).length&&!(selected.supplierEvents||[]).length&&<p className="hiro-admin-empty">No supplier attempts or callbacks recorded for this order.</p>}</div>
-   <h3>Operator audit notes</h3><div className="hiro-orders-events">{(selected.recoveryEvents||[]).map((ev:any)=><article key={'r'+ev.id}><span className="hiro-orders-event-dot note"/><div><b>{ev.action}</b><small>{ev.reason||ev.note||'No note'} · {date(ev.createdAt||ev.created_at)}</small></div></article>)}{!(selected.recoveryEvents||[]).length&&<p className="hiro-admin-empty">No operator recovery notes recorded.</p>}</div>
+   <h3>Operator audit notes</h3><div className="hiro-orders-note-form"><textarea value={operatorNote} onChange={e=>setOperatorNote(e.target.value)} placeholder="Add an internal note about this order…" maxLength={1000}/><button className="hiro-orders-retry" disabled={noteBusy||operatorNote.trim().length<3} onClick={saveOperatorNote}>{noteBusy?'Saving…':'Add operator note'}</button></div><div className="hiro-orders-events">{(selected.auditNotes||[]).map((ev:any)=><article key={'n'+ev.id}><span className="hiro-orders-event-dot note"/><div><b>{ev.actorName||ev.actorEmail||'Admin'} · Operator note</b><small>{ev.note} · {date(ev.createdAt)}</small></div></article>)}{(selected.recoveryEvents||[]).map((ev:any)=><article key={'r'+ev.id}><span className="hiro-orders-event-dot note"/><div><b>{ev.action}</b><small>{ev.reason||ev.note||'No note'} · {date(ev.createdAt||ev.created_at)}</small></div></article>)}{!(selected.auditNotes||[]).length&&!(selected.recoveryEvents||[]).length&&<p className="hiro-admin-empty">No operator notes recorded.</p>}</div>
    <p className="hiro-orders-audit-note">Audit payload protection: request, response and callback bodies are stored with sensitive-key redaction. Recovery reasons are recorded as operator notes; all actions retain timestamps.</p>
   </section>}
  </div>;
