@@ -408,3 +408,27 @@
 @media(max-width:1150px){.hiro-admin-overview-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:760px){.hiro-admin-overview-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:420px){.hiro-admin-overview-kpis{grid-template-columns:1fr}}
+
+/* Overview command center */
+.hiro-admin-overview-only{display:block;grid-template-columns:minmax(0,1fr)}
+.hiro-admin-overview-kpis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}
+.hiro-admin-overview-kpis article{min-width:0;display:grid;gap:9px;padding:17px;background:#fff;border:1px solid #e6ebf2;border-radius:11px;box-shadow:0 3px 14px rgba(23,43,77,.035)}
+.hiro-admin-overview-kpis small{color:#78879d;font-size:10px;font-weight:600}
+.hiro-admin-overview-kpis b{color:#172b4d;font-size:clamp(17px,1.7vw,23px);line-height:1.2;font-weight:750;letter-spacing:-.035em;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.hiro-admin-overview-kpis span{color:#8a98ad;font-size:9px}
+.hiro-admin-command-center{margin-top:27px}
+.hiro-admin-command-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+.hiro-admin-command-heading h2{margin:0;color:#172b4d;font:700 18px/1.3 Inter,sans-serif;letter-spacing:-.025em}
+.hiro-admin-command-heading>span{color:#8492a5;font-size:10px}
+.hiro-admin-health-strip{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.hiro-admin-health-strip article{min-width:0;display:grid;gap:9px;padding:16px 17px;background:#fff;border:1px solid #e6ebf2;border-radius:11px;box-shadow:0 3px 14px rgba(23,43,77,.035)}
+.hiro-admin-health-label{display:flex;align-items:center;gap:8px}
+.hiro-admin-health-label small{color:#78879d;font-size:10px;font-weight:600}
+.hiro-admin-health-strip article>b{color:#172b4d;font-size:17px;font-weight:750;letter-spacing:-.02em}
+.hiro-admin-health-strip article>span{color:#8794a7;font-size:9px;overflow-wrap:anywhere}
+.hiro-admin-health-dot{width:8px;height:8px;flex:0 0 8px;border-radius:50%;background:#aab4c2}
+.hiro-admin-health-dot[data-status="healthy"],.hiro-admin-health-dot[data-status="configured"]{background:#16a34a;box-shadow:0 0 0 3px rgba(22,163,74,.10)}
+.hiro-admin-health-dot[data-status="unavailable"],.hiro-admin-health-dot[data-status="not_configured"]{background:#dc2626;box-shadow:0 0 0 3px rgba(220,38,38,.09)}
+@media(max-width:1100px){.hiro-admin-overview-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:720px){.hiro-admin-overview-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.hiro-admin-health-strip{grid-template-columns:1fr}}
+@media(max-width:420px){.hiro-admin-overview-kpis{grid-template-columns:1fr}}
