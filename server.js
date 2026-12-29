@@ -2400,6 +2400,60 @@ app.get("/api/admin/nexus/balance", requireAdmin, async (req, res) => {
     }
 });
 
+
+app.get("/api/admin/command-center", requireAdmin, async (req, res) => {
+    const checkedAt = new Date().toISOString();
+    let nexus = { status: "unavailable", checkedAt };
+    try {
+        await createNexusProductionClient().getBalance();
+        nexus = { status: "healthy", checkedAt };
+    } catch (error) {
+        nexus = { status: "unavailable", checkedAt, errorCode: error.errorCode || "NEXUS_UNAVAILABLE" };
+    }
+
+    const production = process.env.NODE_ENV === "production";
+    const webhookPathConfigured = Boolean(String(process.env.MONNIFY_WEBHOOK_PATH_SECRET || "").trim());
+    const signedWebhookReady = process.env.MONNIFY_WEBHOOK_RAW_BODY_HMAC_CONFIRMED === "true" &&
+        Boolean(String(process.env.MONNIFY_SECRET_KEY || "").trim());
+    const unsignedSandboxReady = !production && process.env.MONNIFY_ALLOW_UNSIGNED_SANDBOX_WEBHOOKS === "true";
+    const webhookConfigured = webhookPathConfigured && (production ? signedWebhookReady : (signedWebhookReady || unsignedSandboxReady));
+    let webhook = { status: webhookConfigured ? "configured" : "not_configured", mode: production ? "production" : "sandbox", lastReceivedAt: null, received24h: 0 };
+    try {
+        const table = db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'monnify_webhook_events'").get();
+        if (table) {
+            const stats = db.prepare("SELECT MAX(received_at) AS lastReceivedAt, COUNT(*) AS received24h FROM monnify_webhook_events WHERE received_at >= datetime('now', '-1 day')").get();
+            const latest = db.prepare("SELECT MAX(received_at) AS lastReceivedAt FROM monnify_webhook_events").get();
+            webhook.lastReceivedAt = latest?.lastReceivedAt || null;
+            webhook.received24h = Number(stats?.received24h || 0);
+        }
+    } catch (error) {
+        webhook.status = "unknown";
+    }
+
+    let fulfillment = { averageMinutes: null, sampleSize: 0 };
+    try {
+        const table = db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'supplier_orders'").get();
+        if (table) {
+            const stats = db.prepare(`
+                SELECT AVG((julianday(supplier_updated_at) - julianday(created_at)) * 1440) AS averageMinutes,
+                       COUNT(*) AS sampleSize
+                FROM supplier_orders
+                WHERE supplier_status = 'completed'
+                  AND supplier_updated_at IS NOT NULL
+                  AND julianday(supplier_updated_at) >= julianday(created_at)
+            `).get();
+            fulfillment = {
+                averageMinutes: stats?.averageMinutes == null ? null : Number(stats.averageMinutes),
+                sampleSize: Number(stats?.sampleSize || 0)
+            };
+        }
+    } catch (error) {
+        fulfillment = { averageMinutes: null, sampleSize: 0 };
+    }
+
+    return res.json({ success: true, checkedAt, nexus, webhook, fulfillment });
+});
+
 app.get("/api/admin/nexus/orders", requireAdmin, (req, res) => {
     const orders = db.prepare("SELECT id, internal_order_id, order_item_id, external_id, nexus_order_id, product_id, amount, max_total_price, supplier_status, error_code, supplier_updated_at, created_at, updated_at FROM supplier_orders ORDER BY created_at DESC LIMIT 200").all();
     return res.json({ success: true, orders });
