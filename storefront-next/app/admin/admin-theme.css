@@ -491,3 +491,8 @@
 .hiro-orders-audit-note{padding:10px 12px;border:1px solid #e2e8f0;border-radius:7px;background:#f8fafc;color:#64748b;font-size:9px;line-height:1.7}
 @media(max-width:1050px){.hiro-orders-stats{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:700px){.hiro-orders-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.hiro-orders-toolbar,.hiro-orders-routing{align-items:stretch;flex-direction:column}.hiro-orders-toolbar{gap:10px}.hiro-orders-toolbar input{max-width:none}.hiro-orders-route-card{min-width:0}.hiro-orders-summary{grid-template-columns:1fr}.hiro-orders-livebar{align-items:flex-start;flex-wrap:wrap}.hiro-orders-provider{margin-left:21px}.hiro-orders-item{align-items:flex-start;flex-direction:column}}
+
+
+.hiro-orders-events details{margin-top:5px}
+.hiro-orders-events summary{cursor:pointer;color:#0284c7;font-size:9px;font-weight:750}
+.hiro-orders-events pre{max-width:100%;max-height:260px;overflow:auto;margin:7px 0 0;padding:10px;border:1px solid #dbeaf2;border-radius:7px;background:#f8fcfe;color:#365568;font:9px/1.55 ui-monospace,SFMono-Regular,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
