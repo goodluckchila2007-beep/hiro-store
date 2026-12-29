@@ -3842,7 +3842,7 @@ app.post("/api/admin/orders/:orderId/items/:itemId/recover", requireAdmin, async
             return res.status(201).json({ success: true, orderId, externalId, nexusOrderId, supplierStatus: status,
                 message: status === "pending" ? "Recovery submitted. Do not submit again until the supplier status is reconciled." : "Recovery attempt received a supplier status: " + status + "." });
         } catch (error) {
-            if (externalId) recordSupplierExchange(db, externalId, { request: typeof recoveryPayload === "undefined" ? null : recoveryPayload, response: { errorCode: error.errorCode || "SUPPLIER_REQUEST_ERROR", status: error.status || null, cause: error.details?.cause || null } });
+            if (externalId) recordSupplierExchange(db, externalId, { request: { product: previous.product_id, externalId, amount: previous.amount, deliveryData, allowSplit: false }, response: { errorCode: error.errorCode || "SUPPLIER_REQUEST_ERROR", status: error.status || null, cause: error.details?.cause || null } });
             const uncertain = !error.status || error.details?.cause === "timeout" || error.details?.cause === "network";
             const nowFailed = new Date().toISOString();
             if (uncertain) {
