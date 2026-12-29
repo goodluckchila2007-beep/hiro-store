@@ -81,7 +81,7 @@ async function main() {
         await page.getByText(section.content, { exact: false }).first().waitFor({ state: 'visible' });
 
         if (section.name === 'Orders & fulfilment') {
-          await page.getByText('Nexus production', { exact: false }).first().waitFor({ state: 'visible' });
+          await page.locator('.hiro-orders-livebar').getByText('Nexus production', { exact: false }).waitFor({ state: 'visible' });
           await page.getByText('Pending Payment', { exact: true }).waitFor({ state: 'visible' });
         }
 
