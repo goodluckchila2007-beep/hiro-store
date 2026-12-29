@@ -48,7 +48,7 @@ export default function OrdersPanel(){
   catch(e){setNotice(e instanceof Error?e.message:'Could not load orders.');}
   finally{setBusy(false);}
  },[]);
- useEffect(()=>{refresh();},[refresh]);
+ useEffect(()=>{refresh();const timer=window.setInterval(()=>refresh(),15000);return()=>window.clearInterval(timer);},[refresh]);
  const filtered=useMemo(()=>orders.filter(o=>(filter==='All'||stateOf(o)===filter)&&(!query.trim()||[o.orderId,o.reference,o.customer?.name,o.customer?.email].some(v=>String(v||'').toLowerCase().includes(query.toLowerCase())))),[orders,filter,query]);
  const counts=useMemo(()=>Object.fromEntries(states.slice(1).map(s=>[s,orders.filter(o=>stateOf(o)===s).length])),[orders]);
  async function openOrder(id:string){
@@ -72,7 +72,7 @@ export default function OrdersPanel(){
  return <div className="hiro-admin-content hiro-orders">
   <div className="hiro-admin-heading"><div><p className="hiro-admin-kicker">ORDER OPERATIONS</p><h1>Orders &amp; fulfilment</h1><p>Payment state, supplier delivery, safe recovery and callback history.</p></div><button className="hiro-admin-outline" onClick={refresh} disabled={busy}>{busy?'Refreshing…':'↻ Refresh queue'}</button></div>
   {notice&&<div className="hiro-admin-notice" role="status">{notice}<button onClick={()=>setNotice('')}>Dismiss</button></div>}
-  <section className="hiro-orders-livebar"><span className="hiro-orders-live-dot"/><div><b>Fulfilment routing live view</b><small>Active supplier: Nexus production · API routing is server-side</small></div><span className="hiro-orders-provider">NEXUS / PRODUCTION</span></section>
+  <section className="hiro-orders-livebar"><span className="hiro-orders-live-dot"/><div><b>Fulfilment routing live view</b><small>Auto-refresh every 15 seconds · Nexus production routing is server-side</small></div><span className="hiro-orders-provider">NEXUS / PRODUCTION</span></section>
   <div className="hiro-orders-stats">{states.slice(1).map(s=><button key={s} className={filter===s?'selected':''} onClick={()=>setFilter(filter===s?'All':s)}><small>{s}</small><b>{counts[s]||0}</b></button>)}</div>
   <section className="hiro-orders-panel">
    <div className="hiro-orders-toolbar"><div><h2>Order queue</h2><span>{filtered.length} of {orders.length} orders</span></div><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search order, reference, customer…" aria-label="Search orders"/></div>
