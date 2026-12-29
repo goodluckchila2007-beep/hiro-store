@@ -439,6 +439,14 @@ db.exec(`
         created_at TEXT NOT NULL
     );
     CREATE INDEX IF NOT EXISTS idx_admin_order_recovery_events_order ON admin_order_recovery_events(order_id, order_item_id, created_at);
+    CREATE TABLE IF NOT EXISTS admin_order_audit_notes (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        order_id TEXT NOT NULL,
+        actor_user_id INTEGER NOT NULL,
+        note TEXT NOT NULL,
+        created_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_admin_order_audit_notes_order ON admin_order_audit_notes(order_id, created_at);
 `);
 
 /* =========================================================
@@ -3643,6 +3651,11 @@ app.get("/api/admin/orders/:orderId", requireAdmin, (req, res) => {
                 SELECT id, action, note AS reason, created_at AS createdAt
                 FROM admin_manual_order_events WHERE order_id = ? ORDER BY created_at DESC LIMIT 50
             `).all(orderId);
+            const auditNotes = db.prepare(`
+                SELECT n.id, n.note, n.created_at AS createdAt, u.name AS actorName, u.email AS actorEmail
+                FROM admin_order_audit_notes n LEFT JOIN users u ON u.id = n.actor_user_id
+                WHERE n.order_id = ? ORDER BY n.created_at DESC LIMIT 100
+            `).all(orderId);
             return res.json({
                 success: true,
                 order: {
@@ -3659,7 +3672,7 @@ app.get("/api/admin/orders/:orderId", requireAdmin, (req, res) => {
                         supplierPriceUsd: 0, supplierCostNgn: 0,
                         fulfilmentStatus: manual.supplier_status, fulfilmentError: manual.error_code || null
                     }],
-                    supplierOrders, supplierEvents, recoveryEvents: manualEvents
+                    supplierOrders, supplierEvents, recoveryEvents: manualEvents, auditNotes
                 }
             });
         }
@@ -3687,6 +3700,11 @@ app.get("/api/admin/orders/:orderId", requireAdmin, (req, res) => {
         const recoveryEvents = db.prepare(`
             SELECT id, order_item_id AS orderItemId, external_id AS externalId, action, reason, created_at AS createdAt
             FROM admin_order_recovery_events WHERE order_id = ? ORDER BY created_at DESC LIMIT 100
+        `).all(orderId);
+        const auditNotes = db.prepare(`
+            SELECT n.id, n.note, n.created_at AS createdAt, u.name AS actorName, u.email AS actorEmail
+            FROM admin_order_audit_notes n LEFT JOIN users u ON u.id = n.actor_user_id
+            WHERE n.order_id = ? ORDER BY n.created_at DESC LIMIT 100
         `).all(orderId);
         const amountCharged = Number(order.amount_charged || 0);
         return res.json({
@@ -3716,13 +3734,26 @@ app.get("/api/admin/orders/:orderId", requireAdmin, (req, res) => {
                 })),
                 supplierOrders,
                 supplierEvents,
-                recoveryEvents
+                recoveryEvents,
+                auditNotes
             }
         });
     } catch (error) {
         logger.error("Admin order detail lookup failed:", error.message);
         return res.status(500).json({ success: false, message: "Unable to load this order's details." });
     }
+});
+
+app.post("/api/admin/orders/:orderId/notes", requireAdmin, (req, res) => {
+    const orderId = String(req.params.orderId || "").trim().slice(0, 120);
+    const note = String(req.body?.note || "").trim().slice(0, 1000);
+    if (!orderId || note.length < 3) return res.status(400).json({ success: false, message: "Enter an operator note of at least 3 characters." });
+    const exists = db.prepare("SELECT 1 FROM orders WHERE order_id = ? UNION SELECT 1 FROM admin_manual_orders WHERE order_id = ? LIMIT 1").get(orderId, orderId);
+    if (!exists) return res.status(404).json({ success: false, message: "Order not found." });
+    const createdAt = new Date().toISOString();
+    const result = db.prepare("INSERT INTO admin_order_audit_notes (order_id, actor_user_id, note, created_at) VALUES (?, ?, ?, ?)")
+        .run(orderId, req.session.userId, note, createdAt);
+    return res.status(201).json({ success: true, note: { id: result.lastInsertRowid, note, createdAt }, message: "Operator note saved." });
 });
 
 app.post("/api/admin/orders/:orderId/items/:itemId/recover", requireAdmin, async (req, res) => {
