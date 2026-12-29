@@ -2401,6 +2401,81 @@ app.get("/api/admin/nexus/balance", requireAdmin, async (req, res) => {
 });
 
 
+
+app.get("/api/admin/overview-preferences", requireAdmin, (req, res) => {
+    const currency = String(getSetting("overview_default_currency", "NGN")).toUpperCase() === "USD" ? "USD" : "NGN";
+    const rate = Number(getSetting("overview_usd_ngn_rate", "0"));
+    return res.json({ success: true, defaultCurrency: currency, usdNgnRate: Number.isFinite(rate) && rate > 0 ? rate : null });
+});
+
+app.put("/api/admin/overview-preferences", requireAdmin, (req, res) => {
+    const currency = String(req.body?.defaultCurrency || "").toUpperCase();
+    const rate = Number(req.body?.usdNgnRate);
+    if (!["NGN", "USD"].includes(currency)) return res.status(400).json({ success: false, message: "Choose NGN or USD." });
+    if (!Number.isFinite(rate) || rate <= 0 || rate > 100000) return res.status(400).json({ success: false, message: "Enter a valid NGN-per-USD reporting rate." });
+    setSetting("overview_default_currency", currency);
+    setSetting("overview_usd_ngn_rate", String(rate));
+    return res.json({ success: true, defaultCurrency: currency, usdNgnRate: rate });
+});
+
+app.get("/api/admin/overview-queue", requireAdmin, (req, res) => {
+    try {
+        const stuckTopups = Number(db.prepare(`
+            SELECT COUNT(DISTINCT o.order_id) AS count
+            FROM orders o JOIN order_items oi ON oi.order_id = o.order_id
+            WHERE o.amount_charged > 0
+              AND o.status NOT IN ('Refunded','Cancelled','Failed')
+              AND datetime(o.created_at) <= datetime('now','-15 minutes')
+              AND LOWER(COALESCE(oi.fulfillment_status,'pending')) IN ('pending','processing','failed')
+        `).get()?.count || 0);
+        const newEnquiries = Number(db.prepare("SELECT COUNT(*) AS count FROM game_account_enquiries WHERE status = 'new'").get()?.count || 0);
+        const payoutHolds = Number(db.prepare("SELECT COUNT(*) AS count FROM game_account_transactions WHERE status = 'disputed' OR refund_status = 'requested'").get()?.count || 0);
+        return res.json({ success: true, counts: { stuckTopups, newEnquiries, payoutHolds } });
+    } catch (error) {
+        logger.error("Overview action queue failed:", error.message);
+        return res.status(500).json({ success: false, message: "Unable to load the action queue." });
+    }
+});
+
+app.get("/api/admin/overview-revenue", requireAdmin, (req, res) => {
+    try {
+        const range = String(req.query?.range || "30d");
+        const allowed = new Set(["today","7d","30d","90d","all"]);
+        if (!allowed.has(range)) return res.status(400).json({ success: false, message: "Invalid reporting range." });
+        const from = range === "today" ? "start of day" : range === "7d" ? "-7 days" : range === "30d" ? "-30 days" : range === "90d" ? "-90 days" : null;
+        const dateFilter = from === "start of day" ? "datetime(o.paid_at) >= datetime('now','start of day')" :
+            from ? "datetime(o.paid_at) >= datetime('now', ?)" : "1=1";
+        const topups = db.prepare(`
+            SELECT COALESCE(SUM(o.amount_charged),0) AS revenue,
+                   COALESCE(SUM(oi.supplier_cost_ngn * oi.quantity),0) AS supplierCost,
+                   COALESCE(SUM(CASE WHEN oi.supplier_price_usd > 0 AND (oi.supplier_cost_ngn <= 0 OR oi.supplier_fx_rate IS NULL OR oi.supplier_fx_rate <= 0) THEN oi.quantity ELSE 0 END),0) AS uncostedUnits
+            FROM orders o JOIN order_items oi ON oi.order_id = o.order_id
+            WHERE o.amount_charged > 0 AND o.status NOT IN ('Refunded','Cancelled','Failed')
+              AND o.paid_at IS NOT NULL AND ${dateFilter}
+        `).get(...(from && from !== "start of day" ? [from] : []));
+        const accountFilter = range === "today" ? "datetime(payment_verified_at) >= datetime('now','start of day')" :
+            from ? "datetime(payment_verified_at) >= datetime('now', ?)" : "1=1";
+        const account = db.prepare(`
+            SELECT COALESCE(SUM(CASE WHEN refund_status NOT IN ('completed','rejected','cancelled') THEN platform_fee_ngn ELSE 0 END),0) AS platformFees,
+                   COUNT(*) AS transactions
+            FROM game_account_transactions
+            WHERE payment_verified_at IS NOT NULL AND ${accountFilter}
+        `).get(...(from && from !== "start of day" ? [from] : []));
+        const topupRevenueNgn = Number(topups?.revenue || 0) / 100;
+        const supplierCostNgn = Number(topups?.supplierCost || 0);
+        const uncostedUnits = Number(topups?.uncostedUnits || 0);
+        const rate = Number(getSetting("overview_usd_ngn_rate", "0"));
+        return res.json({ success: true, range, defaultCurrency: String(getSetting("overview_default_currency","NGN")).toUpperCase() === "USD" ? "USD" : "NGN",
+            usdNgnRate: Number.isFinite(rate) && rate > 0 ? rate : null,
+            revenue: { topupRevenueNgn, accountMarketplaceFeeNgn: Number(account?.platformFees || 0),
+                resellerMarginNgn: uncostedUnits === 0 ? topupRevenueNgn - supplierCostNgn : null,
+                topupSupplierCostNgn: supplierCostNgn, uncostedUnits, accountTransactions: Number(account?.transactions || 0) } });
+    } catch (error) {
+        logger.error("Overview revenue split failed:", error.message);
+        return res.status(500).json({ success: false, message: "Unable to calculate the revenue split." });
+    }
+});
+
 app.get("/api/admin/command-center", requireAdmin, async (req, res) => {
     const checkedAt = new Date().toISOString();
     let nexus = { status: "unavailable", checkedAt };
