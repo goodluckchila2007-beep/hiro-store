@@ -395,3 +395,16 @@
 .hiro-payment-check-result dd{margin:0;color:#101828;font-weight:700;overflow-wrap:anywhere}
 .hiro-admin-shell .hiro-payment-check-result{color:#1849a9!important}
 .hiro-admin-shell .hiro-payment-check-result.error{color:#912018!important}
+
+
+/* Overview-only admin landing screen */
+.hiro-admin-overview-only{display:block!important;min-height:100vh;background:#f5f7fb}
+.hiro-admin-overview-only .hiro-admin-main{min-height:100vh}
+.hiro-admin-overview-kpis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:14px;margin-top:22px}
+.hiro-admin-overview-kpis article{min-width:0;display:grid;align-content:start;gap:12px;padding:20px;background:#fff;border:1px solid #e8edf4;border-radius:12px;box-shadow:0 3px 12px rgba(16,35,65,.035)}
+.hiro-admin-overview-kpis small{color:#78879d;font-size:11px;font-weight:650}
+.hiro-admin-overview-kpis b{color:#172b4d;font-size:clamp(19px,2vw,25px);line-height:1.2;font-weight:750;letter-spacing:-.035em;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.hiro-admin-overview-kpis span{color:#8794a7;font-size:10px;line-height:1.45}
+@media(max-width:1150px){.hiro-admin-overview-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:760px){.hiro-admin-overview-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:420px){.hiro-admin-overview-kpis{grid-template-columns:1fr}}
