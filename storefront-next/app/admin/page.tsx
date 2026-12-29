@@ -6,8 +6,9 @@ import {useCallback,useEffect,useState} from 'react';
 import {apiFetch} from '@/lib/api-client';
 import {useToast} from '@/components/ui/toast-provider';
 import CataloguePanel from './catalogue-panel';
+import OrdersPanel from './orders-panel';
 
-type Section='overview'|'catalogue';
+type Section='overview'|'catalogue'|'orders';
 const formatOverviewMoney=(n:number|null|undefined,currency:string,rate:number|null|undefined)=>{
  if(n==null)return '—';
  if(currency==='USD'&&(!rate||rate<=0))return 'Set USD/NGN rate';
@@ -29,7 +30,8 @@ export default function AdminDashboardPage(){
  const load=useCallback(async(target:Section)=>{
   setLoading(true);setNotice('');
   try{
-   const url=target==='overview'?'/api/admin/analytics':'/api/admin/catalogue';
+   if(target==='orders'){setLoading(false);return;}
+  const url=target==='overview'?'/api/admin/analytics':'/api/admin/catalogue';
    const response=await apiFetch(url,{credentials:'include',headers:{Accept:'application/json'}});
    const data=await response.json().catch(()=>({}));
    if(!response.ok||!data.success)throw new Error(data.message||'Could not load this section.');
@@ -138,6 +140,7 @@ export default function AdminDashboardPage(){
    <nav>
     <button type="button" className={section==='overview'?'active':''} onClick={()=>setSection('overview')}><span>▦</span>Overview</button>
     <button type="button" className={section==='catalogue'?'active':''} onClick={()=>setSection('catalogue')}><span>◇</span>Catalogue &amp; pricing</button>
+    <button type="button" className={section==='orders'?'active':''} onClick={()=>setSection('orders')}><span>⇄</span>Orders &amp; fulfilment</button>
    </nav>
    <div className="hiro-admin-navfoot">Nexus production only</div>
   </aside>
@@ -201,7 +204,7 @@ export default function AdminDashboardPage(){
       <span>Default currency: {defaultCurrency}. Choose USD or NGN above, then save to make it the default.</span>
      </div>
     </section>
-   </div>:<CataloguePanel products={products} usdNgnRate={usdNgnRate} notice={notice} onRefresh={()=>load('catalogue')} onNotice={setNotice}/>}
+   </div>:section==='catalogue'?<CataloguePanel products={products} usdNgnRate={usdNgnRate} notice={notice} onRefresh={()=>load('catalogue')} onNotice={setNotice}/>:<OrdersPanel/>}
   </section>
  </main>;
 }
