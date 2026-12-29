@@ -11,7 +11,7 @@ type Order = {
 };
 type Detail = Order & {
   displayStatus?:string; supplierOrders?:Array<any>; supplierEvents?:Array<any>;
-  recoveryEvents?:Array<any>; items?:Array<any>;
+  recoveryEvents?:Array<any>; auditNotes?:Array<any>; items?:Array<any>;
 };
 const money=(n:any)=>new Intl.NumberFormat('en-NG',{style:'currency',currency:'NGN',maximumFractionDigits:0}).format(Number(n||0));
 const date=(v:any)=>v?new Date(v).toLocaleString():'—';
