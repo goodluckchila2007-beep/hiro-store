@@ -413,3 +413,81 @@
 .hiro-admin-overview-only .hiro-admin-navrail{position:sticky;top:0;height:100vh;display:flex;flex-direction:column;padding:24px 15px;background:#fff;border-right:1px solid #e4e7ec}
 .hiro-admin-overview-only .hiro-admin-main{min-width:0}
 @media(max-width:760px){.hiro-admin-shell.hiro-admin-overview-only{grid-template-columns:1fr}.hiro-admin-overview-only .hiro-admin-navrail{position:relative;height:auto;padding:12px 14px;border-right:0;border-bottom:1px solid #e4e7ec}.hiro-admin-overview-only .hiro-admin-navbrand{padding:0 5px 10px}.hiro-admin-overview-only .hiro-admin-navrail>p,.hiro-admin-overview-only .hiro-admin-navfoot{display:none}.hiro-admin-overview-only .hiro-admin-navrail nav{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+
+/* Orders & Fulfilment — sky/cyan live operations layer */
+.hiro-orders{--orders-sky:#0ea5e9;--orders-cyan:#06b6d4}
+.hiro-orders .hiro-admin-kicker{color:var(--orders-sky)}
+.hiro-orders .hiro-admin-heading h1{color:#0c3550}
+.hiro-orders-livebar{display:flex;align-items:center;gap:12px;padding:14px 17px;border:1px solid #bae6fd;border-radius:10px;background:linear-gradient(100deg,#f0f9ff,#ecfeff);margin-bottom:15px}
+.hiro-orders-livebar>div{display:grid;gap:3px;min-width:0}
+.hiro-orders-livebar b{font-size:12px;color:#075985}
+.hiro-orders-livebar small{font-size:10px;color:#52758a}
+.hiro-orders-live-dot,.hiro-orders-event-dot{width:9px;height:9px;border-radius:50%;background:#0ea5e9;box-shadow:0 0 0 4px rgba(14,165,233,.12);flex:0 0 auto}
+.hiro-orders-provider{margin-left:auto;padding:6px 9px;border:1px solid #a5f3fc;border-radius:6px;background:#ecfeff;color:#0e7490;font-size:9px;font-weight:800;letter-spacing:.08em;white-space:nowrap}
+.hiro-orders-stats{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:9px;margin-bottom:15px}
+.hiro-orders-stats button{display:grid;gap:8px;text-align:left;padding:13px;border:1px solid #e1eaf0;border-radius:9px;background:#fff;min-width:0}
+.hiro-orders-stats button:hover,.hiro-orders-stats button.selected{border-color:#7dd3fc;background:#f0f9ff}
+.hiro-orders-stats small{font-size:9px;color:#71869a;font-weight:700}
+.hiro-orders-stats b{font-size:22px;color:#0c4a6e;font-variant-numeric:tabular-nums}
+.hiro-orders-panel,.hiro-orders-detail,.hiro-orders-routing{padding:18px;border:1px solid #e2eaf0;border-radius:11px;background:#fff;box-shadow:0 3px 14px rgba(12,74,110,.035);margin-top:14px;min-width:0}
+.hiro-orders-toolbar{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:14px}
+.hiro-orders-toolbar>div{display:flex;align-items:baseline;gap:10px}
+.hiro-orders-toolbar h2,.hiro-orders-routing h2,.hiro-orders-detail h2{margin:0;color:#0c3550;font-size:15px;font-weight:750}
+.hiro-orders-toolbar span{font-size:10px;color:#8293a3}
+.hiro-orders-toolbar input{max-width:340px}
+.hiro-orders .hiro-admin-table-wrap{border-color:#e2edf3}
+.hiro-orders .hiro-admin-table-wrap th{background:#f0f9fc;color:#668092}
+.hiro-orders .hiro-admin-table-wrap td{color:#526b7b}
+.hiro-orders .hiro-admin-table-wrap td b{color:#153e56}
+.hiro-orders-open{border:1px solid #bae6fd;border-radius:6px;padding:6px 9px;background:#f0f9ff;color:#0369a1;font-size:10px;font-weight:750}
+.hiro-order-state{display:inline-flex;align-items:center;padding:5px 8px;border-radius:6px;background:#f1f5f9;color:#475569;font-size:9px;font-weight:800;white-space:nowrap}
+.hiro-order-state.state-pending-payment{background:#fefce8;color:#a16207}
+.hiro-order-state.state-paid{background:#eff6ff;color:#1d4ed8}
+.hiro-order-state.state-processing{background:#ecfeff;color:#0e7490}
+.hiro-order-state.state-completed{background:#ecfdf5;color:#047857}
+.hiro-order-state.state-failed{background:#fff1f2;color:#be123c}
+.hiro-order-state.state-refunded{background:#f5f3ff;color:#6d28d9}
+.hiro-orders-routing{display:flex;align-items:center;justify-content:space-between;gap:20px}
+.hiro-orders-routing>div:first-child{max-width:570px}
+.hiro-orders-routing p,.hiro-orders-retry-form p{color:#718397;font-size:10px;line-height:1.7}
+.hiro-orders-route-card{display:grid;gap:5px;min-width:260px;padding:13px;border:1px solid #bae6fd;border-radius:8px;background:#f0f9ff}
+.hiro-orders-route-card small{color:#0e7490;font-size:9px;font-weight:800;letter-spacing:.1em}
+.hiro-orders-route-card b{color:#075985;font-size:13px}
+.hiro-orders-route-card span{color:#52758a;font-size:10px;overflow-wrap:anywhere}
+.hiro-orders-route-card em{color:#0e7490;font-size:9px;font-style:normal}
+.hiro-orders-detail-head{display:flex;align-items:center;justify-content:space-between;gap:15px;padding-bottom:15px;border-bottom:1px solid #e8f0f5}
+.hiro-orders-detail-head>div{display:grid;gap:5px}
+.hiro-orders-detail-head span{color:#8293a3;font-size:10px}
+.hiro-orders-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin:15px 0 20px}
+.hiro-orders-summary>div{display:grid;gap:6px;padding:12px;border:1px solid #e6eef3;border-radius:8px;background:#f8fcfe;min-width:0}
+.hiro-orders-summary small,.hiro-orders-route-card small{font-size:9px;font-weight:800;letter-spacing:.07em}
+.hiro-orders-summary small{color:#7b91a0}
+.hiro-orders-summary b{color:#164e68;font-size:13px;overflow-wrap:anywhere}
+.hiro-orders-summary span{color:#8093a1;font-size:9px;overflow-wrap:anywhere}
+.hiro-orders-detail h3{margin:19px 0 10px;color:#164e63;font-size:12px}
+.hiro-orders-item{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-top:1px solid #edf3f6}
+.hiro-orders-item>div{display:grid;gap:5px;min-width:0}
+.hiro-orders-item b{color:#1b4358;font-size:11px}
+.hiro-orders-item span,.hiro-orders-item small{color:#7b8f9d;font-size:9px}
+.hiro-orders-item .hiro-orders-error{color:#be123c}
+.hiro-orders-retry{padding:8px 11px;border:1px solid #0284c7;border-radius:7px;background:#0284c7;color:white;font-size:10px;font-weight:750}
+.hiro-orders-retry:disabled{opacity:.5;cursor:not-allowed}
+.hiro-orders-retry-form{display:grid;gap:10px;margin:13px 0;padding:15px;border:1px solid #bae6fd;border-radius:9px;background:#f0f9ff}
+.hiro-orders-retry-form h3{margin:0;color:#075985}
+.hiro-orders-retry-form label{display:grid;gap:6px;color:#315a70;font-size:10px;font-weight:700}
+.hiro-orders-retry-form textarea{min-height:78px;resize:vertical}
+.hiro-orders-retry-form .hiro-orders-check{display:flex;align-items:center;gap:8px;font-weight:550}
+.hiro-orders-retry-form .hiro-orders-check input{width:14px;height:14px}
+.hiro-orders-retry-form>div{display:flex;flex-wrap:wrap;gap:8px}
+.hiro-orders-events{display:grid;gap:0;border-left:1px solid #bae6fd;margin:0 0 12px 5px;padding-left:16px}
+.hiro-orders-events article{position:relative;display:flex;gap:10px;padding:8px 0}
+.hiro-orders-events article>div{display:grid;gap:4px;min-width:0}
+.hiro-orders-events article b{color:#164e63;font-size:10px}
+.hiro-orders-events article small{color:#8293a3;font-size:9px;overflow-wrap:anywhere}
+.hiro-orders-events .hiro-orders-event-dot{position:absolute;left:-21px;top:13px;width:8px;height:8px;background:#0ea5e9;box-shadow:0 0 0 3px #e0f2fe}
+.hiro-orders-events .hiro-orders-event-dot.callback{background:#06b6d4;box-shadow:0 0 0 3px #cffafe}
+.hiro-orders-events .hiro-orders-event-dot.note{background:#64748b;box-shadow:0 0 0 3px #f1f5f9}
+.hiro-orders-audit-note{padding:10px 12px;border:1px solid #e2e8f0;border-radius:7px;background:#f8fafc;color:#64748b;font-size:9px;line-height:1.7}
+@media(max-width:1050px){.hiro-orders-stats{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:700px){.hiro-orders-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.hiro-orders-toolbar,.hiro-orders-routing{align-items:stretch;flex-direction:column}.hiro-orders-toolbar{gap:10px}.hiro-orders-toolbar input{max-width:none}.hiro-orders-route-card{min-width:0}.hiro-orders-summary{grid-template-columns:1fr}.hiro-orders-livebar{align-items:flex-start;flex-wrap:wrap}.hiro-orders-provider{margin-left:21px}.hiro-orders-item{align-items:flex-start;flex-direction:column}}
