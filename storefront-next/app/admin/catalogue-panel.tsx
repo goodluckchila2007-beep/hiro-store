@@ -14,7 +14,7 @@ type Edit = { price:string; enabled:boolean; supplier:boolean; region:boolean; f
 
 const ngn=(n:number)=>new Intl.NumberFormat('en-NG',{style:'currency',currency:'NGN',maximumFractionDigits:0}).format(n||0);
 
-export default function CataloguePanel({products,usdNgnRate,onRefresh,onNotice}:{products:Product[];usdNgnRate:string;onRefresh:()=>void;onNotice:(message:string)=>void}) {
+export default function CataloguePanel({products,usdNgnRate,notice,onRefresh,onNotice}:{products:Product[];usdNgnRate:string;notice:string;onRefresh:()=>void;onNotice:(message:string)=>void}) {
   const [query,setQuery]=useState('');
   const [category,setCategory]=useState('all');
   const [edits,setEdits]=useState<Record<number,Edit>>({});
@@ -41,6 +41,7 @@ export default function CataloguePanel({products,usdNgnRate,onRefresh,onNotice}:
     finally{setSaving(null);}
   }
   return <div className="hiro-admin-content hiro-catalogue-workspace">
+    {notice&&<div className="hiro-admin-notice" role="status">{notice}<button type="button" onClick={()=>onNotice('')}>Dismiss</button></div>}
     <div className="hiro-admin-heading hiro-catalogue-heading"><div><p className="hiro-admin-kicker">PRODUCT OPERATIONS</p><h1>Catalogue &amp; pricing</h1><p>Manage HIRO STORE product availability, supplier cost and NGN selling prices.</p></div><button type="button" className="hiro-catalogue-refresh" onClick={onRefresh}>↻ Refresh catalogue</button></div>
     <div className="hiro-catalogue-stats">
       <article><small>PRODUCTS IN CATALOGUE</small><b>{products.length.toLocaleString()}</b><span>Imported product records</span></article>
