@@ -432,3 +432,33 @@
 @media(max-width:1100px){.hiro-admin-overview-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:720px){.hiro-admin-overview-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.hiro-admin-health-strip{grid-template-columns:1fr}}
 @media(max-width:420px){.hiro-admin-overview-kpis{grid-template-columns:1fr}}
+
+/* Overview action queue and revenue split */
+.hiro-admin-action-queue,.hiro-admin-revenue-split{margin-top:28px}
+.hiro-admin-queue-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.hiro-admin-queue-grid>button{display:grid;gap:9px;text-align:left;padding:17px;background:#fff;border:1px solid #e6ebf2;border-radius:11px;cursor:pointer;color:#172b4d;box-shadow:0 3px 14px rgba(23,43,77,.035)}
+.hiro-admin-queue-grid>button:hover{border-color:#2563eb;transform:translateY(-1px)}
+.hiro-admin-queue-grid small,.hiro-admin-revenue-cards small{font-size:10px;font-weight:700;letter-spacing:.06em;color:#7b8ba2}
+.hiro-admin-queue-grid b{font-size:25px;line-height:1.1;font-variant-numeric:tabular-nums}
+.hiro-admin-queue-grid span{font-size:10px;color:#8794a7}
+.hiro-admin-queue-grid em{font-style:normal;color:#2563eb;font-size:11px;font-weight:650;margin-top:3px}
+.hiro-admin-queue-detail{margin-top:12px;padding:17px;background:#fff;border:1px solid #e6ebf2;border-radius:11px}
+.hiro-admin-queue-detail-head{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.hiro-admin-queue-detail-head h3{margin:0;font-size:14px;color:#172b4d}
+.hiro-admin-queue-detail-head button{border:1px solid #e0e6ef;background:#fff;border-radius:7px;padding:7px 10px;color:#475569}
+.hiro-admin-queue-row{display:grid;grid-template-columns:1fr auto;gap:4px 12px;padding:11px 0;border-bottom:1px solid #edf1f6}
+.hiro-admin-queue-row b{font-size:11px;color:#172b4d}.hiro-admin-queue-row>span{font-size:10px;color:#b45309}.hiro-admin-queue-row small{grid-column:1/-1;color:#8794a7;font-size:10px}
+.hiro-admin-revenue-controls{display:flex;justify-content:space-between;align-items:center;gap:14px;margin-bottom:13px;flex-wrap:wrap}
+.hiro-admin-range-tabs{display:flex;gap:5px;flex-wrap:wrap}
+.hiro-admin-range-tabs button{padding:8px 11px;border:1px solid #e1e7ef;border-radius:7px;background:#fff;color:#66758b;font-size:10px}
+.hiro-admin-range-tabs button.active{background:#eff6ff;border-color:#93c5fd;color:#1d4ed8;font-weight:700}
+.hiro-admin-revenue-controls label,.hiro-admin-currency-settings label{display:flex;align-items:center;gap:8px;color:#6b7b91;font-size:10px}
+.hiro-admin-revenue-controls select,.hiro-admin-currency-settings input{padding:8px 10px;border:1px solid #dce4ee;border-radius:7px;background:#fff;color:#172b4d;font-size:11px}
+.hiro-admin-revenue-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.hiro-admin-revenue-cards article{display:grid;gap:9px;padding:17px;background:#fff;border:1px solid #e6ebf2;border-radius:11px}
+.hiro-admin-revenue-cards b{font-size:clamp(17px,2vw,24px);color:#172b4d;letter-spacing:-.03em;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.hiro-admin-revenue-cards span{font-size:10px;color:#8794a7}
+.hiro-admin-currency-settings{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:12px;padding:13px;background:#f8fafc;border-radius:9px}
+.hiro-admin-currency-settings button{border:0;border-radius:7px;background:#2563eb;color:#fff;padding:9px 12px;font-size:10px;font-weight:650}
+.hiro-admin-currency-settings>span{font-size:10px;color:#8794a7}
+@media(max-width:720px){.hiro-admin-queue-grid,.hiro-admin-revenue-cards{grid-template-columns:1fr}.hiro-admin-revenue-controls{align-items:flex-start;flex-direction:column}}
