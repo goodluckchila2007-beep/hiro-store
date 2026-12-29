@@ -22,7 +22,7 @@ function stateOf(o:Order):string {
     const states=(o.items||[]).map(i=>String(i.fulfillmentStatus||'').toLowerCase());
     if(states.length && states.every(s=>s==='completed')) return 'Completed';
     if(states.some(s=>s==='failed')) return 'Failed';
-    if(states.some(s=>['processing','pending'].includes(s))) return 'Processing';
+    if(states.some(s=>['processing','pending','partially completed'].includes(s))) return 'Processing';
     return 'Paid';
   }
   if(String(o.paymentStatus||o.status||'').toLowerCase()==='failed') return 'Failed';
