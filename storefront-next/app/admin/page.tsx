@@ -33,6 +33,7 @@ export default function AdminDashboardPage(){
  },[filter]);
  useEffect(()=>{apiFetch('/api/admin/session',{credentials:'include'}).then(async r=>{const d=await r.json().catch(()=>({}));if(!r.ok||!d.authenticated)throw new Error('Administrator sign-in required.');setAdmin(d.user?.name||d.user?.email||'Administrator');setAuthorized(true);}).catch(e=>setNotice(e.message||'Administrator sign-in required.')).finally(()=>setChecking(false));},[]);
  useEffect(()=>{if(authorized)load(section);},[authorized,section,load]);
+ useEffect(()=>{if(!authorized)return;let active=true;setNexusBalanceLoading(true);apiFetch('/api/admin/nexus/balance',{credentials:'include',headers:{Accept:'application/json'}}).then(async response=>{const data=await response.json().catch(()=>({}));if(!response.ok||!data.success||data.balance==null)throw new Error(data.message||'Nexus balance unavailable.');if(active)setNexusBalance(data.balance);}).catch(error=>{if(active){setNexusBalance(null);setNotice(error instanceof Error?error.message:'Nexus balance unavailable.');}}).finally(()=>{if(active)setNexusBalanceLoading(false);});return()=>{active=false;};},[authorized]);
  async function lookupOrder(value=orderLookup){
   const id=value.trim();if(!id){setNotice('Enter an order ID to search.');return;}
   setOrderDetailLoading(true);setOrderDetail(null);setShowOrderPlayerData(false);setNexusBalance(null);setNexusBalanceConfirmed(false);setPaymentReconcileOutcome(null);
