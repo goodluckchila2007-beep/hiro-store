@@ -9,7 +9,8 @@ const {
     recordSupplierOrder,
     recordNexusWebhook,
     normalizeNexusOrderResponse,
-    applyNexusOrderSnapshot
+    applyNexusOrderSnapshot,
+    recordSupplierExchange
 } = require("../lib/nexus-order-store");
 
 function setup() {
@@ -158,5 +159,24 @@ test("rejects malformed or unsupported webhook events", () => {
     const payloadHash = crypto.createHash("sha256").update("bad").digest("hex");
     assert.throws(() => recordNexusWebhook(db, { event: { event: "other", order: {} }, payloadHash }), /Unsupported/);
     assert.throws(() => recordNexusWebhook(db, { event: webhook("unknown", "2026-12-17T10:00:00.000Z"), payloadHash }), /invalid/);
+    db.close();
+});
+
+test("stores redacted supplier request, response and webhook payloads for audit", () => {
+    const { db, hash } = setup();
+    const request = { product: "sku-1", deliveryData: { player_id: "12345" }, authorization: "Bearer private", apiToken: "private-token" };
+    const response = { order: { id: "nexus-1", status: "pending" }, access_token: "private-response-token" };
+    recordSupplierExchange(db, "hiro-100-item-1", { request, response });
+    const saved = db.prepare("SELECT request_payload_json, response_payload_json FROM supplier_orders").get();
+    assert.match(saved.request_payload_json, /12345/);
+    assert.match(saved.request_payload_json, /REDACTED/);
+    assert.doesNotMatch(saved.request_payload_json, /Bearer private|private-token/);
+    assert.doesNotMatch(saved.response_payload_json, /private-response-token/);
+    const event = webhook("completed", "2026-12-17T10:00:00.000Z", { apiSecret: "callback-secret" });
+    const payloadHash = crypto.createHash("sha256").update(JSON.stringify(event)).digest("hex");
+    recordNexusWebhook(db, { event, payloadHash });
+    const callback = db.prepare("SELECT payload_json FROM supplier_webhook_events").get();
+    assert.match(callback.payload_json, /REDACTED/);
+    assert.doesNotMatch(callback.payload_json, /callback-secret/);
     db.close();
 });
