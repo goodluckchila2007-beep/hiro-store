@@ -97,7 +97,7 @@ export default function AdminDashboardPage(){
    <header className="hiro-admin-top">
     <div><span>HIRO STORE / ADMIN</span><b>{admin}</b></div>
     <div className="hiro-admin-top-actions">
-     <button onClick={()=>{load('overview');apiFetch('/api/admin/command-center',{credentials:'include',headers:{Accept:'application/json'}}).then(async r=>{const d=await r.json().catch(()=>({}));if(r.ok&&d.success)setCommandCenter(d);});}}>↻ Refresh</button>
+     <button onClick={()=>{load(section);apiFetch('/api/admin/command-center',{credentials:'include',headers:{Accept:'application/json'}}).then(async r=>{const d=await r.json().catch(()=>({}));if(r.ok&&d.success)setCommandCenter(d);});}}>↻ Refresh</button>
      <button className="hiro-admin-logout" onClick={async()=>{const response=await apiFetch("/api/admin/logout",{method:"POST",credentials:"include"});if(response.ok){toast({title:'Admin signed out',kind:'success'});window.location.assign("/admin/login");}else{setNotice("Could not end the admin session. Please try again.");toast({title:'Could not sign out',description:'Please try again.',kind:'error'});}}}>Sign out</button>
     </div>
    </header>
@@ -146,7 +146,7 @@ export default function AdminDashboardPage(){
      <div className="hiro-admin-currency-settings"><label>NGN per 1 USD<input inputMode="decimal" value={reportingRate} onChange={e=>setReportingRate(e.target.value)} placeholder="Enter reporting exchange rate"/></label><button type="button" disabled={preferencesSaving||(defaultCurrency==='USD'&&(!Number(reportingRate)||Number(reportingRate)<=0))} onClick={saveOverviewPreferences}>{preferencesSaving?'Saving…':'Save default currency & rate'}</button><span>Default currency: {defaultCurrency}. Choose USD or NGN above, then save to make it the default.</span></div>
     </section>
     </section>
-   </div>:<CataloguePanel products={products} usdNgnRate={usdNgnRate} onRefresh={()=>load('catalogue')} onNotice={setNotice}/>}
+   </div>:<CataloguePanel products={products} usdNgnRate={usdNgnRate} notice={notice} onRefresh={()=>load('catalogue')} onNotice={setNotice}/>}
   </section>
  </main>;
 }
