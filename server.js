@@ -16,7 +16,7 @@ const { normalizeEvidenceReference, evaluateListingApproval } = require("./lib/g
 const { ensureGameAccountSchema, listPublicGameAccountListings, createGameAccountEnquiry } = require("./lib/game-account-store");
 const { getCategory, normalizePlayerFields } = require("./lib/game-categories");
 const { ensureNexusOrderSchema, recordNexusWebhook, applyNexusOrderSnapshot } = require("./lib/nexus-order-store");
-const { recordSupplierOrder } = require("./lib/nexus-order-store");
+const { recordSupplierOrder, recordSupplierExchange } = require("./lib/nexus-order-store");
 const { ensureAdminManualOrderSchema, createManualOrderIntent, updateManualOrderSubmission, listManualOrders } = require("./lib/admin-manual-order-store");
 const { ensureNexusCatalogueSchema, importNexusSnapshot, updateNexusProduct, syncNexusMetadata } = require("./lib/nexus-admin-catalogue");
 const { NexusProductionReadOnlyClient } = require("./lib/nexus-production-readonly");
@@ -3821,10 +3821,9 @@ app.post("/api/admin/orders/:orderId/items/:itemId/recover", requireAdmin, async
         db.prepare("INSERT INTO admin_order_recovery_events (order_id, order_item_id, external_id, actor_user_id, action, reason, created_at) VALUES (?, ?, ?, ?, 'recovery_submitted', ?, ?)")
             .run(orderId, itemId, externalId, req.session.userId, reason, now);
         try {
-            const response = await nexus.createOrder({
-                product: previous.product_id, externalId, amount: previous.amount,
-                deliveryData, allowSplit: false
-            });
+            const recoveryPayload = { product: previous.product_id, externalId, amount: previous.amount, deliveryData, allowSplit: false };
+            const response = await nexus.createOrder(recoveryPayload);
+            recordSupplierExchange(db, externalId, { request: recoveryPayload, response });
             const supplier = response?.order && typeof response.order === "object" ? response.order : response;
             if (supplier?.id != null && ["pending", "completed", "failed", "partially_completed"].includes(String(supplier?.status))) {
                 applyNexusOrderSnapshot(db, externalId, {
@@ -3843,6 +3842,7 @@ app.post("/api/admin/orders/:orderId/items/:itemId/recover", requireAdmin, async
             return res.status(201).json({ success: true, orderId, externalId, nexusOrderId, supplierStatus: status,
                 message: status === "pending" ? "Recovery submitted. Do not submit again until the supplier status is reconciled." : "Recovery attempt received a supplier status: " + status + "." });
         } catch (error) {
+            if (externalId) recordSupplierExchange(db, externalId, { request: typeof recoveryPayload === "undefined" ? null : recoveryPayload, response: { errorCode: error.errorCode || "SUPPLIER_REQUEST_ERROR", status: error.status || null, cause: error.details?.cause || null } });
             const uncertain = !error.status || error.details?.cause === "timeout" || error.details?.cause === "network";
             const nowFailed = new Date().toISOString();
             if (uncertain) {
