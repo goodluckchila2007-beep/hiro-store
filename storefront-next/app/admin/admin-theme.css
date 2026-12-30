@@ -501,3 +501,58 @@
 .hiro-orders-note-form{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:9px;margin:0 0 12px}
 .hiro-orders-note-form textarea{min-height:58px;resize:vertical}
 @media(max-width:700px){.hiro-orders-note-form{grid-template-columns:1fr}}
+
+
+/* Payments & reconciliation — verified cash-in uses emerald. */
+.hiro-payments{padding:26px 30px 38px;color:#0f172a;max-width:1600px;margin:0 auto}
+.hiro-payments-heading,.hiro-payments-section-title{display:flex;align-items:flex-end;justify-content:space-between;gap:18px}
+.hiro-payments-heading h1{font-size:26px;letter-spacing:-.7px;margin:4px 0 7px;font-weight:760}
+.hiro-payments-heading p:not(.hiro-admin-kicker){font-size:12px;color:#64748b;margin:0}
+.hiro-payments-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.hiro-payments-actions button,.hiro-payments-toolbar button,.hiro-payments-row-action{border:1px solid #dbe4e8;background:#fff;color:#334155;border-radius:7px;padding:9px 12px;font-size:11px;font-weight:700;cursor:pointer}
+.hiro-payments-actions button:disabled,.hiro-payments-row-action:disabled{opacity:.5;cursor:not-allowed}
+.hiro-payments-actions .hiro-payments-primary{background:#059669;border-color:#059669;color:white}
+.hiro-payments-live{font-size:10px;color:#64748b;display:flex;align-items:center;gap:6px}
+.hiro-payments-live i{width:7px;height:7px;border-radius:50%;background:#10b981;box-shadow:0 0 0 3px #d1fae5}
+.hiro-payments-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:22px 0 14px}
+.hiro-payments-kpis article,.hiro-payments-health>div,.hiro-payments-risk-grid article,.hiro-payments-ledger{background:#fff;border:1px solid #e2e8f0;border-radius:9px}
+.hiro-payments-kpis article{padding:16px;min-height:98px}
+.hiro-payments-kpis small,.hiro-payments-health small{display:block;color:#64748b;font-size:10px;font-weight:700;letter-spacing:.04em}
+.hiro-payments-kpis b{display:block;font-size:23px;letter-spacing:-.5px;margin:8px 0 4px;color:#059669;font-variant-numeric:tabular-nums}
+.hiro-payments-kpis span,.hiro-payments-health span{font-size:10px;color:#94a3b8}
+.hiro-payments-health{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:24px}
+.hiro-payments-health>div{padding:14px 16px}
+.hiro-payments-health b{display:block;font-size:13px;margin:7px 0 4px}
+.hiro-payments-health b[data-state="good"]{color:#059669}
+.hiro-payments-health b[data-state="warning"]{color:#b45309}
+.hiro-payments-section-title{margin:20px 0 12px}
+.hiro-payments-section-title h2{font-size:16px;margin:3px 0 4px;letter-spacing:-.25px}
+.hiro-payments-section-title>span,.hiro-payments-section-title div>span{font-size:10px;color:#94a3b8}
+.hiro-payments-risk{margin:4px 0 22px}
+.hiro-payments-risk-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.hiro-payments-risk-grid article{padding:13px 15px;display:flex;align-items:center;gap:11px}
+.hiro-payments-risk-grid b{font-size:20px;color:#64748b;font-variant-numeric:tabular-nums}
+.hiro-payments-risk-grid article[data-active="true"]{border-color:#fbbf24;background:#fffbeb}
+.hiro-payments-risk-grid article[data-active="true"] b{color:#b45309}
+.hiro-payments-risk-grid span{font-size:10px;color:#64748b;line-height:1.4}
+.hiro-payments-ledger{padding:16px;overflow:hidden}
+.hiro-payments-toolbar{display:flex;justify-content:space-between;gap:12px;margin:12px 0 14px;flex-wrap:wrap}
+.hiro-payments-toolbar input{width:min(100%,360px);border:1px solid #dbe4e8;border-radius:7px;padding:10px 12px;font-size:11px;outline:none}
+.hiro-payments-toolbar input:focus{border-color:#10b981;box-shadow:0 0 0 3px #d1fae5}
+.hiro-payments-toolbar>div{display:flex;gap:5px;flex-wrap:wrap}
+.hiro-payments-toolbar button.active{background:#ecfdf5;border-color:#6ee7b7;color:#047857}
+.hiro-payments-table-wrap{width:100%;overflow:auto}
+.hiro-payments-table{width:100%;border-collapse:collapse;min-width:980px;text-align:left}
+.hiro-payments-table th{font-size:9px;color:#94a3b8;text-transform:uppercase;letter-spacing:.06em;padding:10px;border-bottom:1px solid #e2e8f0}
+.hiro-payments-table td{padding:12px 10px;border-bottom:1px solid #f1f5f9;font-size:10px;vertical-align:middle}
+.hiro-payments-table td>b,.hiro-payments-table td>small{display:block}
+.hiro-payments-table td>small{color:#94a3b8;font-size:9px;margin-top:4px}
+.hiro-payments-table code{font:9px ui-monospace,SFMono-Regular,Consolas,monospace;color:#475569;overflow-wrap:anywhere}
+.hiro-payments-status{display:inline-block;padding:4px 7px;border-radius:5px;font-size:9px;font-weight:800}
+.hiro-payments-status.settled{background:#d1fae5;color:#047857}
+.hiro-payments-status.attention{background:#fff7ed;color:#b45309}
+.hiro-payments-flag{color:#b45309!important;font-weight:700;text-transform:capitalize}
+.hiro-payments-row-action{padding:6px 8px;color:#047857;border-color:#a7f3d0;white-space:nowrap}
+.hiro-payments-footnote{font-size:10px;color:#94a3b8;line-height:1.6;margin-top:12px}
+@media(max-width:1050px){.hiro-payments{padding:22px 18px}.hiro-payments-kpis,.hiro-payments-risk-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.hiro-payments-health{grid-template-columns:1fr}}
+@media(max-width:650px){.hiro-payments{padding:18px 12px}.hiro-payments-heading{align-items:flex-start;flex-direction:column}.hiro-payments-heading h1{font-size:22px}.hiro-payments-actions{width:100%}.hiro-payments-kpis{gap:8px}.hiro-payments-kpis article{padding:12px}.hiro-payments-kpis b{font-size:18px}.hiro-payments-risk-grid{grid-template-columns:1fr 1fr}.hiro-payments-toolbar{align-items:stretch;flex-direction:column}.hiro-payments-toolbar input{width:100%}.hiro-payments-ledger{padding:12px}}
