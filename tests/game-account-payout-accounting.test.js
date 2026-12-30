@@ -5,9 +5,10 @@ const assert = require("node:assert/strict");
 const { verifySellerBankMatch, summarizeAccountTransactions } = require("../lib/game-account-payout-accounting");
 
 test("seller payout bank check requires matching last four digits, exact verified account name and an audit note", () => {
-    const valid = { storedAccountName: "Hiro Seller Ltd", storedAccountNumber: "0123456789", accountLast4: "6789", verifiedAccountName: "HIRO SELLER LTD", verificationNote: "Bank name enquiry confirmed the account holder." };
+    const valid = { storedBankName: "Example Bank", verifiedBankName: "EXAMPLE BANK", storedAccountName: "Hiro Seller Ltd", storedAccountNumber: "0123456789", accountLast4: "6789", verifiedAccountName: "HIRO SELLER LTD", verificationNote: "Bank name enquiry confirmed the account holder." };
     assert.deepEqual(verifySellerBankMatch(valid), { ok: true });
     assert.equal(verifySellerBankMatch({ ...valid, accountLast4: "1111" }).ok, false);
+    assert.equal(verifySellerBankMatch({ ...valid, verifiedBankName: "Other Bank" }).ok, false);
     assert.equal(verifySellerBankMatch({ ...valid, verifiedAccountName: "Another Person" }).ok, false);
     assert.equal(verifySellerBankMatch({ ...valid, verificationNote: "checked" }).ok, false);
 });
