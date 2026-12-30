@@ -84,7 +84,7 @@ async function main() {
 
         if (section.name === 'Payments & reconciliation') {
           await page.getByText('Signature verification not confirmed', { exact: true }).waitFor({ state: 'visible' });
-          await page.getByText('Virtual account deposits', { exact: true }).waitFor({ state: 'visible' });
+          await page.getByText('VIRTUAL ACCOUNT DEPOSITS', { exact: true }).waitFor({ state: 'visible' });
         }
 
         if (section.name === 'Orders & fulfilment') {
