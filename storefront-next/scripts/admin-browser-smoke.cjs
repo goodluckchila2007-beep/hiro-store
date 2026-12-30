@@ -47,6 +47,7 @@ function mockResponse(pathname) {
     return { success: true, usdNgnRate: 1500, revenue: { topupRevenueNgn: 45000, accountMarketplaceFeeNgn: 8500, resellerMarginNgn: 12000, uncostedUnits: 0 } };
   }
   if (pathname === '/api/admin/orders') return { success: true, orders: [] };
+  if (pathname === '/api/admin/payments') return { success: true, payments: [], summary: { total: 0, paid: 0, pending: 0, attention: 0, paidValue: 0 }, webhook: { signatureMode: 'unconfirmed', processed: 0, unprocessed: 0, virtualAccountSupported: false } };
   if (pathname === '/api/admin/command-center') {
     return { success: true, checkedAt: new Date().toISOString(), nexus: { status: 'healthy' }, webhook: { status: 'configured', mode: 'production' }, fulfillment: { averageMinutes: 3.2, sampleSize: 12 } };
   }
@@ -69,7 +70,8 @@ async function main() {
     const sections = [
       { name: 'Overview', heading: 'Overview', content: 'Gross merchandise value' },
       { name: 'Catalogue & pricing', heading: 'Catalogue & pricing', content: 'QA 5 Diamonds' },
-      { name: 'Orders & fulfilment', heading: 'Orders & fulfilment', content: 'Order queue' }
+      { name: 'Orders & fulfilment', heading: 'Orders & fulfilment', content: 'Order queue' },
+      { name: 'Payments & reconciliation', heading: 'Payments & reconciliation', content: 'Monnify receipts' }
     ];
     for (const width of [1440, 768, 390]) {
       await page.setViewportSize({ width, height: 1000 });
@@ -79,6 +81,11 @@ async function main() {
         await page.locator('.hiro-admin-sidebar nav button').filter({ hasText: section.name }).click();
         await page.getByRole('heading', { name: section.heading, exact: true }).waitFor({ state: 'visible' });
         await page.getByText(section.content, { exact: false }).first().waitFor({ state: 'visible' });
+
+        if (section.name === 'Payments & reconciliation') {
+          await page.getByText('Signature verification not confirmed', { exact: true }).waitFor({ state: 'visible' });
+          await page.getByText('Virtual account deposits', { exact: true }).waitFor({ state: 'visible' });
+        }
 
         if (section.name === 'Orders & fulfilment') {
           await page.locator('.hiro-orders-livebar').getByText('Nexus production', { exact: false }).waitFor({ state: 'visible' });
@@ -107,7 +114,7 @@ async function main() {
           throw new Error('Horizontal page overflow in ' + section.name + ' at ' + width + 'px: document ' + metrics.document + 'px.');
         }
         if (!metrics.font.toLowerCase().includes('inter')) throw new Error('Inter typography not applied in ' + section.name + ' at ' + width + 'px.');
-        if (metrics.navCount !== 3) throw new Error('Expected Overview, Catalogue and Orders navigation; found ' + metrics.navCount + ' items.');
+        if (metrics.navCount !== 4) throw new Error('Expected Overview, Catalogue, Orders and Payments navigation; found ' + metrics.navCount + ' items.');
         if (section.name === 'Overview' && metrics.statText !== 'rgb(23, 43, 77)') {
           throw new Error('Overview KPI text lacks contrast at ' + width + 'px: ' + metrics.statText);
         }
