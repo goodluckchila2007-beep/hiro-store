@@ -2526,6 +2526,87 @@ app.get("/api/admin/overview-revenue", requireAdmin, (req, res) => {
     }
 });
 
+
+/* =========================================================
+   ADMIN — REPORTS & OPERATIONAL ANALYTICS
+========================================================= */
+app.get("/api/admin/reports", requireAdmin, (req, res) => {
+    try {
+        const range = String(req.query?.range || "30d");
+        const allowed = new Set(["today", "7d", "30d", "90d", "all"]);
+        if (!allowed.has(range)) return res.status(400).json({ success: false, message: "Invalid reporting range." });
+        const modifier = range === "7d" ? "-7 days" : range === "30d" ? "-30 days" : range === "90d" ? "-90 days" : null;
+        const filter = range === "today" ? "datetime(o.paid_at) >= datetime('now','start of day')" : modifier ? "datetime(o.paid_at) >= datetime('now', ?)" : "1=1";
+        const params = modifier ? [modifier] : [];
+        const skuRows = db.prepare(`
+            SELECT oi.title AS sku, COALESCE(oi.category_id,'unmapped') AS categoryId,
+                COALESCE(SUM(oi.price * oi.quantity),0) AS itemGrossNgn,
+                COALESCE(SUM(oi.supplier_cost_ngn * oi.quantity),0) AS supplierCostNgn,
+                COALESCE(SUM(CASE WHEN oi.supplier_price_usd > 0 AND (oi.supplier_cost_ngn <= 0 OR oi.supplier_fx_rate IS NULL OR oi.supplier_fx_rate <= 0) THEN oi.quantity ELSE 0 END),0) AS uncostedUnits,
+                COALESCE(SUM(oi.quantity),0) AS units
+            FROM order_items oi JOIN orders o ON o.order_id=oi.order_id
+            WHERE o.amount_charged>0 AND o.status NOT IN ('Cancelled','Failed') AND o.paid_at IS NOT NULL AND ${filter}
+            GROUP BY oi.title, oi.category_id ORDER BY itemGrossNgn DESC
+        `).all(...params);
+        const paymentRows = db.prepare(`
+            SELECT COUNT(*) AS total, COALESCE(SUM(CASE WHEN p.status='PAID' THEN p.amount_paid_ngn END),0) AS grossPaidNgn,
+                SUM(CASE WHEN p.status='PAID' AND p.fee_ngn IS NOT NULL THEN p.fee_ngn ELSE 0 END) AS knownFeeNgn,
+                SUM(CASE WHEN p.status='PAID' AND p.fee_ngn IS NOT NULL THEN 1 ELSE 0 END) AS feeRecorded,
+                SUM(CASE WHEN p.status='PAID' AND p.fee_ngn IS NULL THEN 1 ELSE 0 END) AS feeMissing
+            FROM monnify_transactions p JOIN orders o ON o.order_id=p.order_id
+            WHERE p.status='PAID' AND p.paid_at IS NOT NULL AND ${filter}
+        `).get(...params);
+        const refund = db.prepare(`
+            SELECT COUNT(*) AS orders, COALESCE(SUM(o.amount_charged),0)/100.0 AS refundValueNgn,
+                COALESCE(SUM(costs.cost),0) AS supplierCostNgn
+            FROM orders o LEFT JOIN (
+                SELECT order_id, SUM(supplier_cost_ngn * quantity) AS cost FROM order_items GROUP BY order_id
+            ) costs ON costs.order_id=o.order_id
+            WHERE o.status='Refunded' AND o.paid_at IS NOT NULL AND ${filter}
+        `).get(...params);
+        const fulfillment = db.prepare(`
+            SELECT COUNT(*) AS total,
+                SUM(CASE WHEN LOWER(oi.fulfillment_status)='completed' THEN 1 ELSE 0 END) AS completed,
+                SUM(CASE WHEN LOWER(oi.fulfillment_status)='failed' THEN 1 ELSE 0 END) AS failed,
+                SUM(CASE WHEN LOWER(oi.fulfillment_status) IN ('pending','processing') THEN 1 ELSE 0 END) AS pending
+            FROM order_items oi JOIN orders o ON o.order_id=oi.order_id
+            WHERE o.amount_charged>0 AND o.paid_at IS NOT NULL AND ${filter}
+        `).get(...params);
+        const durations = db.prepare(`
+            SELECT (julianday(COALESCE(so.supplier_updated_at,so.updated_at))-julianday(so.created_at))*1440.0 AS minutes
+            FROM supplier_orders so JOIN orders o ON o.order_id=so.internal_order_id
+            WHERE LOWER(so.supplier_status)='completed' AND so.created_at IS NOT NULL
+              AND COALESCE(so.supplier_updated_at,so.updated_at) IS NOT NULL AND ${filter}
+        `).all(...params).map(x=>Number(x.minutes)).filter(x=>Number.isFinite(x)&&x>=0).sort((a,b)=>a-b);
+        const medianMinutes = durations.length ? (durations.length%2 ? durations[(durations.length-1)/2] : (durations[durations.length/2-1]+durations[durations.length/2])/2) : null;
+        const disputes = db.prepare(`
+            SELECT gat.seller_user_id, u.name AS sellerName, gat.game,
+                COUNT(*) AS transactions,
+                SUM(CASE WHEN gat.status='disputed' THEN 1 ELSE 0 END) AS disputed
+            FROM game_account_transactions gat LEFT JOIN users u ON u.id=gat.seller_user_id
+            WHERE gat.created_at >= CASE WHEN ?='today' THEN datetime('now','start of day') WHEN ?='7d' THEN datetime('now','-7 days') WHEN ?='30d' THEN datetime('now','-30 days') WHEN ?='90d' THEN datetime('now','-90 days') ELSE '0001-01-01' END
+            GROUP BY gat.seller_user_id, gat.game ORDER BY disputed DESC, transactions DESC
+        `).all(range,range,range,range).map(x=>({...x,transactions:Number(x.transactions||0),disputed:Number(x.disputed||0),disputeRate:Number(x.transactions||0)?Number(x.disputed||0)/Number(x.transactions):0}));
+        const topBundles = [...skuRows].sort((a,b)=>Number(b.units)-Number(a.units)).slice(0,10);
+        const totalItemGross = skuRows.reduce((sum,x)=>sum+Number(x.itemGrossNgn||0),0);
+        const totalSupplierCost = skuRows.reduce((sum,x)=>sum+Number(x.supplierCostNgn||0),0);
+        const uncostedUnits = skuRows.reduce((sum,x)=>sum+Number(x.uncostedUnits||0),0);
+        return res.json({ success:true, range,
+            profitLoss:{skuRows:skuRows.map(x=>({...x,provider:"Nexus",grossNgn:Number(x.itemGrossNgn||0),supplierCostNgn:Number(x.supplierCostNgn||0),grossMarginNgn:Number(x.uncostedUnits||0)?null:Number(x.itemGrossNgn||0)-Number(x.supplierCostNgn||0)})),
+                itemGrossNgn:totalItemGross,supplierCostNgn:totalSupplierCost,grossMarginNgn:uncostedUnits?null:totalItemGross-totalSupplierCost,uncostedUnits},
+            payments:{grossPaidNgn:Number(paymentRows?.grossPaidNgn||0),knownFeeNgn:paymentRows?.feeRecorded?Number(paymentRows.knownFeeNgn):null,feeRecorded:Number(paymentRows?.feeRecorded||0),feeMissing:Number(paymentRows?.feeMissing||0)},
+            refunds:{orders:Number(refund?.orders||0),refundValueNgn:Number(refund?.refundValueNgn||0),supplierCostNgn:Number(refund?.supplierCostNgn||0)},
+            operations:{total:Number(fulfillment?.total||0),completed:Number(fulfillment?.completed||0),failed:Number(fulfillment?.failed||0),pending:Number(fulfillment?.pending||0),
+                successRate:Number(fulfillment?.total||0)?Number(fulfillment.completed||0)/Number(fulfillment.total):null,medianDeliveryMinutes:medianMinutes,deliverySamples:durations.length},
+            disputeBySellerGame:disputes,topBundles:topBundles.map(x=>({sku:x.sku,categoryId:x.categoryId,units:Number(x.units||0),grossNgn:Number(x.itemGrossNgn||0)})),
+            dataQuality:{taxRecorded:false,feeMissing:Number(paymentRows?.feeMissing||0),uncostedUnits,deliverySamples:durations.length}
+        });
+    } catch (error) {
+        logger.error("Admin reports failed:", error.message);
+        return res.status(500).json({ success:false, message:"Unable to calculate reports from current records." });
+    }
+});
+
 app.get("/api/admin/command-center", requireAdmin, async (req, res) => {
     const checkedAt = new Date().toISOString();
     let nexus = { status: "unavailable", checkedAt };
