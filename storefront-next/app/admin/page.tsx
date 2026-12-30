@@ -9,8 +9,9 @@ import CataloguePanel from './catalogue-panel';
 import OrdersPanel from './orders-panel';
 import PaymentsPanel from './payments-panel';
 import GameAccountsPanel from './game-accounts-panel';
+import BuyerEnquiriesPanel from './buyer-enquiries-panel';
 
-type Section='overview'|'catalogue'|'orders'|'payments'|'gameAccounts';
+type Section='overview'|'catalogue'|'orders'|'payments'|'gameAccounts'|'buyerEnquiries';
 const formatOverviewMoney=(n:number|null|undefined,currency:string,rate:number|null|undefined)=>{
  if(n==null)return '—';
  if(currency==='USD'&&(!rate||rate<=0))return 'Set USD/NGN rate';
@@ -145,6 +146,7 @@ export default function AdminDashboardPage(){
     <button type="button" className={section==='orders'?'active':''} onClick={()=>setSection('orders')}><span>⇄</span>Orders &amp; fulfilment</button>
     <button type="button" className={section==='payments'?'active':''} onClick={()=>setSection('payments')}><span>₦</span>Payments &amp; reconciliation</button>
     <button type="button" className={section==='gameAccounts'?'active':''} onClick={()=>setSection('gameAccounts')}><span>◎</span>Game accounts</button>
+    <button type="button" className={section==='buyerEnquiries'?'active':''} onClick={()=>setSection('buyerEnquiries')}><span>✉</span>Buyer enquiries</button>
    </nav>
    <div className="hiro-admin-navfoot">Nexus production only</div>
   </aside>
@@ -160,7 +162,7 @@ export default function AdminDashboardPage(){
      }}>Sign out</button>
     </div>
    </header>
-   {section==='gameAccounts'?<GameAccountsPanel/>:section==='overview'?<div className="hiro-admin-content">
+   {section==='buyerEnquiries'?<BuyerEnquiriesPanel/>:section==='gameAccounts'?<GameAccountsPanel/>:section==='overview'?<div className="hiro-admin-content">
     <div className="hiro-admin-heading"><div><p className="hiro-admin-kicker">CONTROL CENTRE</p><h1>Overview</h1><p>Your HIRO STORE business at a glance.</p></div></div>
     {notice&&<div className="hiro-admin-notice" role="status">{notice}<button onClick={()=>setNotice('')}>Dismiss</button></div>}
     {(loading||nexusBalanceLoading)&&<p className="hiro-admin-muted">Loading live overview data…</p>}
