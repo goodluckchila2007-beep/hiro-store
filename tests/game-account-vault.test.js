@@ -5,6 +5,7 @@ const assert = require("node:assert/strict");
 const express = require("express");
 const Database = require("better-sqlite3");
 const { ensureGameAccountSchema } = require("../lib/game-account-store");
+const { ensureGameAccountTransactionSchema } = require("../lib/game-account-transactions");
 const { mountGameAccountVaultRoutes, resolveVaultKey } = require("../lib/game-account-vault");
 
 process.env.GAME_ACCOUNT_CREDENTIALS_KEY = Buffer.alloc(32, 44).toString("base64");
@@ -13,6 +14,7 @@ async function setup(t) {
     const db = new Database(":memory:");
     db.exec("CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT); INSERT INTO users VALUES (99, 'Admin');");
     ensureGameAccountSchema(db);
+    ensureGameAccountTransactionSchema(db);
     db.prepare(`INSERT INTO game_account_listings
       (id, public_ref, seller_user_id, game, title, description, asking_price_ngn, seller_phone, ownership_evidence, status, created_at, updated_at)
       VALUES (1, 'HIRO-ACC-000001', 99, 'MLBB', 'Test listing', 'Description', 50000, '08000000000', 'Ownership proof', 'reserved', '2026-12-30', '2026-12-30')`).run();
