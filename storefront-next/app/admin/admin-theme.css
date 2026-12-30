@@ -708,3 +708,75 @@
 .hiro-buyer-empty{padding:30px 12px;text-align:center;color:#98A2B3;font-size:11px}
 @media(max-width:1050px){.hiro-buyer-workspace{grid-template-columns:1fr}.hiro-buyer-rows{max-height:400px}}
 @media(max-width:650px){.hiro-buyer-enquiries{padding:20px 13px 35px}.hiro-buyer-heading{align-items:flex-start;flex-direction:column}.hiro-buyer-stats{gap:7px}.hiro-buyer-stats button{padding:10px}.hiro-buyer-stats b{font-size:19px}.hiro-buyer-detail-head,.hiro-buyer-section-head,.hiro-buyer-reserve{align-items:flex-start;flex-direction:column}.hiro-buyer-reserve>button{width:100%}}
+
+
+/* Buyer Enquiries — calm conversational teal, separate from urgent support */
+.hiro-buyer-enquiries{--buyer-teal:#14B8A6}
+.hiro-buyer-heading .hiro-admin-kicker,.hiro-buyer-detail-head>div>small{color:#14B8A6!important}
+.hiro-buyer-stats b{color:#0F766E}
+.hiro-buyer-stats button.active{border-color:#14B8A6;background:#F0FDFA}
+.hiro-buyer-row.active{border-color:#14B8A6;background:#F0FDFA}
+.hiro-buyer-filters button.active,.hiro-buyer-macros button:hover{border-color:#14B8A6;background:#F0FDFA;color:#0F766E}
+.hiro-buyer-sku{background:#F0FDFA;color:#0F766E!important}
+.hiro-buyer-reserve{border-color:#99F6E4;border-left-color:#14B8A6;background:#F0FDFA}
+.hiro-buyer-heading>button,.hiro-buyer-actions button,.hiro-buyer-reserve>button{border-color:#0F766E;background:#0F766E}
+.hiro-buyer-context>button.secondary,.hiro-buyer-actions button.secondary{border-color:#99F6E4;color:#0F766E}
+
+/* Account Transactions & Payouts — controlled financial operations */
+.hiro-account-payouts{max-width:1680px;margin:0 auto;padding:28px 30px 48px;color:#101828}
+.hiro-payout-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:14px}
+.hiro-payout-heading h1{margin:4px 0;color:#101828;font-size:25px;letter-spacing:-.04em}
+.hiro-payout-heading p:not(.hiro-admin-kicker){margin:5px 0;color:#667085;font-size:11px}
+.hiro-payout-heading .hiro-admin-kicker{margin:0;color:#0F766E;font-size:9px;font-weight:800;letter-spacing:.12em}
+.hiro-payout-heading button,.hiro-payout-primary{padding:9px 13px;border:1px solid #0F766E;border-radius:6px;background:#0F766E;color:#fff;font-size:10px;font-weight:800;cursor:pointer}
+.hiro-payout-notice{margin:14px 0;padding:11px 13px;border:1px solid #99F6E4;background:#F0FDFA;color:#0F766E;border-radius:7px;font-size:11px}
+.hiro-payout-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:20px 0}
+.hiro-payout-kpis article{display:grid;gap:7px;min-width:0;padding:14px;border:1px solid #EAECF0;border-radius:8px;background:#fff}
+.hiro-payout-kpis small{font-size:9px;font-weight:800;letter-spacing:.06em;color:#667085}
+.hiro-payout-kpis b{font-size:20px;letter-spacing:-.03em;color:#101828;overflow-wrap:anywhere}
+.hiro-payout-kpis span{font-size:9px;line-height:1.45;color:#98A2B3}
+.hiro-payout-accounting-note{margin:-7px 0 16px;color:#667085;font-size:9px;line-height:1.5}
+.hiro-payout-layout{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(320px,.85fr);gap:13px;align-items:start}
+.hiro-payout-queue,.hiro-payout-detail{min-width:0;padding:15px;border:1px solid #EAECF0;border-radius:9px;background:#fff}
+.hiro-payout-queue-head{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.hiro-payout-queue-head h2,.hiro-payout-detail h2{margin:0;font-size:14px;color:#101828}
+.hiro-payout-queue-head span{font-size:9px;color:#667085}
+.hiro-payout-filters{display:flex;gap:5px;flex-wrap:wrap;margin:12px 0}
+.hiro-payout-filters button{padding:6px 8px;border:1px solid #EAECF0;border-radius:5px;background:#fff;color:#475467;font-size:9px;font-weight:750;cursor:pointer}
+.hiro-payout-filters button.active{border-color:#14B8A6;background:#F0FDFA;color:#0F766E}
+.hiro-payout-search{width:100%;padding:9px 10px;margin-bottom:10px;border:1px solid #D0D5DD;border-radius:6px;font-size:10px}
+.hiro-payout-table-wrap{overflow:auto}
+.hiro-payout-table{width:100%;border-collapse:collapse;min-width:620px}
+.hiro-payout-table th{padding:9px 8px;text-align:left;background:#F8FAFC;color:#667085;font-size:8px;letter-spacing:.06em}
+.hiro-payout-table td{padding:10px 8px;border-top:1px solid #EAECF0;color:#344054;font-size:9px;vertical-align:middle}
+.hiro-payout-table td b,.hiro-payout-table td small{display:block}
+.hiro-payout-table td b{color:#101828;font-size:10px}
+.hiro-payout-table td small{margin-top:3px;color:#98A2B3;font-size:8px}
+.hiro-payout-table tr.selected{background:#F0FDFA}
+.hiro-payout-table tr.selected td:first-child{box-shadow:inset 3px 0 #14B8A6}
+.hiro-payout-table tr button{padding:6px 8px;border:1px solid #99F6E4;border-radius:5px;background:#fff;color:#0F766E;font-size:9px;font-weight:800;cursor:pointer}
+.hiro-payout-status{display:inline-flex;padding:4px 6px;border-radius:4px;background:#F2F4F7;color:#475467;font-size:8px;font-weight:800}
+.hiro-payout-status.held{background:#FEF3F2;color:#B42318}
+.hiro-payout-status.ready{background:#ECFDF3;color:#027A48}
+.hiro-payout-detail{display:grid;gap:12px}
+.hiro-payout-detail-head{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+.hiro-payout-detail-head p{margin:4px 0;color:#667085;font-size:9px}
+.hiro-payout-detail section{display:grid;gap:8px;padding:11px;border:1px solid #EAECF0;border-radius:7px;background:#FCFCFD}
+.hiro-payout-detail section h3{margin:0;color:#101828;font-size:11px}
+.hiro-payout-detail label{display:grid;gap:5px;color:#475467;font-size:9px;font-weight:750}
+.hiro-payout-detail input,.hiro-payout-detail textarea{width:100%;min-width:0;padding:8px 9px;border:1px solid #D0D5DD;border-radius:5px;background:#fff;color:#101828;font-size:10px}
+.hiro-payout-detail textarea{min-height:65px;resize:vertical}
+.hiro-payout-bank-summary{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.hiro-payout-bank-summary div{padding:8px;border:1px solid #EAECF0;border-radius:5px;background:#fff}
+.hiro-payout-bank-summary small,.hiro-payout-bank-summary b{display:block}
+.hiro-payout-bank-summary small{font-size:8px;color:#98A2B3}
+.hiro-payout-bank-summary b{margin-top:3px;font-size:10px;color:#344054;overflow-wrap:anywhere}
+.hiro-payout-actions{display:flex;gap:7px;flex-wrap:wrap}
+.hiro-payout-actions button{padding:8px 10px;border:1px solid #0F766E;border-radius:5px;background:#0F766E;color:#fff;font-size:9px;font-weight:800;cursor:pointer}
+.hiro-payout-actions button.secondary{border-color:#D0D5DD;background:#fff;color:#344054}
+.hiro-payout-actions button.danger{border-color:#FECACA;background:#FEF2F2;color:#B42318}
+.hiro-payout-revealed{padding:10px;border:1px solid #FDE68A;border-radius:6px;background:#FFFBEB;color:#92400E;font-size:10px;overflow-wrap:anywhere}
+.hiro-payout-receipt{color:#0F766E;font-size:9px;font-weight:800}
+.hiro-payout-empty{padding:28px;text-align:center;color:#98A2B3;font-size:10px}
+@media(max-width:1100px){.hiro-payout-layout{grid-template-columns:1fr}.hiro-payout-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:650px){.hiro-account-payouts{padding:20px 13px 35px}.hiro-payout-heading{flex-direction:column}.hiro-payout-kpis{gap:7px}.hiro-payout-kpis article{padding:10px}.hiro-payout-kpis b{font-size:17px}.hiro-payout-bank-summary{grid-template-columns:1fr}}
