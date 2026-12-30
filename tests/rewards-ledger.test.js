@@ -89,3 +89,20 @@ test('coins are awarded only after every unit is completed and are reversed on r
   assert.equal(db.prepare(`SELECT amount FROM coin_transactions WHERE source_key = 'redeem-reversal:ord-b'`).get().amount, 50);
   db.close();
 });
+
+test('promotion abuse guardian enforces first-order eligibility, SKU exclusions and budget ceilings', () => {
+  const { db, ledger } = fixture();
+  db.prepare(`INSERT INTO coupons (id,code,discount_type,discount_value,active,first_order_only,excluded_skus_json,budget_limit_ngn) VALUES (1,'WELCOME10','percent',10,1,1,?,500)`)
+    .run(JSON.stringify(['SKU-EXCLUDED']));
+  const first = ledger.evaluateCheckoutRewards({ userId:1, subtotalNgn:5000, items:[
+    {sku:'SKU-EXCLUDED',categoryId:'mobile_legends_global',price:2000,qty:1},
+    {sku:'SKU-OK',categoryId:'mobile_legends_global',price:3000,qty:1}
+  ], couponCode:'WELCOME10', coinsRequested:0 });
+  assert.equal(first.couponDiscount,300);
+  const now = new Date().toISOString();
+  db.prepare(`INSERT INTO coupon_redemptions (coupon_id,user_id,order_id,discount_ngn,status,created_at,updated_at) VALUES (1,1,'used-welcome',300,'used',?,?)`).run(now,now);
+  assert.throws(()=>ledger.evaluateCheckoutRewards({userId:1,subtotalNgn:3000,items:[{sku:'SKU-OK',price:3000,qty:1}],couponCode:'WELCOME10',coinsRequested:0}),/first order only|budget ceiling/);
+  db.prepare(`INSERT INTO orders (order_id,user_id,status,order_total) VALUES ('prior-order',1,'Paid',1000)`).run();
+  assert.throws(()=>ledger.evaluateCheckoutRewards({userId:1,subtotalNgn:3000,items:[{sku:'SKU-OK',price:3000,qty:1}],couponCode:'WELCOME10',coinsRequested:0}),/first order only/);
+  db.close();
+});
