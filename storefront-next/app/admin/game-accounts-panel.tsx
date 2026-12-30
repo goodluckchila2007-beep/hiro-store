@@ -42,12 +42,12 @@ export default function GameAccountsPanel(){
    const [ld,td]=await Promise.all([lr.json().catch(()=>({})),tr.json().catch(()=>({}))]);
    if(!lr.ok||!ld.success)throw new Error(ld.message||'Unable to load marketplace inventory.');
    if(!tr.ok||!td.success)throw new Error(td.message||'Unable to load marketplace transactions.');
-   setListings(ld.listings||[]);setTransactions(td.transactions||[]);
-   if(selected){const fresh=(ld.listings||[]).find((x:Listing)=>x.id===selected.id);if(fresh)setSelected(fresh);}
+   setListings(ld.listings||[]);setTransactions(td.transactions||[]);setSelected(current=>current?((ld.listings||[]).find((x:Listing)=>x.id===current.id)||current):null);
+
   }catch(e){setNotice(e instanceof Error?e.message:'Unable to load marketplace inventory.');}
   finally{setBusy(false);}
- },[selected]);
- useEffect(()=>{refresh();},[]);
+ },[]);
+ useEffect(()=>{refresh();},[refresh]);
  const counts=useMemo(()=>Object.fromEntries(stages.map(s=>[s,listings.filter(l=>stageOf(l,transactions)===s).length])),[listings,transactions]);
  const filtered=useMemo(()=>listings.filter(l=>(stage==='All'||stageOf(l,transactions)===stage)&&(!query.trim()||[l.publicRef,l.title,l.game,l.sellerName,l.sellerEmail].some(v=>String(v||'').toLowerCase().includes(query.toLowerCase())))),[listings,transactions,stage,query]);
  const related=selected?transactions.filter(t=>Number(t.listingId)===Number(selected.id)):[];
