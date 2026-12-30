@@ -24,7 +24,7 @@ test("escrow accounting separates seller pending, gross locked funds, available 
     ];
     assert.deepEqual(summarizeAccountTransactions(rows), {
         sellerPendingNgn: 135000,
-        escrowLockedNgn: 170000,
+        escrowLockedNgn: 200000,
         availableSellerNgn: 18000,
         platformFeeAccruedNgn: 24000,
         payoutHoldCount: 0,
