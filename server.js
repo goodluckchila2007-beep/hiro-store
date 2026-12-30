@@ -863,6 +863,18 @@ db.exec(`
         created_at TEXT NOT NULL,
         updated_at TEXT NOT NULL
     );
+// Additive promotion safeguards: first-order eligibility, SKU exclusions and per-campaign budget.
+for (const [column, definition] of Object.entries({
+    first_order_only: "INTEGER NOT NULL DEFAULT 0",
+    excluded_skus_json: "TEXT NOT NULL DEFAULT '[]'",
+    budget_limit_ngn: "INTEGER NOT NULL DEFAULT 0"
+})) {
+    try { db.exec(`ALTER TABLE coupons ADD COLUMN ${column} ${definition}`); }
+    catch (error) {
+        if (!String(error.message).toLowerCase().includes("duplicate column")) throw error;
+    }
+}
+
     CREATE TABLE IF NOT EXISTS coupon_redemptions (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         coupon_id INTEGER NOT NULL,
@@ -4090,6 +4102,7 @@ app.patch("/api/admin/orders/:orderId/status", requireAdmin, (req, res) => {
    ADMIN — COUPON CAMPAIGNS
 ========================================================= */
 app.get("/api/admin/coupons", requireAdmin, (req, res) => {
+    db.prepare("UPDATE coupons SET active=0,updated_at=? WHERE active=1 AND ends_at IS NOT NULL AND ends_at<=?").run(new Date().toISOString(),new Date().toISOString());
     const coupons = db.prepare(`SELECT c.*, COUNT(cr.id) AS redemption_count,
         COALESCE(SUM(CASE WHEN cr.status = 'used' THEN cr.discount_ngn ELSE 0 END), 0) AS redeemed_discount_ngn
         FROM coupons c LEFT JOIN coupon_redemptions cr ON cr.coupon_id = c.id
@@ -4097,7 +4110,7 @@ app.get("/api/admin/coupons", requireAdmin, (req, res) => {
             id: coupon.id, code: coupon.code, discountType: coupon.discount_type, discountValue: coupon.discount_value,
             minOrderNgn: coupon.min_order_ngn, maxDiscountNgn: coupon.max_discount_ngn, startsAt: coupon.starts_at,
             endsAt: coupon.ends_at, usageLimit: coupon.usage_limit, perUserLimit: coupon.per_user_limit,
-            eligibleCategories: JSON.parse(coupon.eligible_categories_json || "[]"), active: Boolean(coupon.active),
+            eligibleCategories: JSON.parse(coupon.eligible_categories_json || "[]"), excludedSkus: JSON.parse(coupon.excluded_skus_json || "[]"), firstOrderOnly: Boolean(coupon.first_order_only), budgetLimitNgn: Number(coupon.budget_limit_ngn||0), active: Boolean(coupon.active),
             redemptionCount: coupon.redemption_count, redeemedDiscountNgn: coupon.redeemed_discount_ngn
         }));
     return res.json({ success: true, coupons });
@@ -4113,17 +4126,20 @@ app.post("/api/admin/coupons", requireAdmin, (req, res) => {
         const maxDiscountNgn = Number(body.maxDiscountNgn || 0);
         const usageLimit = Number(body.usageLimit || 0);
         const perUserLimit = Number(body.perUserLimit || 0);
+        const budgetLimitNgn = Number(body.budgetLimitNgn || 0);
+        const excludedSkus = Array.isArray(body.excludedSkus) ? [...new Set(body.excludedSkus.map(value=>String(value).trim()).filter(Boolean))] : [];
+        const firstOrderOnly = body.firstOrderOnly === true;
         const eligibleCategories = Array.isArray(body.eligibleCategories) ? body.eligibleCategories : [];
         const startsAt = body.startsAt ? new Date(body.startsAt).toISOString() : null;
         const endsAt = body.endsAt ? new Date(body.endsAt).toISOString() : null;
         if (!/^[A-Z0-9_-]{3,32}$/.test(code)) return res.status(400).json({ success: false, message: "Coupon code must be 3–32 letters, numbers, hyphens or underscores." });
         if (!['percent', 'fixed'].includes(discountType) || !Number.isFinite(discountValue) || discountValue <= 0 || (discountType === 'percent' && discountValue > 100)) return res.status(400).json({ success: false, message: "Enter a valid percentage or fixed discount." });
-        if (![minOrderNgn, maxDiscountNgn, usageLimit, perUserLimit].every(value => Number.isSafeInteger(value) && value >= 0)) return res.status(400).json({ success: false, message: "Coupon limits and minimum spend must be non-negative whole naira values." });
+        if (![minOrderNgn, maxDiscountNgn, usageLimit, perUserLimit, budgetLimitNgn].every(value => Number.isSafeInteger(value) && value >= 0)) return res.status(400).json({ success: false, message: "Coupon limits and minimum spend must be non-negative whole naira values." });
         if (eligibleCategories.some(id => !getCategory(id))) return res.status(400).json({ success: false, message: "One or more selected game categories are not enabled." });
         if (startsAt && endsAt && new Date(endsAt) <= new Date(startsAt)) return res.status(400).json({ success: false, message: "Coupon end date must be after its start date." });
         const now = new Date().toISOString();
         const result = db.prepare(`INSERT INTO coupons (code, discount_type, discount_value, min_order_ngn, max_discount_ngn, starts_at, ends_at, usage_limit, per_user_limit, eligible_categories_json, active, created_at, updated_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(code, discountType, discountValue, minOrderNgn, maxDiscountNgn, startsAt, endsAt, usageLimit, perUserLimit, JSON.stringify(eligibleCategories), body.active === false ? 0 : 1, now, now);
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(code, discountType, discountValue, minOrderNgn, maxDiscountNgn, startsAt, endsAt, usageLimit, perUserLimit, JSON.stringify(eligibleCategories), body.active === false ? 0 : 1, now, now, firstOrderOnly ? 1 : 0, JSON.stringify(excludedSkus), budgetLimitNgn);
         return res.status(201).json({ success: true, couponId: result.lastInsertRowid, message: "Coupon campaign created." });
     } catch (error) {
         if (String(error.message).includes("UNIQUE constraint failed")) return res.status(409).json({ success: false, message: "That coupon code already exists." });
