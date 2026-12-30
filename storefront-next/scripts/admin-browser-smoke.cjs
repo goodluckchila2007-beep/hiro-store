@@ -46,6 +46,7 @@ function mockResponse(pathname) {
   if (pathname.startsWith('/api/admin/overview-revenue')) {
     return { success: true, usdNgnRate: 1500, revenue: { topupRevenueNgn: 45000, accountMarketplaceFeeNgn: 8500, resellerMarginNgn: 12000, uncostedUnits: 0 } };
   }
+  if (pathname === '/api/admin/game-account-transactions') return { success: true, accounting: { sellerPendingNgn: 15000, escrowLockedNgn: 20000, availableSellerNgn: 9000, platformFeeAccruedNgn: 2000, payoutHoldCount: 1, payoutHoldNgn: 4000 }, transactions: [{ id: 12, publicRef: 'HIRO-TXN-0000012', listingId: 11, listingTitle: 'QA account', game: 'Mobile Legends', salePriceNgn: 20000, platformFeeNgn: 2000, sellerPayoutNgn: 18000, status: 'final_approved', refundStatus: 'none', buyer: { name: 'QA Buyer', email: 'buyer@example.test' }, seller: { name: 'QA Seller', email: 'seller@example.test' }, sellerBank: { bankName: 'QA Bank', accountName: 'QA Seller', accountLast4: '1234' }, sellerBankVerifiedAt: null, payoutApprovedAt: null, payoutHoldActive: false, events: [] }] };
   if (pathname === '/api/admin/buyer-enquiries') return { success: true, slaMinutes: 15, enquiries: [{ id: 7, listingId: 11, productId: null, message: 'Can this account be transferred?', status: 'new', createdAt: new Date(Date.now() - 25 * 60000).toISOString(), updatedAt: new Date().toISOString(), publicRef: 'HGA-0011', listingTitle: 'QA MLBB account', game: 'Mobile Legends', accountRegion: 'Global', askingPriceNgn: 50000, buyerId: 9, buyerName: 'QA Buyer', buyerEmail: 'buyer@example.test', ageMinutes: 25, responseDueAt: new Date().toISOString(), slaState: 'overdue' }] };
   if (pathname === '/api/admin/orders') return { success: true, orders: [] };
   if (pathname === '/api/admin/payments') return { success: true, payments: [], summary: { total: 0, paid: 0, pending: 0, attention: 0, paidValue: 0 }, webhook: { signatureMode: 'unconfirmed', processed: 0, unprocessed: 0, virtualAccountSupported: false } };
@@ -74,7 +75,8 @@ async function main() {
       { name: 'Orders & fulfilment', heading: 'Orders & fulfilment', content: 'Order queue' },
       { name: 'Payments & reconciliation', heading: 'Payments & reconciliation', content: 'Monnify receipts' },
       { name: 'Game accounts', heading: 'Game accounts', content: 'Marketplace listings' },
-      { name: 'Buyer enquiries', heading: 'Buyer enquiries', content: 'Enquiry queue' }
+      { name: 'Buyer enquiries', heading: 'Buyer enquiries', content: 'Enquiry queue' },
+      { name: 'Account transactions & payouts', heading: 'Account transactions & payouts', content: 'Escrow-locked funds' }
     ];
     for (const width of [1440, 768, 390]) {
       await page.setViewportSize({ width, height: 1000 });
@@ -117,7 +119,7 @@ async function main() {
           throw new Error('Horizontal page overflow in ' + section.name + ' at ' + width + 'px: document ' + metrics.document + 'px.');
         }
         if (!metrics.font.toLowerCase().includes('inter')) throw new Error('Inter typography not applied in ' + section.name + ' at ' + width + 'px.');
-        if (metrics.navCount !== 6) throw new Error('Expected six admin sections including Buyer Enquiries; found ' + metrics.navCount + ' items.');
+        if (metrics.navCount !== 7) throw new Error('Expected seven admin sections including Buyer Enquiries and Account Transactions; found ' + metrics.navCount + ' items.');
         if (section.name === 'Overview' && metrics.statText !== 'rgb(23, 43, 77)') {
           throw new Error('Overview KPI text lacks contrast at ' + width + 'px: ' + metrics.statText);
         }
