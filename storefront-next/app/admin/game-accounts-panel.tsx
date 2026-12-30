@@ -52,7 +52,7 @@ export default function GameAccountsPanel(){
  const filtered=useMemo(()=>listings.filter(l=>(stage==='All'||stageOf(l,transactions)===stage)&&(!query.trim()||[l.publicRef,l.title,l.game,l.sellerName,l.sellerEmail].some(v=>String(v||'').toLowerCase().includes(query.toLowerCase())))),[listings,transactions,stage,query]);
  const related=selected?transactions.filter(t=>Number(t.listingId)===Number(selected.id)):[];
 
- function selectListing(l:Listing){setSelected(l);setReason(l.reviewReason||'');setRevealed(null);setCredentials({loginIdentifier:'',password:'',recoveryEmail:'',recoveryPhone:'',recoveryMetadata:''});setVaultReason('');setRevealReason('');setTransactionId(related[0]?.id?String(related[0].id):'');setChecks({
+ function selectListing(l:Listing){setSelected(l);setReason(l.reviewReason||'');setRevealed(null);setCredentials({loginIdentifier:'',password:'',recoveryEmail:'',recoveryPhone:'',recoveryMetadata:''});setVaultReason('');setRevealReason('');const linked=transactions.find(t=>Number(t.listingId)===Number(l.id));setTransactionId(linked?.id?String(linked.id):'');setChecks({
   identityVerified:l.identityVerified,ownershipVerified:l.ownershipVerified,transferPolicyConfirmed:l.transferPolicyConfirmed,rankVerified:l.rankVerified,skinsVerified:l.skinsVerified,screenshotsVerified:l.screenshotsVerified,
   identityEvidenceRef:l.identityEvidenceRef||'',ownershipEvidenceRef:l.ownershipEvidenceRef||'',transferPolicyEvidenceRef:l.transferPolicyEvidenceRef||'',rankEvidenceRef:l.rankEvidenceRef||'',skinEvidenceRef:l.skinEvidenceRef||'',screenshotEvidenceRef:l.screenshotEvidenceRef||''
  });}
@@ -130,7 +130,7 @@ export default function GameAccountsPanel(){
      {revealed&&<div className="hiro-game-vault-revealed"><b>One-time reveal · do not copy to notes or screenshots</b><pre>{JSON.stringify(revealed,null,2)}</pre><button onClick={()=>setRevealed(null)}>Hide credentials now</button></div>}
     </div>
    </div>
-   <h3>Listing audit history</h3><div className="hiro-game-listing-events">{(selected.events||[]).map((ev:any,i:number)=><article key={i}><b>{ev.action}</b><span>{ev.reason||'—'}</span><small>{ev.actorRole} · {new Date(ev.createdAt).toLocaleString()}</small></article>)}</div>
+   <h3>Listing audit history</h3><div className="hiro-game-listing-events">{(selected.events||[]).map((ev:any,i:number)=><article key={'l'+i}><b>{ev.action}</b><span>{ev.reason||'—'}</span><small>{ev.actorRole} · {new Date(ev.createdAt).toLocaleString()}</small></article>)}{(selected as any).vaultEvents?.map((ev:any,i:number)=><article key={'v'+i}><b>Credential vault · {ev.action}</b><span>{ev.purpose||'—'} · {ev.reason}</span><small>{new Date(ev.createdAt).toLocaleString()}</small></article>)}</div>
   </section>}
  </div>;
 }
