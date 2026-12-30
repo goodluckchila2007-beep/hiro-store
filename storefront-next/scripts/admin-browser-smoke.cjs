@@ -71,7 +71,8 @@ async function main() {
       { name: 'Overview', heading: 'Overview', content: 'Gross merchandise value' },
       { name: 'Catalogue & pricing', heading: 'Catalogue & pricing', content: 'QA 5 Diamonds' },
       { name: 'Orders & fulfilment', heading: 'Orders & fulfilment', content: 'Order queue' },
-      { name: 'Payments & reconciliation', heading: 'Payments & reconciliation', content: 'Monnify receipts' }
+      { name: 'Payments & reconciliation', heading: 'Payments & reconciliation', content: 'Monnify receipts' },
+      { name: 'Game accounts', heading: 'Game accounts', content: 'Marketplace listings' }
     ];
     for (const width of [1440, 768, 390]) {
       await page.setViewportSize({ width, height: 1000 });
@@ -114,7 +115,7 @@ async function main() {
           throw new Error('Horizontal page overflow in ' + section.name + ' at ' + width + 'px: document ' + metrics.document + 'px.');
         }
         if (!metrics.font.toLowerCase().includes('inter')) throw new Error('Inter typography not applied in ' + section.name + ' at ' + width + 'px.');
-        if (metrics.navCount !== 4) throw new Error('Expected Overview, Catalogue, Orders and Payments navigation; found ' + metrics.navCount + ' items.');
+        if (metrics.navCount !== 5) throw new Error('Expected Overview, Catalogue, Orders, Payments and Game Accounts navigation; found ' + metrics.navCount + ' items.');
         if (section.name === 'Overview' && metrics.statText !== 'rgb(23, 43, 77)') {
           throw new Error('Overview KPI text lacks contrast at ' + width + 'px: ' + metrics.statText);
         }
