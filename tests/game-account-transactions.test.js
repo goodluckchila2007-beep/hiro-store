@@ -64,6 +64,9 @@ test("transaction schema includes additive fields for manual bank-credit verific
     const columns = db.prepare("PRAGMA table_info(game_account_transactions)").all().map(row => row.name);
     assert.ok(columns.includes("bank_credit_reference"));
     assert.ok(columns.includes("payment_verification_note"));
+    for (const name of ["payout_hold_active","payout_hold_reason","seller_bank_verified_by","seller_bank_verified_at","seller_bank_verified_last4","seller_bank_verification_note","payout_approved_by","payout_approved_at","payout_approval_note","payout_receipt_ref"]) {
+        assert.ok(columns.includes(name), "missing payout control column " + name);
+    }
     // Re-running the schema initializer is safe for an existing database.
     ensureGameAccountTransactionSchema(db);
     db.close();
