@@ -4138,8 +4138,8 @@ app.post("/api/admin/coupons", requireAdmin, (req, res) => {
         if (eligibleCategories.some(id => !getCategory(id))) return res.status(400).json({ success: false, message: "One or more selected game categories are not enabled." });
         if (startsAt && endsAt && new Date(endsAt) <= new Date(startsAt)) return res.status(400).json({ success: false, message: "Coupon end date must be after its start date." });
         const now = new Date().toISOString();
-        const result = db.prepare(`INSERT INTO coupons (code, discount_type, discount_value, min_order_ngn, max_discount_ngn, starts_at, ends_at, usage_limit, per_user_limit, eligible_categories_json, active, created_at, updated_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(code, discountType, discountValue, minOrderNgn, maxDiscountNgn, startsAt, endsAt, usageLimit, perUserLimit, JSON.stringify(eligibleCategories), body.active === false ? 0 : 1, now, now, firstOrderOnly ? 1 : 0, JSON.stringify(excludedSkus), budgetLimitNgn);
+        const result = db.prepare(`INSERT INTO coupons (code, discount_type, discount_value, min_order_ngn, max_discount_ngn, starts_at, ends_at, usage_limit, per_user_limit, eligible_categories_json, active, created_at, updated_at, first_order_only, excluded_skus_json, budget_limit_ngn)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(code, discountType, discountValue, minOrderNgn, maxDiscountNgn, startsAt, endsAt, usageLimit, perUserLimit, JSON.stringify(eligibleCategories), body.active === false ? 0 : 1, now, now, firstOrderOnly ? 1 : 0, JSON.stringify(excludedSkus), budgetLimitNgn);
         return res.status(201).json({ success: true, couponId: result.lastInsertRowid, message: "Coupon campaign created." });
     } catch (error) {
         if (String(error.message).includes("UNIQUE constraint failed")) return res.status(409).json({ success: false, message: "That coupon code already exists." });
