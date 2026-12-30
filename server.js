@@ -863,18 +863,6 @@ db.exec(`
         created_at TEXT NOT NULL,
         updated_at TEXT NOT NULL
     );
-// Additive promotion safeguards: first-order eligibility, SKU exclusions and per-campaign budget.
-for (const [column, definition] of Object.entries({
-    first_order_only: "INTEGER NOT NULL DEFAULT 0",
-    excluded_skus_json: "TEXT NOT NULL DEFAULT '[]'",
-    budget_limit_ngn: "INTEGER NOT NULL DEFAULT 0"
-})) {
-    try { db.exec(`ALTER TABLE coupons ADD COLUMN ${column} ${definition}`); }
-    catch (error) {
-        if (!String(error.message).toLowerCase().includes("duplicate column")) throw error;
-    }
-}
-
     CREATE TABLE IF NOT EXISTS coupon_redemptions (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         coupon_id INTEGER NOT NULL,
@@ -915,6 +903,18 @@ for (const [column, definition] of Object.entries({
     CREATE INDEX IF NOT EXISTS idx_coin_transactions_user ON coin_transactions(user_id, created_at DESC);
     CREATE INDEX IF NOT EXISTS idx_coupon_redemptions_user ON coupon_redemptions(user_id, coupon_id, status);
 `);
+
+// Additive promotion safeguards: first-order eligibility, SKU exclusions and per-campaign budget.
+for (const [column, definition] of Object.entries({
+    first_order_only: "INTEGER NOT NULL DEFAULT 0",
+    excluded_skus_json: "TEXT NOT NULL DEFAULT '[]'",
+    budget_limit_ngn: "INTEGER NOT NULL DEFAULT 0"
+})) {
+    try { db.exec(`ALTER TABLE coupons ADD COLUMN ${column} ${definition}`); }
+    catch (error) {
+        if (!String(error.message).toLowerCase().includes("duplicate column")) throw error;
+    }
+}
 
 const rewardSettingDefaults = {
     coins_enabled: "0",
