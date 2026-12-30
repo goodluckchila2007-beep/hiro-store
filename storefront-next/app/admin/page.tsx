@@ -7,8 +7,9 @@ import {apiFetch} from '@/lib/api-client';
 import {useToast} from '@/components/ui/toast-provider';
 import CataloguePanel from './catalogue-panel';
 import OrdersPanel from './orders-panel';
+import PaymentsPanel from './payments-panel';
 
-type Section='overview'|'catalogue'|'orders';
+type Section='overview'|'catalogue'|'orders'|'payments';
 const formatOverviewMoney=(n:number|null|undefined,currency:string,rate:number|null|undefined)=>{
  if(n==null)return '—';
  if(currency==='USD'&&(!rate||rate<=0))return 'Set USD/NGN rate';
@@ -141,6 +142,7 @@ export default function AdminDashboardPage(){
     <button type="button" className={section==='overview'?'active':''} onClick={()=>setSection('overview')}><span>▦</span>Overview</button>
     <button type="button" className={section==='catalogue'?'active':''} onClick={()=>setSection('catalogue')}><span>◇</span>Catalogue &amp; pricing</button>
     <button type="button" className={section==='orders'?'active':''} onClick={()=>setSection('orders')}><span>⇄</span>Orders &amp; fulfilment</button>
+    <button type="button" className={section==='payments'?'active':''} onClick={()=>setSection('payments')}><span>₦</span>Payments &amp; reconciliation</button>
    </nav>
    <div className="hiro-admin-navfoot">Nexus production only</div>
   </aside>
@@ -204,7 +206,7 @@ export default function AdminDashboardPage(){
       <span>Default currency: {defaultCurrency}. Choose USD or NGN above, then save to make it the default.</span>
      </div>
     </section>
-   </div>:section==='catalogue'?<CataloguePanel products={products} usdNgnRate={usdNgnRate} notice={notice} onRefresh={()=>load('catalogue')} onNotice={setNotice}/>:<OrdersPanel/>}
+   </div>:section==='catalogue'?<CataloguePanel products={products} usdNgnRate={usdNgnRate} notice={notice} onRefresh={()=>load('catalogue')} onNotice={setNotice}/>:section==='orders'?<OrdersPanel/>:<PaymentsPanel/>}
   </section>
  </main>;
 }
