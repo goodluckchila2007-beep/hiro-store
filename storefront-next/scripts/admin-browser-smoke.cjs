@@ -46,6 +46,7 @@ function mockResponse(pathname) {
   if (pathname.startsWith('/api/admin/overview-revenue')) {
     return { success: true, usdNgnRate: 1500, revenue: { topupRevenueNgn: 45000, accountMarketplaceFeeNgn: 8500, resellerMarginNgn: 12000, uncostedUnits: 0 } };
   }
+  if (pathname === '/api/admin/buyer-enquiries') return { success: true, slaMinutes: 15, enquiries: [{ id: 7, listingId: 11, productId: null, message: 'Can this account be transferred?', status: 'new', createdAt: new Date(Date.now() - 25 * 60000).toISOString(), updatedAt: new Date().toISOString(), publicRef: 'HGA-0011', listingTitle: 'QA MLBB account', game: 'Mobile Legends', accountRegion: 'Global', askingPriceNgn: 50000, buyerId: 9, buyerName: 'QA Buyer', buyerEmail: 'buyer@example.test', ageMinutes: 25, responseDueAt: new Date().toISOString(), slaState: 'overdue' }] };
   if (pathname === '/api/admin/orders') return { success: true, orders: [] };
   if (pathname === '/api/admin/payments') return { success: true, payments: [], summary: { total: 0, paid: 0, pending: 0, attention: 0, paidValue: 0 }, webhook: { signatureMode: 'unconfirmed', processed: 0, unprocessed: 0, virtualAccountSupported: false } };
   if (pathname === '/api/admin/command-center') {
@@ -72,7 +73,8 @@ async function main() {
       { name: 'Catalogue & pricing', heading: 'Catalogue & pricing', content: 'QA 5 Diamonds' },
       { name: 'Orders & fulfilment', heading: 'Orders & fulfilment', content: 'Order queue' },
       { name: 'Payments & reconciliation', heading: 'Payments & reconciliation', content: 'Monnify receipts' },
-      { name: 'Game accounts', heading: 'Game accounts', content: 'Marketplace listings' }
+      { name: 'Game accounts', heading: 'Game accounts', content: 'Marketplace listings' },
+      { name: 'Buyer enquiries', heading: 'Buyer enquiries', content: 'Enquiry queue' }
     ];
     for (const width of [1440, 768, 390]) {
       await page.setViewportSize({ width, height: 1000 });
