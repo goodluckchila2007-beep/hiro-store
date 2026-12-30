@@ -1973,6 +1973,7 @@ app.post("/api/admin/logout", requireAdmin, (req, res) => {
 
 
 require("./lib/game-account-transaction-routes").mountGameAccountTransactionRoutes(app, db, requireAdmin, getSetting);
+require("./lib/buyer-enquiry-routes").mountBuyerEnquiryRoutes(app, db, requireAdmin, getSetting);
 mountGameAccountVaultRoutes(app, db, requireAdmin);
 migrateSellerBankDetails(db);
 const gameAccountExpiryTimer = setInterval(() => {
