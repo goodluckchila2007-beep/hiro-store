@@ -1562,6 +1562,15 @@ function requireLogin(req, res, next) {
     if (!req.session || !req.session.userId) {
         return res.status(401).json({ success: false, authenticated: false, message: "You must be logged in to access this." });
     }
+    const user = db.prepare("SELECT role, banned FROM users WHERE id = ?").get(req.session.userId);
+    if (!user) {
+        req.session.destroy(() => {});
+        return res.status(401).json({ success:false, authenticated:false, message:"Account no longer exists." });
+    }
+    if (user.role === "customer" && Number(user.banned) === 1) {
+        req.session.destroy(() => {});
+        return res.status(403).json({ success:false, authenticated:false, message:"This account is currently restricted. Contact HIRO STORE support." });
+    }
     next();
 }
 
