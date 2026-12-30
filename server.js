@@ -2114,7 +2114,8 @@ app.get("/api/admin/game-account-listings", requireAdmin, (req, res) => {
             hasVaultedCredentials: Boolean(db.prepare("SELECT 1 FROM game_account_credential_vault WHERE listing_id = ?").get(row.id)),
             status: row.status, reviewReason: row.review_reason, createdAt: row.created_at,
             reviewedAt: row.reviewed_at, reviewedBy: row.reviewed_by,
-            events: db.prepare("SELECT actor_role AS actorRole, action, reason, created_at AS createdAt FROM game_account_listing_events WHERE listing_id = ? ORDER BY created_at ASC, id ASC").all(row.id)
+            events: db.prepare("SELECT actor_role AS actorRole, action, reason, created_at AS createdAt FROM game_account_listing_events WHERE listing_id = ? ORDER BY created_at ASC, id ASC").all(row.id),
+            vaultEvents: db.prepare("SELECT action, purpose, reason, created_at AS createdAt FROM game_account_credential_vault_events WHERE listing_id = ? ORDER BY created_at DESC LIMIT 20").all(row.id)
         })) });
     } catch (error) {
         logger.error("Admin game account listings error:", error.message);
@@ -2161,7 +2162,7 @@ app.patch("/api/admin/game-account-listings/:id", requireAdmin, (req, res) => {
             });
             if (!approval.allowed) return res.status(409).json({
                 success: false,
-                message: "Approval blocked. Complete all three checks and record a reference for each: " + approval.missing.join(", ") + "."
+                message: "Approval blocked. Complete all six checks and record an evidence reference for each: " + approval.missing.join(", ") + "."
             });
         }
         if (status === "sold" && !["approved", "reserved"].includes(listing.status)) return res.status(409).json({ success: false, message: "Only approved or reserved listings can be marked sold." });
