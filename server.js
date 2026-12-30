@@ -1380,13 +1380,17 @@ app.post("/login", authLimiter, async (req, res) => {
         if (!cleanEmail || !cleanPassword) return res.status(400).json({ success: false, message: "Email and password are required." });
 
         const user = db.prepare(`
-            SELECT id, name, email, phone, password_hash, role, created_at, email_verified FROM users WHERE email = ?
+            SELECT id, name, email, phone, password_hash, role, created_at, email_verified, banned FROM users WHERE email = ?
         `).get(cleanEmail);
 
         if (!user) return res.status(401).json({ success: false, message: "Invalid email or password." });
 
         const passwordCorrect = await bcrypt.compare(cleanPassword, user.password_hash);
         if (!passwordCorrect) return res.status(401).json({ success: false, message: "Invalid email or password." });
+
+        if (user.role === "customer" && Number(user.banned) === 1) {
+            return res.status(403).json({ success: false, message: "This account is currently restricted. Contact HIRO STORE support." });
+        }
 
         if (!user.email_verified) {
             return res.status(403).json({
@@ -1450,9 +1454,9 @@ app.get("/me", (req, res) => {
     try {
         if (!req.session.userId) return res.status(401).json({ success: false, authenticated: false, message: "Not logged in." });
 
-        const user = db.prepare(`SELECT id, name, email, phone, role, avatar, created_at FROM users WHERE id = ?`).get(req.session.userId);
+        const user = db.prepare(`SELECT id, name, email, phone, role, avatar, created_at, banned FROM users WHERE id = ?`).get(req.session.userId);
 
-        if (!user) {
+        if (!user || (user.role === "customer" && Number(user.banned) === 1)) {
             req.session.destroy(() => { });
             return res.status(401).json({ success: false, authenticated: false, message: "Account no longer exists." });
         }
@@ -5372,12 +5376,19 @@ function requireCustomerFeature(feature) {
         }
 
         const setting = db.prepare(`
-            SELECT enabled
-            FROM customer_feature_access
-            WHERE user_id = ? AND feature = ?
-        `).get(req.session.userId, feature);
+            SELECT cfa.enabled, u.banned, u.wallet_frozen
+            FROM users u LEFT JOIN customer_feature_access cfa
+              ON cfa.user_id=u.id AND cfa.feature=?
+            WHERE u.id = ?
+        `).get(feature, req.session.userId);
 
-        if (setting && Number(setting.enabled) !== 1) {
+        if (setting && Number(setting.banned) === 1) {
+            return res.status(403).json({ success:false, message:"This account is currently restricted." });
+        }
+        if (feature === "hiro_coins" && setting && Number(setting.wallet_frozen) === 1) {
+            return res.status(403).json({ success:false, walletFrozen:true, message:"HIRO Coin wallet activity is temporarily frozen. Contact support." });
+        }
+        if (setting && setting.enabled !== null && Number(setting.enabled) !== 1) {
             return res.status(403).json({
                 success: false,
                 featureDisabled: true,
@@ -5759,7 +5770,7 @@ app.get("/api/admin/customers", requireAdmin, (req, res) => {
             SELECT u.id,u.name,u.email,u.phone,u.role,u.email_verified,u.created_at,
                 u.wallet_frozen,u.banned,u.shadow_banned,u.customer_tier,u.customer_control_reason,
                 COUNT(DISTINCT o.id) AS order_count,
-                COALESCE(SUM(DISTINCT CASE WHEN o.status NOT IN ('Failed','Cancelled','Refunded') THEN
+                COALESCE(SUM(CASE WHEN o.status NOT IN ('Failed','Cancelled','Refunded') THEN
                     CASE WHEN o.amount_charged > 0 THEN o.amount_charged / 100.0 ELSE COALESCE(o.order_total,o.amount,0) END
                     ELSE 0 END),0) AS total_spending,
                 SUM(CASE WHEN LOWER(o.status)='refunded' THEN 1 ELSE 0 END) AS refunded_orders,
