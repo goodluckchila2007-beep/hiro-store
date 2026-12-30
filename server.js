@@ -5286,6 +5286,20 @@ db.exec(`
     );
 `);
 
+// Customer controls and tier are additive; existing customer access remains unchanged.
+for (const [column, definition] of Object.entries({
+    wallet_frozen: "INTEGER NOT NULL DEFAULT 0",
+    banned: "INTEGER NOT NULL DEFAULT 0",
+    shadow_banned: "INTEGER NOT NULL DEFAULT 0",
+    customer_tier: "TEXT NOT NULL DEFAULT 'Standard'",
+    customer_control_reason: "TEXT"
+})) {
+    try { db.exec(`ALTER TABLE users ADD COLUMN ${column} ${definition}`); }
+    catch (error) {
+        if (!String(error.message).toLowerCase().includes("duplicate column")) throw error;
+    }
+}
+
 const HIRO_CUSTOMER_FEATURES = [
     "wishlist",
     "game_accounts",
@@ -5742,44 +5756,61 @@ app.post("/api/admin/customers/:userId/send-password-reset", requireAdmin, async
 app.get("/api/admin/customers", requireAdmin, (req, res) => {
     try {
         const customers = db.prepare(`
-            SELECT
-                u.id,
-                u.name,
-                u.email,
-                u.phone,
-                u.role,
-                u.email_verified,
-                u.created_at,
-                COUNT(o.id) AS order_count,
-                COALESCE(SUM(CASE WHEN o.status NOT IN ('Failed', 'Cancelled', 'Refunded') THEN o.amount_charged / 100.0 ELSE 0 END), 0) AS total_spending,
-                MAX(o.created_at) AS last_order
-            FROM users u
-            LEFT JOIN orders o ON o.user_id = u.id
-            WHERE u.role = 'customer'
-            GROUP BY u.id
-            ORDER BY u.created_at DESC
+            SELECT u.id,u.name,u.email,u.phone,u.role,u.email_verified,u.created_at,
+                u.wallet_frozen,u.banned,u.shadow_banned,u.customer_tier,u.customer_control_reason,
+                COUNT(DISTINCT o.id) AS order_count,
+                COALESCE(SUM(DISTINCT CASE WHEN o.status NOT IN ('Failed','Cancelled','Refunded') THEN
+                    CASE WHEN o.amount_charged > 0 THEN o.amount_charged / 100.0 ELSE COALESCE(o.order_total,o.amount,0) END
+                    ELSE 0 END),0) AS total_spending,
+                SUM(CASE WHEN LOWER(o.status)='refunded' THEN 1 ELSE 0 END) AS refunded_orders,
+                MAX(o.created_at) AS last_order,
+                COALESCE((SELECT SUM(ct.amount) FROM coin_transactions ct WHERE ct.user_id=u.id),0) AS hiro_coin_balance,
+                (SELECT COUNT(*) FROM game_account_transactions gat WHERE gat.buyer_user_id=u.id AND gat.status='disputed') AS disputes
+            FROM users u LEFT JOIN orders o ON o.user_id=u.id
+            WHERE u.role='customer'
+            GROUP BY u.id ORDER BY u.created_at DESC
         `).all();
-
-        return res.json({
-            success: true,
-            customers: customers.map(customer => ({
-                id: customer.id,
-                name: customer.name,
-                email: customer.email,
-                phone: customer.phone,
-                role: customer.role,
-                orderCount: Number(customer.order_count || 0),
-                totalSpending: Number(customer.total_spending || 0),
-                lastOrder: customer.last_order,
-                createdAt: customer.created_at,
-                status: Number(customer.email_verified) === 1 ? "Verified" : "Unverified",
-                emailVerified: Boolean(customer.email_verified)
-            }))
-        });
-    } catch (error) {
-        console.error("Could not load admin customers:", error);
-        return res.status(500).json({ success: false, message: "Unable to load customers." });
+        return res.json({success:true,customers:customers.map(customer=>({
+            id:customer.id,name:customer.name,email:customer.email,phone:customer.phone,role:customer.role,
+            orderCount:Number(customer.order_count||0),totalSpending:Number(customer.total_spending||0),
+            refundedOrders:Number(customer.refunded_orders||0),disputes:Number(customer.disputes||0),
+            refundDisputeRatio:Number(customer.order_count||0)?(Number(customer.refunded_orders||0)+Number(customer.disputes||0))/Number(customer.order_count):0,
+            hiroCoinBalance:Number(customer.hiro_coin_balance||0),walletFrozen:Boolean(customer.wallet_frozen),
+            banned:Boolean(customer.banned),shadowBanned:Boolean(customer.shadow_banned),
+            tier:customer.customer_tier||"Standard",controlReason:customer.customer_control_reason||null,
+            linkedVirtualAccount:null,virtualAccountStatus:"not_connected",
+            lastOrder:customer.last_order,createdAt:customer.created_at,
+            status:Number(customer.email_verified)===1?"Verified":"Unverified",emailVerified:Boolean(customer.email_verified)
+        }))});
+    } catch(error) {
+        console.error("Could not load admin customers:",error);
+        return res.status(500).json({success:false,message:"Unable to load customers."});
     }
+});
+
+// Customer wallet and access controls. Every change is reasoned and audit logged.
+app.patch("/api/admin/customers/:userId/controls", requireAdmin, (req,res) => {
+    try {
+        const customer=hiroAdminCustomerId(req,res); if(!customer)return;
+        const action=String(req.body?.action||"");
+        const reason=String(req.body?.reason||"").trim().slice(0,500);
+        if(reason.length<10)return res.status(400).json({success:false,message:"Provide an audit reason of at least 10 characters."});
+        const allowed=["freeze_wallet","unfreeze_wallet","ban","unban","shadow_ban","remove_shadow_ban","set_tier"];
+        if(!allowed.includes(action))return res.status(400).json({success:false,message:"Unsupported customer control."});
+        if(action==="set_tier"){
+            const tier=String(req.body?.tier||"").trim();
+            if(!["Standard","Silver","Gold","Platinum","VIP"].includes(tier))return res.status(400).json({success:false,message:"Choose a supported customer tier."});
+            db.prepare("UPDATE users SET customer_tier=?,customer_control_reason=? WHERE id=?").run(tier,reason,customer.id);
+            hiroCustomerAudit(req,customer.id,"tier_changed",{tier,reason});
+        } else {
+            const column=action.includes("wallet")?"wallet_frozen":action.includes("shadow")?"shadow_banned":"banned";
+            const enabled=["freeze_wallet","ban","shadow_ban"].includes(action)?1:0;
+            db.prepare(`UPDATE users SET ${column}=?,customer_control_reason=? WHERE id=?`).run(enabled,reason,customer.id);
+            hiroCustomerAudit(req,customer.id,action,{enabled:Boolean(enabled),reason});
+        }
+        const updated=db.prepare("SELECT wallet_frozen,banned,shadow_banned,customer_tier,customer_control_reason FROM users WHERE id=?").get(customer.id);
+        return res.json({success:true,controls:{walletFrozen:Boolean(updated.wallet_frozen),banned:Boolean(updated.banned),shadowBanned:Boolean(updated.shadow_banned),tier:updated.customer_tier,reason:updated.customer_control_reason}});
+    } catch(error){console.error("Customer controls error:",error);return res.status(500).json({success:false,message:"Unable to update customer controls."});}
 });
 
 /* =========================================================
