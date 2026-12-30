@@ -8,8 +8,9 @@ import {useToast} from '@/components/ui/toast-provider';
 import CataloguePanel from './catalogue-panel';
 import OrdersPanel from './orders-panel';
 import PaymentsPanel from './payments-panel';
+import GameAccountsPanel from './game-accounts-panel';
 
-type Section='overview'|'catalogue'|'orders'|'payments';
+type Section='overview'|'catalogue'|'orders'|'payments'|'gameAccounts';
 const formatOverviewMoney=(n:number|null|undefined,currency:string,rate:number|null|undefined)=>{
  if(n==null)return '—';
  if(currency==='USD'&&(!rate||rate<=0))return 'Set USD/NGN rate';
@@ -31,7 +32,7 @@ export default function AdminDashboardPage(){
  const load=useCallback(async(target:Section)=>{
   setLoading(true);setNotice('');
   try{
-   if(target==='orders'){setLoading(false);return;}
+   if(target==='orders'||target==='gameAccounts'){setLoading(false);return;}
   const url=target==='overview'?'/api/admin/analytics':'/api/admin/catalogue';
    const response=await apiFetch(url,{credentials:'include',headers:{Accept:'application/json'}});
    const data=await response.json().catch(()=>({}));
@@ -143,6 +144,7 @@ export default function AdminDashboardPage(){
     <button type="button" className={section==='catalogue'?'active':''} onClick={()=>setSection('catalogue')}><span>◇</span>Catalogue &amp; pricing</button>
     <button type="button" className={section==='orders'?'active':''} onClick={()=>setSection('orders')}><span>⇄</span>Orders &amp; fulfilment</button>
     <button type="button" className={section==='payments'?'active':''} onClick={()=>setSection('payments')}><span>₦</span>Payments &amp; reconciliation</button>
+    <button type="button" className={section==='gameAccounts'?'active':''} onClick={()=>setSection('gameAccounts')}><span>◎</span>Game accounts</button>
    </nav>
    <div className="hiro-admin-navfoot">Nexus production only</div>
   </aside>
@@ -158,7 +160,7 @@ export default function AdminDashboardPage(){
      }}>Sign out</button>
     </div>
    </header>
-   {section==='overview'?<div className="hiro-admin-content">
+   {section==='gameAccounts'?<GameAccountsPanel/>:section==='overview'?<div className="hiro-admin-content">
     <div className="hiro-admin-heading"><div><p className="hiro-admin-kicker">CONTROL CENTRE</p><h1>Overview</h1><p>Your HIRO STORE business at a glance.</p></div></div>
     {notice&&<div className="hiro-admin-notice" role="status">{notice}<button onClick={()=>setNotice('')}>Dismiss</button></div>}
     {(loading||nexusBalanceLoading)&&<p className="hiro-admin-muted">Loading live overview data…</p>}
