@@ -117,7 +117,7 @@ async function main() {
           throw new Error('Horizontal page overflow in ' + section.name + ' at ' + width + 'px: document ' + metrics.document + 'px.');
         }
         if (!metrics.font.toLowerCase().includes('inter')) throw new Error('Inter typography not applied in ' + section.name + ' at ' + width + 'px.');
-        if (metrics.navCount !== 5) throw new Error('Expected Overview, Catalogue, Orders, Payments and Game Accounts navigation; found ' + metrics.navCount + ' items.');
+        if (metrics.navCount !== 6) throw new Error('Expected six admin sections including Buyer Enquiries; found ' + metrics.navCount + ' items.');
         if (section.name === 'Overview' && metrics.statText !== 'rgb(23, 43, 77)') {
           throw new Error('Overview KPI text lacks contrast at ' + width + 'px: ' + metrics.statText);
         }
