@@ -10,7 +10,7 @@ function fixture() {
     CREATE TABLE users (id INTEGER PRIMARY KEY, role TEXT NOT NULL DEFAULT 'customer');
     CREATE TABLE orders (order_id TEXT PRIMARY KEY, user_id INTEGER, status TEXT, order_total INTEGER, coins_earned INTEGER DEFAULT 0);
     CREATE TABLE order_items (id INTEGER PRIMARY KEY, order_id TEXT, fulfillment_status TEXT);
-    CREATE TABLE coupons (id INTEGER PRIMARY KEY, code TEXT UNIQUE, discount_type TEXT, discount_value REAL, min_order_ngn INTEGER DEFAULT 0, max_discount_ngn INTEGER DEFAULT 0, starts_at TEXT, ends_at TEXT, usage_limit INTEGER DEFAULT 0, per_user_limit INTEGER DEFAULT 0, eligible_categories_json TEXT DEFAULT '[]', active INTEGER DEFAULT 1);
+    CREATE TABLE coupons (id INTEGER PRIMARY KEY, code TEXT UNIQUE, discount_type TEXT, discount_value REAL, min_order_ngn INTEGER DEFAULT 0, max_discount_ngn INTEGER DEFAULT 0, starts_at TEXT, ends_at TEXT, usage_limit INTEGER DEFAULT 0, per_user_limit INTEGER DEFAULT 0, eligible_categories_json TEXT DEFAULT '[]', active INTEGER DEFAULT 1, first_order_only INTEGER DEFAULT 0, excluded_skus_json TEXT DEFAULT '[]', budget_limit_ngn INTEGER DEFAULT 0);
     CREATE TABLE coupon_redemptions (id INTEGER PRIMARY KEY AUTOINCREMENT, coupon_id INTEGER, user_id INTEGER, order_id TEXT UNIQUE, discount_ngn INTEGER, status TEXT, created_at TEXT, updated_at TEXT);
     CREATE TABLE coin_transactions (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER, order_id TEXT, amount INTEGER, kind TEXT, description TEXT, source_key TEXT UNIQUE, created_at TEXT);
     CREATE TABLE coin_reservations (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER, order_id TEXT UNIQUE, coins INTEGER, discount_ngn INTEGER, status TEXT, created_at TEXT, updated_at TEXT);
