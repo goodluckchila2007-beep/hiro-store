@@ -13,6 +13,7 @@ const { NexusClient, verifyNexusWebhook } = require("./lib/nexus-client");
 const { ensureSupportSchema } = require("./lib/support-store");
 const { createAuthToken, hashAuthToken, consumeAuthToken } = require("./lib/auth-token-utils");
 const { normalizeEvidenceReference, evaluateListingApproval } = require("./lib/game-account-review");
+const { mountGameAccountVaultRoutes } = require("./lib/game-account-vault");
 const { ensureGameAccountSchema, listPublicGameAccountListings, createGameAccountEnquiry } = require("./lib/game-account-store");
 const { getCategory, normalizePlayerFields } = require("./lib/game-categories");
 const { ensureNexusOrderSchema, recordNexusWebhook, applyNexusOrderSnapshot } = require("./lib/nexus-order-store");
@@ -1972,6 +1973,7 @@ app.post("/api/admin/logout", requireAdmin, (req, res) => {
 
 
 require("./lib/game-account-transaction-routes").mountGameAccountTransactionRoutes(app, db, requireAdmin, getSetting);
+mountGameAccountVaultRoutes(app, db, requireAdmin);
 migrateSellerBankDetails(db);
 const gameAccountExpiryTimer = setInterval(() => {
     try { expireAwaitingTransferTransactions(db); } catch (error) {
@@ -2100,13 +2102,16 @@ app.get("/api/admin/game-account-listings", requireAdmin, (req, res) => {
         return res.json({ success: true, listings: rows.map(row => ({
             id: row.id, publicRef: row.public_ref, sellerUserId: row.seller_user_id,
             sellerName: row.seller_name, sellerEmail: row.seller_email, sellerPhone: row.seller_phone,
-            sellerBankName: decryptField(row.seller_bank_name) || '', sellerBankAccountName: decryptField(row.seller_bank_account_name) || '', sellerBankAccountNumber: decryptField(row.seller_bank_account_number) || '',
+            sellerBankDetailsMasked: true,
             game: row.game, title: row.title, description: row.description,
             askingPriceNgn: row.asking_price_ngn, skinCount: row.skin_count, highestRank: row.highest_rank, accountRegion: row.account_region, photos: (() => { try { const value = JSON.parse(row.photos_json || '[]'); return Array.isArray(value) ? value : []; } catch { return []; } })(), ownershipEvidence: row.ownership_evidence,
             sellerDeclaration: Boolean(row.seller_declaration), identityVerified: Boolean(row.identity_verified),
             ownershipVerified: Boolean(row.ownership_verified), transferPolicyConfirmed: Boolean(row.transfer_policy_confirmed),
             identityEvidenceRef: row.identity_evidence_ref || "", ownershipEvidenceRef: row.ownership_evidence_ref || "",
             transferPolicyEvidenceRef: row.transfer_policy_evidence_ref || "",
+            rankVerified: Boolean(row.rank_verified), skinsVerified: Boolean(row.skins_verified), screenshotsVerified: Boolean(row.screenshots_verified),
+            rankEvidenceRef: row.rank_evidence_ref || "", skinEvidenceRef: row.skin_evidence_ref || "", screenshotEvidenceRef: row.screenshot_evidence_ref || "",
+            hasVaultedCredentials: Boolean(db.prepare("SELECT 1 FROM game_account_credential_vault WHERE listing_id = ?").get(row.id)),
             status: row.status, reviewReason: row.review_reason, createdAt: row.created_at,
             reviewedAt: row.reviewed_at, reviewedBy: row.reviewed_by,
             events: db.prepare("SELECT actor_role AS actorRole, action, reason, created_at AS createdAt FROM game_account_listing_events WHERE listing_id = ? ORDER BY created_at ASC, id ASC").all(row.id)
@@ -2132,9 +2137,15 @@ app.patch("/api/admin/game-account-listings/:id", requireAdmin, (req, res) => {
         const identity = typeof checks.identityVerified === "boolean" ? checks.identityVerified : Number(listing.identity_verified) === 1;
         const ownership = typeof checks.ownershipVerified === "boolean" ? checks.ownershipVerified : Number(listing.ownership_verified) === 1;
         const transfer = typeof checks.transferPolicyConfirmed === "boolean" ? checks.transferPolicyConfirmed : Number(listing.transfer_policy_confirmed) === 1;
+        const rank = typeof checks.rankVerified === "boolean" ? checks.rankVerified : Number(listing.rank_verified) === 1;
+        const skins = typeof checks.skinsVerified === "boolean" ? checks.skinsVerified : Number(listing.skins_verified) === 1;
+        const screenshots = typeof checks.screenshotsVerified === "boolean" ? checks.screenshotsVerified : Number(listing.screenshots_verified) === 1;
         const identityRef = normalizeEvidenceReference(checks.identityEvidenceRef ?? listing.identity_evidence_ref);
         const ownershipRef = normalizeEvidenceReference(checks.ownershipEvidenceRef ?? listing.ownership_evidence_ref);
         const transferRef = normalizeEvidenceReference(checks.transferPolicyEvidenceRef ?? listing.transfer_policy_evidence_ref);
+        const rankRef = normalizeEvidenceReference(checks.rankEvidenceRef ?? listing.rank_evidence_ref);
+        const skinRef = normalizeEvidenceReference(checks.skinEvidenceRef ?? listing.skin_evidence_ref);
+        const screenshotRef = normalizeEvidenceReference(checks.screenshotEvidenceRef ?? listing.screenshot_evidence_ref);
         if (status === "approved") {
             let listingPhotos = [];
             try { listingPhotos = JSON.parse(listing.photos_json || "[]"); } catch {}
@@ -2144,7 +2155,9 @@ app.patch("/api/admin/game-account-listings/:id", requireAdmin, (req, res) => {
             }
             const approval = evaluateListingApproval({
                 identityVerified: identity, ownershipVerified: ownership, transferPolicyConfirmed: transfer,
-                identityEvidenceRef: identityRef, ownershipEvidenceRef: ownershipRef, transferPolicyEvidenceRef: transferRef
+                identityEvidenceRef: identityRef, ownershipEvidenceRef: ownershipRef, transferPolicyEvidenceRef: transferRef,
+                rankVerified: rank, skinsVerified: skins, screenshotsVerified: screenshots,
+                rankEvidenceRef: rankRef, skinEvidenceRef: skinRef, screenshotEvidenceRef: screenshotRef
             });
             if (!approval.allowed) return res.status(409).json({
                 success: false,
@@ -2155,9 +2168,9 @@ app.patch("/api/admin/game-account-listings/:id", requireAdmin, (req, res) => {
         if (["sold", "removed"].includes(listing.status) && status !== "removed") return res.status(409).json({ success: false, message: "Sold or removed listings cannot be reactivated." });
         const now = new Date().toISOString();
         const updateReview = db.transaction(() => {
-            db.prepare("UPDATE game_account_listings SET status = ?, review_reason = ?, identity_verified = ?, ownership_verified = ?, transfer_policy_confirmed = ?, identity_evidence_ref = ?, ownership_evidence_ref = ?, transfer_policy_evidence_ref = ?, reviewed_by = ?, reviewed_at = ?, updated_at = ? WHERE id = ?")
+            db.prepare("UPDATE game_account_listings SET status = ?, review_reason = ?, identity_verified = ?, ownership_verified = ?, transfer_policy_confirmed = ?, identity_evidence_ref = ?, ownership_evidence_ref = ?, transfer_policy_evidence_ref = ?, rank_verified = ?, skins_verified = ?, screenshots_verified = ?, rank_evidence_ref = ?, skin_evidence_ref = ?, screenshot_evidence_ref = ?, reviewed_by = ?, reviewed_at = ?, updated_at = ? WHERE id = ?")
                 .run(status, reason || null, identity ? 1 : 0, ownership ? 1 : 0, transfer ? 1 : 0,
-                    identityRef || null, ownershipRef || null, transferRef || null, req.session.userId, now, now, id);
+                    identityRef || null, ownershipRef || null, transferRef || null, rank ? 1 : 0, skins ? 1 : 0, screenshots ? 1 : 0, rankRef || null, skinRef || null, screenshotRef || null, req.session.userId, now, now, id);
             const auditReason = [reason, "KYC reference: " + (identityRef || "not recorded"), "Ownership reference: " + (ownershipRef || "not recorded"), "Transfer policy reference: " + (transferRef || "not recorded")].filter(Boolean).join(" | ").slice(0, 1000);
             db.prepare("INSERT INTO game_account_listing_events (listing_id, actor_user_id, actor_role, action, reason, created_at) VALUES (?, ?, 'admin', ?, ?, ?)")
                 .run(id, req.session.userId, status, auditReason, now);
