@@ -49,5 +49,11 @@ test("marketplace schema adds review evidence columns to an older database", () 
     assert.ok(columns.includes("identity_evidence_ref"));
     assert.ok(columns.includes("ownership_evidence_ref"));
     assert.ok(columns.includes("transfer_policy_evidence_ref"));
+    assert.ok(columns.includes("rank_verified"));
+    assert.ok(columns.includes("skins_verified"));
+    assert.ok(columns.includes("screenshots_verified"));
+    assert.ok(columns.includes("rank_evidence_ref"));
+    assert.ok(columns.includes("skin_evidence_ref"));
+    assert.ok(columns.includes("screenshot_evidence_ref"));
     db.close();
 });
