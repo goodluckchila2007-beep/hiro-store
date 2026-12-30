@@ -47,6 +47,17 @@ export default function PaymentsPanel(){
   }catch(e){setNotice(e instanceof Error?e.message:'Could not reconcile payment.');}
   finally{setBusy('');}
  }
+ async function replayWebhook(eventId:number){
+  setBusy('webhook-'+eventId);setNotice('');
+  try{
+   const r=await apiFetch('/api/admin/payments/webhooks/'+eventId+'/replay',{method:'POST',credentials:'include',headers:{'Content-Type':'application/json'},body:JSON.stringify({})});
+   const d=await r.json().catch(()=>({}));
+   if(!r.ok||!d.success)throw new Error(d.message||'Webhook replay failed.');
+   setNotice(d.paid?'Callback replay verified a settled payment.':'Callback replay completed; provider status: '+(d.paymentStatus||'unresolved')+'.');
+   await refresh();
+  }catch(e){setNotice(e instanceof Error?e.message:'Could not replay callback.');}
+  finally{setBusy('');}
+ }
  async function reconcileBatch(){
   setBusy('batch');setNotice('');
   try{
@@ -91,10 +102,14 @@ export default function PaymentsPanel(){
     <article data-active={Number(webhook?.unprocessed||0)>0}><b>{Number(webhook?.unprocessed||0)}</b><span>Unprocessed webhook events</span></article>
    </div>
   </section>
+  <section className="hiro-payments-ledger hiro-payments-webhooks">
+   <div className="hiro-payments-section-title"><div><p className="hiro-admin-kicker">CALLBACK RECOVERY</p><h2>Webhook replay queue</h2><span>Replays query Monnify directly; callback payloads are never trusted as proof of payment.</span></div></div>
+   {!(webhook?.events||[]).length?<p className="hiro-admin-empty">No Monnify callback events have been recorded.</p>:<div className="hiro-payments-table-wrap"><table className="hiro-payments-table"><thead><tr><th>Event</th><th>Payment reference</th><th>Received</th><th>State</th><th>Action</th></tr></thead><tbody>{(webhook.events||[]).map((ev:any)=><tr key={ev.id}><td><b>{ev.eventType||'UNKNOWN'}</b></td><td><code>{ev.paymentReference||'—'}</code></td><td>{stamp(ev.receivedAt)}</td><td><span className={'hiro-payments-status '+(ev.processedAt?'settled':'attention')}>{ev.processedAt?'Processed':'Needs replay'}</span></td><td><button className="hiro-payments-row-action" disabled={!!busy||!!ev.processedAt} onClick={()=>replayWebhook(ev.id)}>{busy==='webhook-'+ev.id?'Replaying…':'Replay safely'}</button></td></tr>)}</tbody></table></div>}
+  </section>
   <section className="hiro-payments-ledger">
    <div className="hiro-payments-section-title"><div><p className="hiro-admin-kicker">TRANSACTION LEDGER</p><h2>Monnify receipts</h2><span>{lastUpdated?'Updated '+stamp(lastUpdated):'Loading ledger…'}</span></div></div>
    <div className="hiro-payments-toolbar"><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search order, payment ref, transaction ref or payer…"/><div>{[['ALL','All'],['SETTLED','Settled'],['PENDING','Pending'],['EXCEPTIONS','Exceptions']].map(([v,l])=><button key={v} className={filter===v?'active':''} onClick={()=>setFilter(v)}>{l}</button>)}</div></div>
-   {loading?<p className="hiro-admin-muted">Loading payment records…</p>:!visible.length?<p className="hiro-admin-empty">No payment records match this filter.</p>:<div className="hiro-payments-table-wrap"><table className="hiro-payments-table"><thead><tr><th>HIRO order / payer</th><th>Payment reference</th><th>Monnify transaction</th><th>Gross / fee / net</th><th>Status</th><th>Verified / received</th><th>Action</th></tr></thead><tbody>{visible.map(p=><tr key={p.id}><td><b>{p.orderId}</b><small>{p.customerName||'Customer'} · {p.customerEmail||'—'}</small></td><td><code>{p.paymentReference}</code></td><td><code>{p.transactionReference||'—'}</code><small>{p.paymentMethod||'Payment method unknown'}</small></td><td><b>{p.amountPaidNgn==null?'—':money(p.amountPaidNgn)}</b><small>Expected {money(p.amountNgn)}</small><small>Fee {p.feeNgn==null?'not supplied':money(p.feeNgn)} · Net {p.settlementAmountNgn==null?'not supplied':money(p.settlementAmountNgn)}</small></td><td><span className={'hiro-payments-status '+(p.status==='PAID'?'settled':'attention')}>{p.status}</span>{p.riskFlags?.map(f=><small className="hiro-payments-flag" key={f}>{f.replaceAll('_',' ')}</small>)}</td><td>{stamp(p.paidAt||p.lastVerifiedAt||p.createdAt)}</td><td><button className="hiro-payments-row-action" disabled={!!busy||p.status==='PAID'} onClick={()=>reconcile(p)}>{busy===p.paymentReference?'Checking…':'Verify / replay'}</button></td></tr>)}</tbody></table></div>}
+   {loading?<p className="hiro-admin-muted">Loading payment records…</p>:!visible.length?<p className="hiro-admin-empty">No payment records match this filter.</p>:<div className="hiro-payments-table-wrap"><table className="hiro-payments-table"><thead><tr><th>HIRO order / payer</th><th>Payment reference</th><th>Monnify transaction</th><th>Gross / fee / net</th><th>Status</th><th>Verified / received</th><th>Action</th></tr></thead><tbody>{visible.map(p=><tr key={p.id}><td><b>{p.orderId}</b><small>{p.customerName||'Customer'} · {p.customerEmail||'—'}</small></td><td><code>{p.paymentReference}</code></td><td><code>{p.transactionReference||'—'}</code><small>{p.paymentMethod||'Payment method unknown'}</small></td><td><b>{p.amountPaidNgn==null?'—':money(p.amountPaidNgn)}</b><small>Expected {money(p.amountNgn)}</small><small>Fee {p.feeNgn==null?'not supplied':money(p.feeNgn)} · Net {p.settlementAmountNgn==null?'not supplied':money(p.settlementAmountNgn)}</small></td><td><span className={'hiro-payments-status '+(p.status==='PAID'?'settled':'attention')}>{p.status}</span>{p.riskFlags?.map(f=><small className="hiro-payments-flag" key={f}>{f.replaceAll('_',' ')}</small>)}</td><td>{stamp(p.paidAt||p.lastVerifiedAt||p.createdAt)}</td><td><button className="hiro-payments-row-action" disabled={!!busy||p.status==='PAID'} onClick={()=>reconcile(p)}>{busy===p.paymentReference?'Checking…':'Verify with Monnify'}</button></td></tr>)}</tbody></table></div>}
   </section>
   <p className="hiro-payments-footnote">Gross receipt, provider fee and net settlement are stored separately when Monnify supplies those fields. Missing fee data is shown as unavailable; no fee is inferred.</p>
  </div>;
