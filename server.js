@@ -1,6 +1,7 @@
 const path = require("path");
 const { installStaffManagement } = require("./lib/staff-management");
 const { installStaffFinance } = require("./lib/staff-finance");
+const { installStaffPortalCore } = require("./lib/staff-portal-core");
 const { installCodeManagement } = require("./lib/code-management");
 const { createRewardsLedger } = require("./lib/rewards-ledger");
 const { createMonnifyPaymentRoutes } = require("./lib/monnify-payment-routes");
@@ -6603,6 +6604,7 @@ nexusBalanceMonitorTimer.unref?.();
 
 installStaffManagement({ app, db, bcrypt, requireAdmin, authLimiter });
 installStaffFinance({ app, db, requireAdmin });
+installStaffPortalCore({ app, db, requireAdmin, bcrypt, encryptField, decryptField });
 installCodeManagement({ app, db, requireAdmin, getCategory, ownerUserId: configuredAdminEmail ? Number(db.prepare("SELECT id FROM users WHERE email=? AND role='admin'").get(configuredAdminEmail)?.id || 0) : undefined });
 
 app.use((err, req, res, next) => {
