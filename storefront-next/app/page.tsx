@@ -12,6 +12,7 @@ import { useToast } from '@/components/ui/toast-provider';
 type Product = {
   id: number; categoryId: string; offerId: string; title: string;
   retailPriceNgn: number; available: number; amountType?: { type?: string; min?: number; step?: number } | null; supplierPriceUsd?: number; supplierNote?: string; regionRestriction?: string;
+  diamondCount?: number; bonusDiamonds?: number; originalRetailPriceNgn?: number; discountPercent?: number; hiroCoinsEarned?: number;
 };
 type CartLine = { key: string; category: GameCategory; product: Product; qty: number };
 
@@ -22,6 +23,8 @@ export default function HomePage() {
   const { toast } = useToast();
   const [categories, setCategories] = useState<GameCategory[]>(launchCategories);
   const [activeCategory, setActiveCategory] = useState('mobile_legends_global');
+  const [regionExpanded, setRegionExpanded] = useState(false);
+  const [startingPrices, setStartingPrices] = useState<Record<string, number>>({});
   const [catalogueTransition, setCatalogueTransition] = useState(false);
   const [lastAddedOffer, setLastAddedOffer] = useState('');
   const [products, setProducts] = useState<Product[]>([]);
@@ -109,6 +112,20 @@ export default function HomePage() {
   const visibleCategories = useMemo(() => categories.filter(category =>
     `${category.game} ${category.name} ${category.region}`.toLowerCase().includes(query.toLowerCase())
   ), [categories, query]);
+
+  useEffect(() => {
+    let cancelled = false;
+    Promise.all(categories.map(async category => {
+      try {
+        const response = await fetch(`${API}/api/products?category=${encodeURIComponent(category.id)}`, { credentials: 'include' });
+        if (!response.ok) return [category.id, 0] as const;
+        const data = await response.json().catch(() => ({}));
+        const prices = (Array.isArray(data.products) ? data.products : []).filter((product: Product) => product.available && Number(product.retailPriceNgn) > 0).map((product: Product) => Number(product.retailPriceNgn));
+        return [category.id, prices.length ? Math.min(...prices) : 0] as const;
+      } catch { return [category.id, 0] as const; }
+    })).then(entries => { if (!cancelled) setStartingPrices(Object.fromEntries(entries.filter((entry): entry is readonly [string, number] => entry[1] > 0))); });
+    return () => { cancelled = true; };
+  }, [categories]);
   const active = categories.find(category => category.id === activeCategory) || launchCategories[0];
 
   const selectedKey = selectedCategory && selectedProduct ? `${selectedCategory.id}:${selectedProduct.offerId}` : '';
@@ -120,14 +137,9 @@ export default function HomePage() {
     else sessionStorage.removeItem(storageKey);
   }, [selectedFields, selectedCategory, cartLoaded]);
 
-  function openCheckout(product: Product) {
-    const storageKey = `hiro-player-details-v1:${active.id}`;
-    let remembered: Record<string, string> = {};
-    try { const saved = sessionStorage.getItem(storageKey); if (saved) remembered = JSON.parse(saved); } catch { /* Ignore invalid session data. */ }
+  function selectPack(product: Product) {
     setSelectedCategory(active);
-    setSelectedProduct(product);
-    setSelectedFields(remembered);
-    setCartOpen(true);
+    setSelectedProduct(current => current?.offerId === product.offerId && selectedCategory?.id === active.id ? null : product);
     setNotice('');
   }
 
@@ -292,29 +304,31 @@ export default function HomePage() {
         <section className="section games-section" id="games">
           <div className="section-heading"><div><div className="section-kicker">MOBILE LEGENDS REGIONS / 01</div><h2>Find your <em>region.</em></h2><p>Choose the Mobile Legends catalogue that matches your game account region.</p></div><div className="game-search"><span>⌕</span><input value={query} onChange={event => setQuery(event.target.value)} placeholder="Search Mobile Legends regions" aria-label="Search games or regions" /></div></div>
           <div className="category-grid">
-            {visibleCategories.map((category, index) => <button key={category.id} className={`category-card ${activeCategory === category.id ? 'is-active' : ''} ${category.catalogueStatus === 'locked' ? 'is-locked' : ''}`} onClick={() => { setCatalogueTransition(true); setActiveCategory(category.id); window.setTimeout(() => { document.getElementById('offers')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); window.setTimeout(() => setCatalogueTransition(false), 520); }, 40); }} aria-label={`View ${category.name} catalogue`}>
-              <span className="card-number">{String(index + 1).padStart(2, '0')}</span><span className={`game-symbol symbol-${category.id.split('_')[0]}`}>ML</span>
-              <span className="category-name">{category.name}</span><span className="region-chip">{category.region}</span><span className="category-arrow">↗</span>
-              <span className="category-family">{category.familySummary}</span>
-              <span className="category-restriction"><b>REGION WARNING</b>{category.restriction}</span>
-              <span className={`catalogue-status ${category.catalogueStatus}`}>{category.catalogueStatus === 'ready' ? 'CATALOGUE ACTIVE' : category.catalogueStatus === 'locked' ? 'NOT AVAILABLE TO BUY' : 'CATALOGUE SETUP'}</span>
+            {visibleCategories.map((category, index) => <button key={category.id} className={`category-card ${activeCategory === category.id ? 'is-active' : ''} ${category.catalogueStatus === 'locked' ? 'is-locked' : ''}`} onClick={() => { setCatalogueTransition(true); setActiveCategory(category.id); setRegionExpanded(true); setSelectedProduct(null); setSelectedCategory(null); window.setTimeout(() => { document.getElementById('offers')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); window.setTimeout(() => setCatalogueTransition(false), 520); }, 40); }} aria-label={`View ${category.name} catalogue`}>
+              <span className="region-card-main"><span className="region-flag" aria-hidden="true">{category.id.includes('global') ? '🌐' : category.id.includes('philippines') ? '🇵🇭' : category.id.includes('indonesia') ? '🇮🇩' : category.id.includes('singapore_malaysia') ? '🇸🇬 🇲🇾' : category.id.includes('brazil') ? '🇧🇷' : category.id.includes('russia') ? '🇷🇺' : category.id.includes('turkey') ? '🇹🇷' : category.id.includes('united_states') ? '🇺🇸' : category.id.includes('vietnam') ? '🇻🇳' : '🎮'}</span><span className="region-card-code">{category.region}</span><span className="region-card-zone">{category.id.includes('global') ? 'Global zone' : category.region === 'SG / MY' ? 'SG / MY zone' : 'Regional zone'}</span></span>
+              <span className={`region-status-dot ${category.catalogueStatus}`} aria-label={category.catalogueStatus === 'ready' ? 'Available' : category.catalogueStatus === 'locked' ? 'Unavailable' : 'Setup pending'} />
+              <span className="region-card-price">{startingPrices[category.id] ? `From ${money(startingPrices[category.id])}` : category.catalogueStatus === 'locked' ? 'Unavailable' : 'View packs'}</span>
             </button>)}
           </div>
           {visibleCategories.length === 0 && <div className="empty-state">No games match that search. Try another title or region.</div>}
         </section>
 
-        <section className={`section offers-section ${catalogueTransition ? 'catalogue-transitioning' : ''}`} id="offers">
-          <div className="section-heading compact"><div><div className="section-kicker">SHOP BY REGION / 02</div><h2>{active.name}<span className="region-chip heading-chip">{active.region}</span></h2><p className="restriction-note">REGION WARNING: {active.restriction}</p><p className="category-family-active">PRODUCT FAMILIES: {active.familySummary}</p></div><div className="offer-caption">PRICES DISPLAYED IN<br /><b>NIGERIAN NAIRA (₦)</b></div></div>
+        <section className={`section offers-section ${catalogueTransition ? 'catalogue-transitioning' : ''} ${regionExpanded ? 'is-expanded' : 'is-collapsed'}`} id="offers">
+          {regionExpanded && <>
+          <div className="section-heading compact"><div><div className="section-kicker">DIAMOND PACKS / SELECT REGION</div><h2>{active.name}<span className="region-chip heading-chip">{active.region}</span></h2><p className="restriction-note">Choose a pack from this region.</p></div><button type="button" className="region-close-btn" onClick={() => { setRegionExpanded(false); setSelectedProduct(null); setSelectedCategory(null); }}>Close region ×</button></div>
+          <div className="region-pill-bar" role="tablist" aria-label="Choose Mobile Legends region">{categories.filter(category => category.id !== 'mobile_legends_code_products' && category.id !== 'mobile_legends_unassigned').map(category => <button type="button" role="tab" aria-selected={activeCategory === category.id} className={`region-pill ${activeCategory === category.id ? 'active' : ''}`} key={category.id} onClick={() => { setCatalogueTransition(true); setActiveCategory(category.id); setSelectedProduct(null); setSelectedCategory(null); window.setTimeout(() => setCatalogueTransition(false), 520); }}>{category.region}</button>)}</div>
           <div className="offers-grid">
             {loadingProducts && <div className="empty-state">Loading available offers…</div>}
             {!loadingProducts && products.filter(product => active.purchaseEnabled && product.available && Number(product.retailPriceNgn) > 0).map(product => <article className="offer-card" key={`${product.categoryId}-${product.offerId}`}>
-              <div className="offer-card-top"><span className="offer-tag">{active.region} REGION</span><span className="offer-spark">✦</span></div><h3>{product.title}</h3><p className="offer-restriction">{product.regionRestriction || product.supplierNote || active.restriction}</p><div className="offer-price">{money(Number(product.retailPriceNgn))}</div><div className="offer-actions"><button className="wishlist-btn" aria-label="Save to wishlist" aria-pressed={wishlistItems.some(item => item.categoryId === active.id && item.offerId === product.offerId)} onClick={() => toggleWishlist(product)}>{wishlistItems.some(item => item.categoryId === active.id && item.offerId === product.offerId) ? '♥' : '♡'}</button><button className={`buy-btn ${lastAddedOffer === product.offerId ? 'is-added' : ''}`} onClick={() => openCheckout(product)}>{lastAddedOffer === product.offerId ? 'Added ✓' : 'Choose pack'} <span>↗</span></button></div>
+              <div className="offer-card-top"><span className="offer-tag">{active.region} REGION</span><span className="offer-spark">✦</span></div><h3>{product.title}</h3><p className="offer-restriction">{product.diamondCount ? `${product.diamondCount.toLocaleString('en-NG')} Diamonds` : product.title}{product.bonusDiamonds ? ` + ${product.bonusDiamonds.toLocaleString('en-NG')} bonus` : ''}</p>{product.originalRetailPriceNgn && product.originalRetailPriceNgn > product.retailPriceNgn && <div className="offer-discount"><s>{money(product.originalRetailPriceNgn)}</s><b>{product.discountPercent ? `${product.discountPercent}% OFF` : 'DISCOUNT'}</b></div>}<div className="offer-price">{money(Number(product.retailPriceNgn))}</div><div className="offer-actions"><button className="wishlist-btn" aria-label="Save to wishlist" aria-pressed={wishlistItems.some(item => item.categoryId === active.id && item.offerId === product.offerId)} onClick={() => toggleWishlist(product)}>{wishlistItems.some(item => item.categoryId === active.id && item.offerId === product.offerId) ? '♥' : '♡'}</button><button type="button" className={`buy-btn ${selectedProduct?.offerId === product.offerId && selectedCategory?.id === active.id ? 'is-selected' : ''}`} aria-pressed={selectedProduct?.offerId === product.offerId && selectedCategory?.id === active.id} onClick={() => selectPack(product)}>{selectedProduct?.offerId === product.offerId && selectedCategory?.id === active.id ? 'Selected ✓' : 'Select pack'} <span>↗</span></button></div>
             </article>)}
             {!loadingProducts && products.filter(product => !(active.purchaseEnabled && product.available && Number(product.retailPriceNgn) > 0)).map(product => <article className="offer-card" key={`${product.categoryId}-${product.offerId}`}>
               <div className="offer-card-top"><span className="offer-tag">COMING SOON</span><span className="offer-spark">✦</span></div><h3>{product.title}</h3><p className="offer-restriction">{active.restriction}</p><div className="offer-price">Pricing and checks pending</div><div className="offer-actions"><button className="buy-btn" type="button" disabled>Not available yet</button></div>
             </article>)}
             {!loadingProducts && products.length === 0 && <div className="empty-state wide">No mapped products are loaded for this region yet. Load the Nexus catalogue in Admin, then return here to browse the offers.</div>}
           </div>
+          {selectedProduct && selectedCategory?.id === active.id && <div className="selected-pack-summary inline-pack-selection"><div><small>SELECTED PACK · {active.region}</small><b>{selectedProduct.title}</b><span>{selectedProduct.diamondCount ? `${selectedProduct.diamondCount.toLocaleString('en-NG')} Diamonds` : 'Pack selected'}{selectedProduct.bonusDiamonds ? ` · ${selectedProduct.bonusDiamonds.toLocaleString('en-NG')} bonus` : ''}</span></div><strong>{money(Number(selectedProduct.retailPriceNgn))}</strong><div className="pack-reward-preview"><small>HIRO COIN EARN</small><b>{typeof selectedProduct.hiroCoinsEarned === 'number' ? `${selectedProduct.hiroCoinsEarned.toLocaleString('en-NG')} HC` : 'Calculated at checkout'}</b></div></div>}
+          </>}
         </section>
 
         <section className="region-feature" id="regions"><div className="region-feature-copy"><div className="section-kicker">SHOP WITH CLARITY / 03</div><h2>Right region.<br /><em>Right top-up.</em></h2><p>Some games have separate regional products. Hiro makes the region clear before you pay, so you can choose the version that matches your game account.</p><a href="#games" className="text-link">Browse all regional options <span>↗</span></a></div><div className="region-art"><Image src="/img/mlbb-banner.jpeg" alt="Mobile Legends game artwork" fill sizes="(max-width: 800px) 100vw, 50vw" /></div></section>
