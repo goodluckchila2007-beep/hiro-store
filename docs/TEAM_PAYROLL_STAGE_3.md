@@ -2,7 +2,7 @@
 
 ## Top-up commissions
 - Commission is calculated only after a Monnify-paid order is fully fulfilled and every line has a positive recorded supplier cost.
-- Eligible net profit is paid order revenue less supplier cost, Monnify fee, promo discount already applied at checkout, and recorded refunds.
+- Eligible net profit is gross selling price (amount charged plus applied checkout discounts) less supplier cost, Monnify fee, promo discount, and recorded refunds.
 - A member's configured basis-point rate is applied to the eligible net profit. Category-scoped rates use only the selected category's proportionate revenue, fee and refund allocation.
 - Combined applicable rates are capped at 100% of eligible net profit.
 - Entries are idempotent per order/member, remain pending until the Monnify fee is reconciled and the hold expires, and are reversed when the order is refunded or supplier fulfilment fails.
