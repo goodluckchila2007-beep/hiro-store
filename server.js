@@ -2449,7 +2449,7 @@ app.get("/api/admin/game-account-listings", requireAdmin, (req, res) => {
             : db.prepare(query + " ORDER BY l.created_at DESC LIMIT 300").all();
         return res.json({ success: true, listings: rows.map(row => ({
             id: row.id, publicRef: row.public_ref, sellerUserId: row.seller_user_id,
-            sellerName: row.seller_name, sellerEmail: row.seller_email, sellerPhone: row.seller_phone,
+            sellerName: row.seller_name, sellerEmail: row.seller_email, sellerPhone: isMasterAdminUser(req.session.userId) ? row.seller_phone : null,
             sellerBankDetailsMasked: true,
             game: row.game, title: row.title, description: row.description,
             askingPriceNgn: row.asking_price_ngn, skinCount: row.skin_count, highestRank: row.highest_rank, accountRegion: row.account_region, photos: (() => { try { const value = JSON.parse(row.photos_json || '[]'); return Array.isArray(value) ? value : []; } catch { return []; } })(), ownershipEvidence: row.ownership_evidence,
