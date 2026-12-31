@@ -11,7 +11,7 @@ function downloadCsv(name:string,rows:any[]){if(!rows.length)return;const keys=O
 
 export default function ReportsPanel(){
  const [range,setRange]=useState('30d'),[data,setData]=useState<ReportData|null>(null),[loading,setLoading]=useState(true),[error,setError]=useState('');
- const refresh=useCallback(async()=>{setLoading(true);setError('');try{const r=await apiFetch('/api/admin/reports?range='+range,{credentials:'include',headers:{Accept:'application/json'}});const d=await r.json();if(!r.ok||!d.success)throw new Error(d.message||'Reports could not be loaded.');setData(d);}catch(e){setError(e instanceof Error?e.message:'Reports unavailable.');}finally{setLoading(false);}},[range]);
+ const refresh=useCallback(async()=>{setLoading(true);setError('');try{const r=await apiFetch('/api/admin/reports?range='+range,{credentials:'include',headers:{Accept:'application/json'}});const d=await r.json();if(!r.ok||!d.success)throw new Error(d.message||'Reports could not be loaded.');setData({...d,profitLoss:d.profitLoss||{},payments:d.payments||{},refunds:d.refunds||{},operations:d.operations||{},disputeBySellerGame:Array.isArray(d.disputeBySellerGame)?d.disputeBySellerGame:[],topBundles:Array.isArray(d.topBundles)?d.topBundles:[]});}catch(e){setError(e instanceof Error?e.message:'Reports unavailable.');}finally{setLoading(false);}},[range]);
  useEffect(()=>{refresh();},[refresh]);
  const skuRows:any[]=useMemo(()=>data?.profitLoss?.skuRows||[],[data]);
  const operationalRows=useMemo(()=>[
