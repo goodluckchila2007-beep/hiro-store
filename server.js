@@ -685,6 +685,24 @@ db.exec(`
 
 console.log("Email verification tokens table ready.");
 
+db.exec(`
+    CREATE TABLE IF NOT EXISTS admin_login_challenges (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        challenge_hash TEXT NOT NULL UNIQUE,
+        code_hash TEXT NOT NULL,
+        admin_user_id INTEGER NOT NULL,
+        expires_at TEXT NOT NULL,
+        attempts INTEGER NOT NULL DEFAULT 0,
+        used INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL,
+        FOREIGN KEY(admin_user_id) REFERENCES users(id) ON DELETE CASCADE
+    );
+    CREATE INDEX IF NOT EXISTS idx_admin_login_challenges_expiry
+        ON admin_login_challenges(expires_at, used);
+`);
+db.prepare("DELETE FROM admin_login_challenges WHERE expires_at <= ? OR used = 1")
+    .run(new Date().toISOString());
+
 /* =========================================================
    CUSTOMER COMPLAINTS
 ========================================================= */
@@ -1400,7 +1418,14 @@ app.post("/login", authLimiter, async (req, res) => {
         const passwordCorrect = await bcrypt.compare(cleanPassword, user.password_hash);
         if (!passwordCorrect) return res.status(401).json({ success: false, message: "Invalid email or password." });
 
-        if (user.role === "customer" && Number(user.banned) === 1) {
+        if (user.role === "admin") {
+        return res.status(403).json({
+            success: false,
+            message: "Administrators must use the secure admin sign-in and email verification flow."
+        });
+    }
+
+    if (user.role === "customer" && Number(user.banned) === 1) {
             return res.status(403).json({ success: false, message: "This account is currently restricted. Contact HIRO STORE support." });
         }
 
@@ -1867,6 +1892,16 @@ function requireAdmin(req, res, next) {
         });
     }
 
+    if (req.session.admin2faVerified !== true) {
+        req.session.destroy(() => { });
+        return res.status(401).json({
+            success: false,
+            authenticated: false,
+            requiresTwoFactor: true,
+            message: "Complete administrator email verification before continuing."
+        });
+    }
+
     console.log("✅ ADMIN AUTHORIZED");
 
     req.session.userRole = user.role;
@@ -1947,44 +1982,112 @@ app.post("/api/admin/login", authLimiter, async (req, res) => {
         const username = String(req.body?.username || "").trim().toLowerCase();
         const password = String(req.body?.password || "");
         const usernameMatches = Boolean(username) && username === configuredAdminUsername.toLowerCase();
-
         if (!usernameMatches || !password) {
-            logger.warn("[ADMIN LOGIN DIAGNOSTIC] Credential gate failed.", {
-                usernameProvided: Boolean(username),
-                passwordProvided: Boolean(password),
-                usernameMatches
-            });
             return res.status(401).json({ success: false, message: "Invalid administrator username or password." });
         }
 
         const user = db.prepare("SELECT id, name, email, role, password_hash FROM users WHERE email = ?")
             .get(configuredAdminEmail);
-        const userFound = Boolean(user);
-        const roleMatches = Boolean(user && user.role === "admin");
-        const passwordMatches = Boolean(user && user.password_hash
-            ? await bcrypt.compare(password, user.password_hash)
-            : false);
-
-        if (!userFound || !roleMatches || !passwordMatches) {
-            logger.warn("[ADMIN LOGIN DIAGNOSTIC] Account verification failed.", {
-                userFound,
-                roleMatches,
-                passwordMatches
-            });
+        const passwordMatches = Boolean(user && user.role === "admin" && user.password_hash
+            ? await bcrypt.compare(password, user.password_hash) : false);
+        if (!passwordMatches) {
             return res.status(401).json({ success: false, message: "Invalid administrator username or password." });
         }
+        if (!process.env.SMTP_HOST || !process.env.SMTP_USER || !process.env.SMTP_PASS || smtpStatus !== "ready") {
+            return res.status(503).json({ success: false, message: "SpaceMail is not ready. Administrator sign-in verification is temporarily unavailable." });
+        }
+
+        const challengeToken = crypto.randomBytes(32).toString("hex");
+        const code = String(crypto.randomInt(100000, 1000000));
+        const challengeHash = crypto.createHash("sha256").update(challengeToken).digest("hex");
+        const codeHash = crypto.createHash("sha256").update(code).digest("hex");
+        const createdAt = new Date().toISOString();
+        const expiresAt = new Date(Date.now() + 10 * 60 * 1000).toISOString();
+        db.prepare("DELETE FROM admin_login_challenges WHERE admin_user_id = ?").run(user.id);
+        db.prepare("INSERT INTO admin_login_challenges (challenge_hash, code_hash, admin_user_id, expires_at, created_at) VALUES (?, ?, ?, ?, ?)")
+            .run(challengeHash, codeHash, user.id, expiresAt, createdAt);
+
+        try {
+            await mailTransporter.sendMail({
+                from: '"HIRO STORE Security" <' + process.env.SMTP_USER + '>',
+                to: user.email,
+                subject: "Your HIRO STORE administrator sign-in code",
+                text: "Your HIRO STORE admin verification code is " + code + ". It expires in 10 minutes. If you did not attempt to sign in, secure your administrator credentials immediately.",
+                html: "<p>Your HIRO STORE administrator verification code is:</p><p style=\"font-size:30px;font-weight:700;letter-spacing:8px\">" + code + "</p><p>This code expires in 10 minutes and can be used once.</p><p>If you did not attempt to sign in, secure your administrator credentials immediately.</p>"
+            });
+        } catch (mailError) {
+            db.prepare("DELETE FROM admin_login_challenges WHERE challenge_hash = ?").run(challengeHash);
+            logger.error("Admin 2FA email failed:", mailError.message);
+            return res.status(503).json({ success: false, message: "SpaceMail could not send the verification code. Try again shortly." });
+        }
+
+        return res.json({
+            success: true,
+            requiresTwoFactor: true,
+            challengeToken,
+            expiresInSeconds: 600,
+            message: "A verification code has been sent to the administrator email address."
+        });
+    } catch (error) {
+        logger.error("Admin login error:", error.message);
+        return res.status(500).json({ success: false, message: "Unable to start administrator sign-in." });
+    }
+});
+
+app.post("/api/admin/verify-2fa", authLimiter, async (req, res) => {
+    try {
+        const challengeToken = String(req.body?.challengeToken || "");
+        const code = String(req.body?.code || "").trim();
+        if (!/^[a-f0-9]{64}$/.test(challengeToken) || !/^\d{6}$/.test(code)) {
+            return res.status(400).json({ success: false, message: "Enter the six-digit verification code from SpaceMail." });
+        }
+        const challengeHash = crypto.createHash("sha256").update(challengeToken).digest("hex");
+        const challenge = db.prepare(`
+            SELECT id, code_hash, admin_user_id, expires_at, attempts, used
+            FROM admin_login_challenges WHERE challenge_hash = ?
+        `).get(challengeHash);
+        if (!challenge || challenge.used || challenge.expires_at <= new Date().toISOString()) {
+            return res.status(401).json({ success: false, message: "This verification challenge has expired. Sign in again." });
+        }
+        if (challenge.attempts >= 5) {
+            db.prepare("UPDATE admin_login_challenges SET used = 1 WHERE id = ?").run(challenge.id);
+            return res.status(429).json({ success: false, message: "Too many incorrect codes. Sign in again to request a new code." });
+        }
+        const suppliedHash = crypto.createHash("sha256").update(code).digest();
+        const expectedHash = Buffer.from(challenge.code_hash, "hex");
+        const matches = suppliedHash.length === expectedHash.length && crypto.timingSafeEqual(suppliedHash, expectedHash);
+        if (!matches) {
+            const attempts = challenge.attempts + 1;
+            db.prepare("UPDATE admin_login_challenges SET attempts = ?, used = ? WHERE id = ?")
+                .run(attempts, attempts >= 5 ? 1 : 0, challenge.id);
+            return res.status(401).json({
+                success: false,
+                message: attempts >= 5 ? "Too many incorrect codes. Sign in again." : "That verification code is incorrect.",
+                attemptsRemaining: Math.max(0, 5 - attempts)
+            });
+        }
+
+        const admin = db.prepare("SELECT id, name, email, role FROM users WHERE id = ?").get(challenge.admin_user_id);
+        if (!admin || admin.role !== "admin") {
+            db.prepare("UPDATE admin_login_challenges SET used = 1 WHERE id = ?").run(challenge.id);
+            return res.status(401).json({ success: false, message: "Administrator account is no longer available." });
+        }
+        const consumed = db.prepare("UPDATE admin_login_challenges SET used = 1 WHERE id = ? AND used = 0 AND attempts < 5").run(challenge.id);
+        if (!consumed.changes) return res.status(409).json({ success: false, message: "This verification code has already been used." });
+
         await new Promise((resolve, reject) => req.session.regenerate(error => error ? reject(error) : resolve()));
-        req.session.userId = user.id;
+        req.session.userId = admin.id;
         req.session.userRole = "admin";
+        req.session.admin2faVerified = true;
         await new Promise((resolve, reject) => req.session.save(error => error ? reject(error) : resolve()));
         try {
             db.prepare("INSERT INTO admin_activity_log(admin_id, admin_email, action, method, path, created_at) VALUES (?, ?, ?, ?, ?, ?)")
-                .run(user.id, user.email, "Environment admin login", "POST", "/api/admin/login", new Date().toISOString());
-        } catch (auditError) { console.error("Admin login audit write failed:", auditError.message); }
-        return res.json({ success: true, user: { name: user.name, role: "admin" } });
+                .run(admin.id, admin.email, "Admin login completed with email 2FA", "POST", "/api/admin/verify-2fa", new Date().toISOString());
+        } catch (auditError) { logger.error("Admin 2FA audit write failed:", auditError.message); }
+        return res.json({ success: true, user: { name: admin.name, role: "admin" }, message: "Administrator sign-in verified." });
     } catch (error) {
-        console.error("Admin login error:", error.message);
-        return res.status(500).json({ success: false, message: "Unable to sign in to the admin dashboard." });
+        logger.error("Admin 2FA verification error:", error.message);
+        return res.status(500).json({ success: false, message: "Unable to verify administrator sign-in." });
     }
 });
 
