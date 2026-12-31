@@ -883,3 +883,6 @@ body { background: #070a12; color: var(--white); }
 .cart-line .nickname-check{margin:4px 0 8px}
 @media(max-width:600px){.player-details-panel{padding:15px}.player-details-heading h3{font-size:17px}.player-id-help summary{padding:7px 9px;font-size:9px}}
 @media(prefers-reduced-motion:reduce){.verify-shimmer{animation:none}}
+
+.review-cart-checkout{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;margin:18px 0 0;padding:14px 16px;border:1px solid rgba(215,255,101,.38);border-radius:7px;background:rgba(215,255,101,.08);color:var(--lime);font-size:11px;font-weight:800;text-align:left;cursor:pointer}
+.review-cart-checkout:hover{background:rgba(215,255,101,.14)}
