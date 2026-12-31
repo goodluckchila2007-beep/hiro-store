@@ -144,7 +144,10 @@ app.use(express.json({
 
 // express-session's default MemoryStore leaks memory and drops every session
 // on restart. Persist sessions in SQLite so logins survive deploys.
-const sessionDb = new Database("hiro-sessions.db");
+// Anchor the session store to the project directory, not process.cwd().
+// This keeps local sessions in the same SQLite file even when the server is
+// launched from a different working directory.
+const sessionDb = new Database(path.join(__dirname, "hiro-sessions.db"));
 
 app.use(session({
     store: new SqliteStore({
