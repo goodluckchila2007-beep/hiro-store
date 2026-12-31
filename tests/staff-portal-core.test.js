@@ -10,7 +10,7 @@ function fixture(){
  CREATE TABLE staff_profiles(user_id INTEGER PRIMARY KEY,role_title TEXT,status TEXT DEFAULT 'active',profit_share_weight_bps INTEGER DEFAULT 0,created_by INTEGER,created_at TEXT,updated_at TEXT);
  CREATE TABLE staff_tasks(id INTEGER PRIMARY KEY,assigned_to INTEGER,title TEXT,status TEXT,bonus_ngn INTEGER);
  CREATE TABLE orders(order_id TEXT PRIMARY KEY,status TEXT,amount_charged INTEGER,discount_ngn INTEGER DEFAULT 0,coins_discount_ngn INTEGER DEFAULT 0,paid_at TEXT);
- CREATE TABLE order_items(id INTEGER PRIMARY KEY,order_id TEXT,category_id TEXT,quantity INTEGER,supplier_cost_ngn INTEGER,fulfillment_status TEXT);
+ CREATE TABLE order_items(id INTEGER PRIMARY KEY,order_id TEXT,category_id TEXT,quantity INTEGER,price INTEGER DEFAULT 0,supplier_cost_ngn INTEGER,fulfillment_status TEXT);
  CREATE TABLE staff_audit_log(id INTEGER PRIMARY KEY,actor_user_id INTEGER,target_user_id INTEGER,action TEXT,details_json TEXT,created_at TEXT);
  `);
  db.prepare("INSERT INTO users(id,name,email,role) VALUES(1,'Test Staff','staff@example.com','staff')").run();
