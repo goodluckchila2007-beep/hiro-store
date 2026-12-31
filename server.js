@@ -23,7 +23,7 @@ const { ensureNexusCatalogueSchema, importNexusSnapshot, updateNexusProduct, syn
 const { NexusProductionReadOnlyClient } = require("./lib/nexus-production-readonly");
 const { ensureCustomerIdentitySchema, recordIdentityConsent, getIdentityStatus, CONSENT_VERSION, CONSENT_SCOPE } = require("./lib/customer-identity");
 const { ensureWalletSchema, getWalletSummary, listWalletTransactions } = require("./lib/wallet-ledger");
-const { ensureCustomerSecuritySchema, recordLoginSession, touchLoginSession, listLoginSessions, getSessionForRevocation, markLoginSessionRevoked } = require("./lib/customer-security");
+const { ensureCustomerSecuritySchema, recordLoginSession, touchLoginSession, listLoginSessions, getSessionForRevocation, markLoginSessionRevoked, sessionFingerprint } = require("./lib/customer-security");
 const nexusProductionMapping = require("./mlbb-products-mapping.json");
 
 require("dotenv").config({
@@ -1672,6 +1672,13 @@ app.patch("/me", requireLogin, (req, res) => {
    CUSTOMER LOGOUT
 ========================================================= */
 app.post("/logout", (req, res) => {
+    try {
+        if (req.sessionID) {
+            const fingerprint = sessionFingerprint(req.sessionID, process.env.SESSION_SECRET);
+            const tracked = db.prepare("SELECT id FROM customer_login_sessions WHERE session_fingerprint=?").get(fingerprint);
+            if (tracked) markLoginSessionRevoked(db, tracked.id);
+        }
+    } catch (trackingError) { logger.warn("Customer logout tracking update failed:", trackingError.message); }
     req.session.destroy((error) => {
         if (error) {
             console.error("Logout error:", error);
