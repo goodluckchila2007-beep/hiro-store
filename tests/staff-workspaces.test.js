@@ -20,7 +20,7 @@ function fixture(){
  INSERT INTO coupon_redemptions VALUES(1,1,'used',500),(2,1,'reserved',0);
  `);
  const routes={};const app={get:(p,...h)=>routes["GET "+p]=h,post:(p,...h)=>routes["POST "+p]=h,patch:(p,...h)=>routes["PATCH "+p]=h};
- installStaffWorkspaces({app,db,requireAdmin:(req,res,next)=>next()});
+ installStaffWorkspaces({app,db,requireAdmin:(req,res,next)=>Number(req.session?.userId)===99?next():res.status(403).json({success:false,message:"Admin required."})});
  return{db,routes};
 }
 function invoke(handlers,req){
