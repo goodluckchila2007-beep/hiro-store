@@ -399,6 +399,7 @@ export default function HomePage() {
             <button type="button" className="primary-btn add-diamond-cart-btn" onClick={addSelectedToCart}>Add to cart <span>↗</span></button>
           </div>
           }
+          {cart.length > 0 && <button type="button" className="review-cart-checkout" onClick={() => setCartOpen(true)}>Review cart &amp; checkout · {cart.reduce((sum,line)=>sum+line.qty,0)} items ↗</button>}
           </>}
         </section>
 
