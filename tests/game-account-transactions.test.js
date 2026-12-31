@@ -64,8 +64,9 @@ test("transaction schema includes additive fields for manual bank-credit verific
     const db = setup();
     const columns = db.prepare("PRAGMA table_info(game_account_transactions)").all().map(row => row.name);
     assert.ok(columns.includes("bank_credit_reference"));
+    assert.ok(db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'game_account_escrow_rooms'").get());
     assert.ok(columns.includes("payment_verification_note"));
-    for (const name of ["payout_hold_active","payout_hold_reason","seller_bank_verified_by","seller_bank_verified_at","seller_bank_verified_last4","seller_bank_verification_note","payout_approved_by","payout_approved_at","payout_approval_note","payout_receipt_ref","seller_marked_done","buyer_marked_done","handover_proof_ids_json","buyer_proof_ids_json","company_display_name"]) {
+    for (const name of ["payout_hold_active","payout_hold_reason","seller_bank_verified_by","seller_bank_verified_at","seller_bank_verified_last4","seller_bank_verification_note","payout_approved_by","payout_approved_at","payout_approval_note","payout_receipt_ref","seller_marked_done","buyer_marked_done","handover_proof_ids_json","buyer_proof_ids_json","company_display_name","final_approval_note"]) {
         assert.ok(columns.includes(name), "missing payout control column " + name);
     }
     // Re-running the schema initializer is safe for an existing database.
