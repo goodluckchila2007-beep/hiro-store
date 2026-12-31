@@ -4,7 +4,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import Script from 'next/script';
 import { GlassFold } from '@/components/ui/glass-fold';
-import { FormEvent, useEffect, useMemo, useState } from 'react';
+import { FormEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { launchCategories, type GameCategory } from '@/lib/catalogue';
 import { API_BASE, apiFetch } from '@/lib/api-client';
 import { useToast } from '@/components/ui/toast-provider';
@@ -12,7 +12,7 @@ import { useToast } from '@/components/ui/toast-provider';
 type Product = {
   id: number; categoryId: string; offerId: string; title: string;
   retailPriceNgn: number; available: number; amountType?: { type?: string; min?: number; step?: number } | null; supplierPriceUsd?: number; supplierNote?: string; regionRestriction?: string;
-  diamondCount?: number; bonusDiamonds?: number; originalRetailPriceNgn?: number; discountPercent?: number; hiroCoinsEarned?: number;
+  diamondCount?: number; bonusDiamonds?: number; originalRetailPriceNgn?: number; discountPercent?: number; hiroCoinsEarned?: number; nexusProductId?: string | null;
 };
 type CartLine = { key: string; category: GameCategory; product: Product; qty: number };
 
@@ -37,6 +37,10 @@ export default function HomePage() {
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const [selectedCategory, setSelectedCategory] = useState<GameCategory | null>(null);
   const [selectedFields, setSelectedFields] = useState<Record<string, string>>({});
+  const [selectedQty, setSelectedQty] = useState(1);
+  const [playerVerification, setPlayerVerification] = useState<{status:'idle'|'checking'|'verified'|'error';nickname:string;message:string}>({status:'idle',nickname:'',message:''});
+  const [cartVerifiedNames, setCartVerifiedNames] = useState<Record<string,string>>({});
+  const playerDetailsRef = useRef<HTMLDivElement | null>(null);
   const [cartFlight, setCartFlight] = useState(false);
   const [cartLoaded, setCartLoaded] = useState(false);
   const [notice, setNotice] = useState('');
@@ -129,6 +133,7 @@ export default function HomePage() {
   const active = categories.find(category => category.id === activeCategory) || launchCategories[0];
 
   const selectedKey = selectedCategory && selectedProduct ? `${selectedCategory.id}:${selectedProduct.offerId}` : '';
+  useEffect(() => { if (selectedProduct) playerDetailsRef.current?.scrollIntoView({behavior:'smooth',block:'center'}); }, [selectedProduct]);
 
   useEffect(() => {
     if (!selectedCategory || !cartLoaded) return;
@@ -138,26 +143,58 @@ export default function HomePage() {
   }, [selectedFields, selectedCategory, cartLoaded]);
 
   function selectPack(product: Product) {
+    const same = selectedProduct?.offerId === product.offerId && selectedCategory?.id === active.id;
     setSelectedCategory(active);
-    setSelectedProduct(current => current?.offerId === product.offerId && selectedCategory?.id === active.id ? null : product);
+    setSelectedProduct(same ? null : product);
+    setSelectedQty(1);
+    setPlayerVerification({status:'idle',nickname:'',message:''});
     setNotice('');
   }
 
   function updateSelectedField(fieldKey: string, value: string) {
     setSelectedFields(current => ({ ...current, [fieldKey]: value }));
+    setPlayerVerification({status:'idle',nickname:'',message:'Details changed. Verify this player again.'});
+  }
+
+  async function verifySelectedPlayer() {
+    if (!selectedProduct || !selectedCategory) return;
+    const playerId = String(selectedFields.player_id || '').trim();
+    const zoneId = String(selectedFields.server_id || selectedFields.server || '').trim();
+    if (!/^[0-9]{4,20}$/.test(playerId) || !/^[0-9]{1,8}$/.test(zoneId)) {
+      const id = !/^[0-9]{4,20}$/.test(playerId) ? 'selected-player-id' : 'selected-zone-id';
+      const field = document.getElementById(id) as HTMLInputElement | null;
+      field?.focus(); field?.scrollIntoView({behavior:'smooth',block:'center'});
+      setPlayerVerification({status:'error',nickname:'',message:!playerId ? 'Enter a valid numeric Player ID.' : 'Enter a valid numeric Zone ID.'});
+      return;
+    }
+    if (!selectedProduct.nexusProductId) { setPlayerVerification({status:'error',nickname:'',message:'Production player verification is not configured for this pack yet.'}); return; }
+    setPlayerVerification({status:'checking',nickname:'',message:'Checking with Nexus production…'});
+    try {
+      const response = await apiFetch('/api/player/verify',{method:'POST',credentials:'include',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({categoryId:selectedCategory.id,offerId:selectedProduct.offerId,playerFields:{player_id:playerId,server_id:zoneId}})});
+      const data = await response.json().catch(()=>({}));
+      if (!response.ok || !data.verified || typeof data.nickname !== 'string') throw new Error(data.message || 'Player could not be verified.');
+      setPlayerVerification({status:'verified',nickname:data.nickname,message:'Player account confirmed.'});
+    } catch (error) { setPlayerVerification({status:'error',nickname:'',message:error instanceof Error ? error.message : 'Player verification is temporarily unavailable.'}); }
   }
 
   function addSelectedToCart() {
     if (!selectedProduct || !selectedCategory || !selectedKey) return;
+    const playerId = String(selectedFields.player_id || '').trim();
+    const zoneId = String(selectedFields.server_id || selectedFields.server || '').trim();
+    if (!playerId || !zoneId) { const field = document.getElementById(!playerId ? 'selected-player-id' : 'selected-zone-id') as HTMLInputElement | null; field?.focus(); field?.scrollIntoView({behavior:'smooth',block:'center'}); setPlayerVerification({status:'error',nickname:'',message:!playerId ? 'Enter your Player ID first.' : 'Enter your Zone ID first.'}); return; }
+    if (playerVerification.status !== 'verified') { setPlayerVerification(current => ({...current,status:'error',message:'Verify your player details before adding this pack.'})); return; }
+    const qty = selectedProduct.amountType?.type === 'one' ? 1 : Math.max(1,Math.min(9,selectedQty));
+    if (cart.reduce((sum,line)=>sum+line.qty,0) + qty > 9) { toast({title:'Cart quantity limit',description:'A maximum of 9 diamond packs can be queued in your cart.',kind:'info'}); return; }
     const key = selectedKey;
-    const line = { key, category: selectedCategory, product: selectedProduct, qty: 1 };
+    const existing = cart.find(item => item.key === key);
+    const line = { key, category: selectedCategory, product: selectedProduct, qty };
     setCart(current => {
-      const existing = current.find(item => item.key === key);
-      if (existing) return current.map(item => item.key === key ? { ...item, qty: selectedProduct.amountType?.type === 'one' ? 1 : Math.min(20, item.qty + (selectedProduct.amountType?.step || 1)) } : item);
+      if (existing) return current.map(item => item.key === key ? { ...item, qty: item.qty + qty } : item);
       return [...current, line];
     });
     setCartFields(current => ({ ...current, [key]: { ...selectedFields } }));
     setCartRegions(current => ({ ...current, [key]: current[key] || '' }));
+    setCartVerifiedNames(current => ({...current,[key]:playerVerification.nickname}));
     setLastAddedOffer(selectedProduct.offerId);
     setCartFlight(true);
     window.setTimeout(() => { setLastAddedOffer(current => current === selectedProduct.offerId ? '' : current); setCartFlight(false); }, 850);
@@ -165,10 +202,11 @@ export default function HomePage() {
     setSelectedProduct(null);
     setSelectedCategory(null);
     setSelectedFields({});
+    setSelectedQty(1);
+    setPlayerVerification({status:'idle',nickname:'',message:''});
     setCouponCode('');
     setCoinsToRedeem(0);
     setNotice('');
-    setCartOpen(true);
   }
 
   async function toggleWishlist(product: Product) {
@@ -196,6 +234,7 @@ export default function HomePage() {
 
   function updateCartField(lineKey: string, fieldKey: string, value: string) {
     setCartFields(values => ({ ...values, [lineKey]: { ...(values[lineKey] || {}), [fieldKey]: value } }));
+    setCartVerifiedNames(values => { const next = {...values}; delete next[lineKey]; return next; });
   }
 
   function changeCartQuantity(key: string, qty: number) {
@@ -205,9 +244,10 @@ export default function HomePage() {
       if (rule?.type === 'one') return { ...line, qty: 1 };
       const min = Math.max(1, Number(rule?.min || 1));
       const step = Math.max(1, Number(rule?.step || 1));
-      const bounded = Math.max(min, Math.min(20, Number.isFinite(qty) ? qty : min));
+      const otherQty = lines.filter(item => item.key !== key).reduce((sum,item)=>sum+item.qty,0);
+      const bounded = Math.max(min, Math.min(9-otherQty, Number.isFinite(qty) ? qty : min));
       const aligned = min + Math.round((bounded - min) / step) * step;
-      return { ...line, qty: Math.max(min, Math.min(20, aligned)) };
+      return { ...line, qty: Math.max(min, Math.min(9-otherQty, aligned)) };
     }));
   }
 
