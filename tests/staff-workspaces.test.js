@@ -16,7 +16,7 @@ function fixture(){
  CREATE TABLE coupon_redemptions(id INTEGER PRIMARY KEY,coupon_id INTEGER,status TEXT,discount_ngn INTEGER);
  CREATE TABLE game_account_transactions(id INTEGER PRIMARY KEY,public_ref TEXT,listing_title TEXT,game TEXT,sale_price_ngn INTEGER,platform_fee_ngn INTEGER,status TEXT,refund_status TEXT,payout_released_at TEXT,payout_hold_active INTEGER DEFAULT 0,created_at TEXT);
  INSERT INTO users VALUES(1,'Ops User','staff'),(2,'Growth User','staff'),(99,'Admin','admin');
- INSERT INTO staff_profiles VALUES(1,'operations_support','active',1,1,0),(2,'marketing_growth','active',1,1,0);
+ INSERT INTO staff_profiles VALUES(1,'operations_support','active',1,1,0,500),(2,'marketing_growth','active',1,1,0,500);
  INSERT INTO staff_agreement_templates VALUES(1);
  INSERT INTO coupons VALUES(1,'GROW10');
  INSERT INTO coupon_redemptions VALUES(1,1,'used',500),(2,1,'reserved',0);
