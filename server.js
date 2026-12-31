@@ -4417,7 +4417,6 @@ app.post("/api/admin/customers/:userId/coins", requireAdmin, (req, res) => {
 ========================================================= */
 
 app.get("/api/admin/store-settings/integrations", requireAdmin, (req, res) => {
-    const origin = String(process.env.FRONTEND_ORIGIN || "https://hirostore.site").replace(/\/+$/, "");
     return res.json({
         success: true,
         integrations: {
