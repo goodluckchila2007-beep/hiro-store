@@ -3008,13 +3008,14 @@ app.get("/api/admin/overview-revenue", requireAdmin, (req, res) => {
             WHERE o.amount_charged > 0 AND o.status NOT IN ('Refunded','Cancelled','Failed')
               AND o.paid_at IS NOT NULL AND ${dateFilter}
         `).get(...(from && from !== "start of day" ? [from] : []));
-        const accountFilter = range === "today" ? "datetime(payment_verified_at) >= datetime('now','start of day')" :
-            from ? "datetime(payment_verified_at) >= datetime('now', ?)" : "1=1";
+        const accountFilter = range === "today" ? "datetime(platform_fee_recorded_at) >= datetime('now','start of day')" :
+            from ? "datetime(platform_fee_recorded_at) >= datetime('now', ?)" : "1=1";
         const account = db.prepare(`
-            SELECT COALESCE(SUM(CASE WHEN refund_status NOT IN ('completed','rejected','cancelled') THEN platform_fee_ngn ELSE 0 END),0) AS platformFees,
+            SELECT COALESCE(SUM(platform_fee_ngn),0) AS platformFees,
                    COUNT(*) AS transactions
             FROM game_account_transactions
-            WHERE payment_verified_at IS NOT NULL AND ${accountFilter}
+            WHERE status IN ('completed','payout_released')
+              AND platform_fee_recorded_at IS NOT NULL AND ${accountFilter}
         `).get(...(from && from !== "start of day" ? [from] : []));
         const topupRevenueNgn = Number(topups?.revenue || 0) / 100;
         const supplierCostNgn = Number(topups?.supplierCost || 0);
