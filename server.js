@@ -3450,11 +3450,7 @@ app.get("/api/store/public-settings", (req, res) => {
         return res.json({
             success: true,
 
-            announcement:
-                getSetting(
-                    "store_announcement",
-                    ""
-                ),
+            announcement: getSetting("store_announcement_enabled", "1") === "1" ? getSetting("store_announcement", "") : "",
 
         });
 
@@ -4420,6 +4416,37 @@ app.post("/api/admin/customers/:userId/coins", requireAdmin, (req, res) => {
    ADMIN SETTINGS
 ========================================================= */
 
+app.get("/api/admin/store-settings/integrations", requireAdmin, (req, res) => {
+    const origin = String(process.env.FRONTEND_ORIGIN || "https://hirostore.site").replace(/\/+$/, "");
+    return res.json({
+        success: true,
+        integrations: {
+            nexus: {
+                environment: "production", environmentLocked: true,
+                baseUrl: "https://nexus.amadeustech.dev",
+                apiKeyConfigured: Boolean(String(process.env.NEXUS_PRODUCTION_SHOP_TOKEN || "").trim()),
+                webhookConfigured: Boolean(String(process.env.NEXUS_WEBHOOK_PATH_SECRET || "").trim()),
+                webhookUrl: origin + "/api/webhooks/nexus/[secret-hidden]",
+                webhookAuthentication: "Nexus HMAC signature",
+                ipAllowlist: { configured: false, enforced: false, note: "Nexus webhook currently authenticates using its path secret and HMAC signature; no IP allowlist is enforced." },
+                liveSwitchAvailable: false
+            },
+            monnify: {
+                environment: "sandbox", environmentLocked: true,
+                baseUrl: "https://sandbox.monnify.com",
+                apiKeyConfigured: Boolean(String(process.env.MONNIFY_API_KEY || "").trim()),
+                secretKeyConfigured: Boolean(String(process.env.MONNIFY_SECRET_KEY || "").trim()),
+                contractCodeConfigured: Boolean(String(process.env.MONNIFY_CONTRACT_CODE || "").trim()),
+                webhookConfigured: Boolean(String(process.env.MONNIFY_WEBHOOK_PATH_SECRET || "").trim()),
+                webhookUrl: origin + "/api/webhooks/monnify/[secret-hidden]",
+                webhookSignatureConfirmed: process.env.MONNIFY_WEBHOOK_RAW_BODY_HMAC_CONFIRMED === "true",
+                ipAllowlist: { configured: true, enforced: true, addresses: ["35.242.133.146"], note: "Current production webhook route permits this fixed Monnify source IP." },
+                liveSwitchAvailable: false
+            }
+        }
+    });
+});
+
 app.get("/api/admin/settings", requireAdmin, (req, res) => {
     res.json({
         success: true,
@@ -4496,12 +4523,42 @@ app.get("/api/admin/settings", requireAdmin, (req, res) => {
             getSetting(
                 "notification_email",
                 process.env.SMTP_USER || ""
-            )
+            ),
+        storeAnnouncementEnabled: getSetting("store_announcement_enabled", "1") === "1",
+        escrowHoldHours: Number(getSetting("escrow_hold_hours", "48")),
+        refundWindowHours: Number(getSetting("refund_window_hours", "24")),
+        refundPolicy: "manual_review",
+        storeDefaultCurrency: String(getSetting("store_default_currency", "NGN")).toUpperCase() === "USD" ? "USD" : "NGN",
+        storeLocale: ["en-NG", "en-US"].includes(getSetting("store_locale", "en-NG")) ? getSetting("store_locale", "en-NG") : "en-NG"
     });
 
 });
 
 app.patch("/api/admin/settings", requireAdmin, (req, res) => {
+        if (typeof req.body?.storeAnnouncementEnabled === "boolean") {
+            setSetting("store_announcement_enabled", req.body.storeAnnouncementEnabled ? "1" : "0");
+        }
+        if (req.body?.escrowHoldHours !== undefined) {
+            const hours = Number(req.body.escrowHoldHours);
+            if (!Number.isInteger(hours) || hours < 1 || hours > 720) return res.status(400).json({ success: false, message: "Escrow hold duration must be between 1 and 720 hours." });
+            setSetting("escrow_hold_hours", String(hours));
+        }
+        if (req.body?.refundWindowHours !== undefined) {
+            const hours = Number(req.body.refundWindowHours);
+            if (!Number.isInteger(hours) || hours < 1 || hours > 720) return res.status(400).json({ success: false, message: "Refund review window must be between 1 and 720 hours." });
+            setSetting("refund_window_hours", String(hours));
+        }
+        if (req.body?.storeDefaultCurrency !== undefined) {
+            const currency = String(req.body.storeDefaultCurrency).toUpperCase();
+            if (!["NGN", "USD"].includes(currency)) return res.status(400).json({ success: false, message: "Choose NGN or USD as the store display currency." });
+            setSetting("store_default_currency", currency);
+        }
+        if (req.body?.storeLocale !== undefined) {
+            const locale = String(req.body.storeLocale);
+            if (!["en-NG", "en-US"].includes(locale)) return res.status(400).json({ success: false, message: "Choose a supported store locale." });
+            setSetting("store_locale", locale);
+        }
+
     try {
         if (typeof req.body?.maintenanceMode === "boolean") {
             setSetting("maintenance_mode", req.body.maintenanceMode ? "1" : "0");
