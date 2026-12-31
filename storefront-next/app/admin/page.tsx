@@ -17,8 +17,9 @@ import SupportInboxPanel from './support-inbox-panel';
 import ReportsPanel from './reports-panel';
 import CapitalManagementPanel from './capital-management-panel';
 import StoreSettingsPanel from './store-settings-panel';
+import TeamPayrollPanel from './team-payroll-panel';
 
-type Section='overview'|'catalogue'|'orders'|'payments'|'gameAccounts'|'buyerEnquiries'|'accountTransactions'|'customers'|'promotions'|'support'|'reports'|'capital'|'settings';
+type Section='overview'|'catalogue'|'orders'|'payments'|'gameAccounts'|'buyerEnquiries'|'accountTransactions'|'customers'|'promotions'|'support'|'reports'|'capital'|'settings'|'teamPayroll';
 const formatOverviewMoney=(n:number|null|undefined,currency:string,rate:number|null|undefined)=>{
  if(n==null)return '—';
  if(currency==='USD'&&(!rate||rate<=0))return 'Set USD/NGN rate';
@@ -161,6 +162,7 @@ export default function AdminDashboardPage(){
     <button type="button" className={section==='reports'?'active':''} onClick={()=>setSection('reports')}><span>▤</span>Reports</button>
     <button type="button" className={section==='capital'?'active':''} onClick={()=>setSection('capital')}><span>₦</span>Capital management</button>
     <button type="button" className={section==='settings'?'active':''} onClick={()=>setSection('settings')}><span>⚙</span>Store settings</button>
+    <button type="button" className={section==='teamPayroll'?'active':''} onClick={()=>setSection('teamPayroll')}><span>♙</span>Team &amp; Payroll</button>
    </nav>
    <div className="hiro-admin-navfoot">Nexus production only</div>
   </aside>
@@ -176,7 +178,7 @@ export default function AdminDashboardPage(){
      }}>Sign out</button>
     </div>
    </header>
-   {section==='settings'?<StoreSettingsPanel/>:section==='capital'?<CapitalManagementPanel/>:section==='reports'?<ReportsPanel/>:section==='support'?<SupportInboxPanel/>:section==='promotions'?<PromotionsPanel/>:section==='customers'?<CustomersPanel/>:section==='accountTransactions'?<AccountTransactionsPanel/>:section==='buyerEnquiries'?<BuyerEnquiriesPanel/>:section==='gameAccounts'?<GameAccountsPanel/>:section==='overview'?<div className="hiro-admin-content">
+   {section==='teamPayroll'?<TeamPayrollPanel/>:section==='settings'?<StoreSettingsPanel/>:section==='capital'?<CapitalManagementPanel/>:section==='reports'?<ReportsPanel/>:section==='support'?<SupportInboxPanel/>:section==='promotions'?<PromotionsPanel/>:section==='customers'?<CustomersPanel/>:section==='accountTransactions'?<AccountTransactionsPanel/>:section==='buyerEnquiries'?<BuyerEnquiriesPanel/>:section==='gameAccounts'?<GameAccountsPanel/>:section==='overview'?<div className="hiro-admin-content">
     <div className="hiro-admin-heading"><div><p className="hiro-admin-kicker">CONTROL CENTRE</p><h1>Overview</h1><p>Your HIRO STORE business at a glance.</p></div></div>
     {notice&&<div className="hiro-admin-notice" role="status">{notice}<button onClick={()=>setNotice('')}>Dismiss</button></div>}
     {(loading||nexusBalanceLoading)&&<p className="hiro-admin-muted">Loading live overview data…</p>}
