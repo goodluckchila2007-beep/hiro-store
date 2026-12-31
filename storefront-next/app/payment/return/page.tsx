@@ -83,6 +83,12 @@ export default function PaymentReturnPage() {
     finally { setRefundBusy(false); }
   };
 
+  useEffect(() => {
+    if (state === 'paid' && orderId && fulfillment?.refund?.eligible && !fulfillment.refund.credited && !refundBusy) {
+      void claimRefund();
+    }
+  }, [state, orderId, fulfillment?.refund?.eligible, fulfillment?.refund?.credited, refundBusy]);
+
   const items = fulfillment?.items || [];
   const delivered = items.length > 0 && items.every(item => String(item.supplierStatus || item.fulfillmentStatus).toLowerCase() === 'completed');
   const failed = items.some(item => String(item.supplierStatus || item.fulfillmentStatus).toLowerCase() === 'failed');
