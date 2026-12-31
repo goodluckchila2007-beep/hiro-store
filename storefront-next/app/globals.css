@@ -757,3 +757,11 @@ body { background: #070a12; color: var(--white); }
 .legal-updated, .legal-footnote { color: #667085; font-size: 13px; }
 .legal-footnote { margin-top: 34px; padding-top: 18px; border-top: 1px solid #eaecf0; }
 @media (max-width: 640px) { .legal-page { padding: 20px 12px 48px; } .legal-shell { padding: 28px 20px; } }
+
+
+.wallet-stat-grid { margin-bottom: 18px; }
+.wallet-history-filters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 18px 0 22px; }
+.wallet-history-filters label { display: grid; gap: 7px; color: #475467; font-size: 13px; font-weight: 600; }
+.wallet-history-filters input, .wallet-history-filters select { width: 100%; min-height: 42px; padding: 8px 10px; border: 1px solid #d0d5dd; border-radius: 7px; background: #fff; color: #101828; }
+.status-danger { color: #b42318; }
+@media (max-width: 640px) { .wallet-history-filters { grid-template-columns: 1fr; } }
