@@ -67,3 +67,12 @@ test("two-factor challenges expire and lock after five attempts", () => {
   assert.match(verifyTwoFactorChallenge(db, { userId: 1, purpose: "enable", challengeToken: locked, code: "654321", now: "2026-12-31T00:02:00.000Z", secret }).reason, /Too many/);
   db.close();
 });
+
+test("two-factor code issuance is rate-limited per user and purpose", () => {
+  const db = setup();
+  for (let i = 0; i < 3; i++) {
+    createTwoFactorChallenge(db, { userId: 1, purpose: "enable", challengeToken: String(i + 1).repeat(64), code: "123456", now: `2026-12-31T00:0${i}:00.000Z`, expiresAt: "2026-12-31T00:20:00.000Z", secret });
+  }
+  assert.throws(() => createTwoFactorChallenge(db, { userId: 1, purpose: "enable", challengeToken: "4".repeat(64), code: "123456", now: "2026-12-31T00:04:00.000Z", expiresAt: "2026-12-31T00:20:00.000Z", secret }), /Too many security codes/);
+  db.close();
+});
