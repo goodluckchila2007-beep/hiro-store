@@ -2450,6 +2450,141 @@ app.get("/api/admin/nexus/balance", requireAdmin, async (req, res) => {
 
 
 
+
+/* =========================================================
+   ADMIN — CAPITAL MANAGEMENT / FLOAT & LIQUIDITY
+========================================================= */
+app.get("/api/admin/capital-management", requireAdmin, async (req, res) => {
+    const readNumber = (key) => {
+        const raw = getSetting(key, "");
+        if (raw === "") return null;
+        const value = Number(raw);
+        return Number.isFinite(value) && value >= 0 ? value : null;
+    };
+    let nexus = { balanceNgn: null, status: "unavailable", checkedAt: new Date().toISOString() };
+    try {
+        const response = await createNexusProductionClient().getBalance();
+        const raw = response?.balance ?? response?.responseBody?.balance ?? response?.responseBody?.availableBalance ?? response?.availableBalance ?? response;
+        const amount = typeof raw === "number" || typeof raw === "string" ? Number(raw) : NaN;
+        if (Number.isFinite(amount) && amount >= 0) nexus = { balanceNgn: amount, status: "live", checkedAt: new Date().toISOString() };
+    } catch (error) {
+        nexus.errorCode = error.errorCode || "NEXUS_UNAVAILABLE";
+    }
+
+    let providerSnapshots = [];
+    try {
+        const parsed = JSON.parse(getSetting("capital_provider_snapshots", "[]"));
+        if (Array.isArray(parsed)) providerSnapshots = parsed.filter(item =>
+            item && typeof item.name === "string" && Number.isFinite(Number(item.balanceNgn)) &&
+            Number(item.balanceNgn) >= 0 && typeof item.updatedAt === "string"
+        );
+    } catch { providerSnapshots = []; }
+
+    const monnifyBalanceNgn = readNumber("capital_monnify_balance_ngn");
+    const monnifyUpdatedAt = getSetting("capital_monnify_updated_at", null);
+    const refundReserveNgn = readNumber("capital_refund_reserve_ngn") ?? 0;
+    const projectedDailySalesNgn = readNumber("capital_projected_daily_sales_ngn");
+    const bufferDays = Math.min(30, Math.max(1, Number(getSetting("capital_buffer_days", "2")) || 2));
+
+    let history = { grossNgn: 0, supplierCostNgn: 0, sampleOrders: 0 };
+    try {
+        history = db.prepare(`
+            SELECT COALESCE(SUM(oi.price * oi.quantity),0) AS grossNgn,
+                   COALESCE(SUM(oi.supplier_cost_ngn * oi.quantity),0) AS supplierCostNgn,
+                   COUNT(DISTINCT o.order_id) AS sampleOrders
+            FROM order_items oi JOIN orders o ON o.order_id=oi.order_id
+            WHERE o.paid_at >= datetime('now','-30 days')
+              AND o.amount_charged > 0 AND o.status NOT IN ('Cancelled','Failed')
+        `).get();
+    } catch { /* Older databases may not yet have supplier-cost columns. */ }
+    const historicalGross = Number(history?.grossNgn || 0);
+    const historicalCost = Number(history?.supplierCostNgn || 0);
+    const supplierCostRatio = historicalGross > 0 ? Math.min(1.5, historicalCost / historicalGross) : null;
+    const avgDailySupplierCostNgn = historicalCost / 30;
+    const effectiveDailySales = projectedDailySalesNgn ?? (historicalGross / 30);
+    const projectedDailySupplierFundingNgn = supplierCostRatio == null
+        ? avgDailySupplierCostNgn
+        : effectiveDailySales * supplierCostRatio;
+    const operatingFloatTargetNgn = projectedDailySupplierFundingNgn * bufferDays;
+    const knownBalances = [
+        ...(monnifyBalanceNgn == null ? [] : [monnifyBalanceNgn]),
+        ...(nexus.balanceNgn == null ? [] : [nexus.balanceNgn]),
+        ...providerSnapshots.map(item => Number(item.balanceNgn))
+    ];
+    const totalKnownFloatNgn = knownBalances.reduce((sum, value) => sum + value, 0);
+    const hasAnyBalance = knownBalances.length > 0;
+    const missingMonnify = monnifyBalanceNgn == null;
+    const netDeployableCapitalNgn = hasAnyBalance
+        ? totalKnownFloatNgn - refundReserveNgn - operatingFloatTargetNgn
+        : null;
+    const alerts = [];
+    if (missingMonnify) alerts.push({ level: "warning", code: "MONNIFY_SNAPSHOT_MISSING", message: "Monnify balance is not connected to a production balance API. Add a verified manual snapshot." });
+    if (nexus.status !== "live") alerts.push({ level: "warning", code: "NEXUS_BALANCE_UNAVAILABLE", message: "Nexus production balance could not be refreshed." });
+    if (netDeployableCapitalNgn != null && netDeployableCapitalNgn < 0) alerts.push({ level: "critical", code: "FLOAT_BELOW_TARGET", message: "Known float is below the refund reserve plus planned operating float." });
+    else if (netDeployableCapitalNgn != null && netDeployableCapitalNgn < projectedDailySupplierFundingNgn) alerts.push({ level: "warning", code: "LOW_DEPLOYABLE_FLOAT", message: "Deployable float is below one projected day of supplier funding." });
+
+    return res.json({
+        success: true,
+        balances: {
+            monnify: { balanceNgn: monnifyBalanceNgn, source: "manual_snapshot", updatedAt: monnifyUpdatedAt, status: monnifyBalanceNgn == null ? "not_recorded" : "manual" },
+            nexus: { ...nexus, provider: "Nexus production" },
+            otherProviders: providerSnapshots
+        },
+        planner: {
+            refundReserveNgn, bufferDays, projectedDailySalesNgn,
+            effectiveDailySalesNgn: effectiveDailySales,
+            supplierCostRatio, avgDailySupplierCostNgn,
+            projectedDailySupplierFundingNgn, operatingFloatTargetNgn,
+            historicalDays: 30, historicalOrders: Number(history?.sampleOrders || 0)
+        },
+        totals: {
+            totalKnownFloatNgn: hasAnyBalance ? totalKnownFloatNgn : null,
+            netDeployableCapitalNgn,
+            coverage: { monnifyConnected: false, monnifySnapshotPresent: !missingMonnify, nexusLive: nexus.status === "live", otherProviderSnapshots: providerSnapshots.length }
+        },
+        alerts
+    });
+});
+
+app.put("/api/admin/capital-management", requireAdmin, (req, res) => {
+    const amount = (value, label, optional = false) => {
+        if (optional && (value === null || value === "" || value === undefined)) return null;
+        const number = Number(value);
+        if (!Number.isFinite(number) || number < 0 || number > 1000000000000) throw new Error(label + " must be a non-negative amount.");
+        return number;
+    };
+    try {
+        const monnifyBalance = amount(req.body?.monnifyBalanceNgn, "Monnify balance", true);
+        const refundReserve = amount(req.body?.refundReserveNgn, "Refund reserve");
+        const projectedSales = amount(req.body?.projectedDailySalesNgn, "Projected daily sales", true);
+        const bufferDays = Number(req.body?.bufferDays);
+        if (!Number.isInteger(bufferDays) || bufferDays < 1 || bufferDays > 30) throw new Error("Operating buffer must be between 1 and 30 days.");
+        const providers = req.body?.otherProviders;
+        if (!Array.isArray(providers) || providers.length > 10) throw new Error("Add no more than 10 provider balance snapshots.");
+        const now = new Date().toISOString();
+        const cleanProviders = providers.map(item => {
+            const name = String(item?.name || "").trim();
+            if (!name || name.length > 50) throw new Error("Each provider needs a name of 1–50 characters.");
+            return { name, balanceNgn: amount(item?.balanceNgn, name + " balance"), updatedAt: now };
+        });
+        if (new Set(cleanProviders.map(x => x.name.toLowerCase())).size !== cleanProviders.length) throw new Error("Provider names must be unique.");
+        if (monnifyBalance == null) {
+            setSetting("capital_monnify_balance_ngn", "");
+            setSetting("capital_monnify_updated_at", "");
+        } else {
+            setSetting("capital_monnify_balance_ngn", String(monnifyBalance));
+            setSetting("capital_monnify_updated_at", now);
+        }
+        setSetting("capital_refund_reserve_ngn", String(refundReserve));
+        setSetting("capital_projected_daily_sales_ngn", projectedSales == null ? "" : String(projectedSales));
+        setSetting("capital_buffer_days", String(bufferDays));
+        setSetting("capital_provider_snapshots", JSON.stringify(cleanProviders));
+        return res.json({ success: true, updatedAt: now });
+    } catch (error) {
+        return res.status(400).json({ success: false, message: error.message || "Invalid capital management settings." });
+    }
+});
+
 app.get("/api/admin/overview-preferences", requireAdmin, (req, res) => {
     const currency = String(getSetting("overview_default_currency", "NGN")).toUpperCase() === "USD" ? "USD" : "NGN";
     const rate = Number(getSetting("overview_usd_ngn_rate", "0"));
