@@ -3823,13 +3823,16 @@ app.post("/api/player/verify", playerCheckLimiter, async (req, res) => {
         if (!PUBLIC_MLBB_CATEGORIES.has(categoryId) || !offerId || !/^[0-9]{4,20}$/.test(playerId) || !/^[0-9]{1,8}$/.test(serverId)) {
             return res.status(400).json({ success: false, verified: false, message: "Enter a valid Player ID and Zone ID." });
         }
+        const productCategoryIds = categoryId === "mobile_legends_singapore_malaysia"
+            ? ["mobile_legends_malaysia", "mobile_legends_sgmy", "mobile_legends_singapore"]
+            : [categoryId];
         const product = db.prepare(`
             SELECT nexus_product_id AS nexusProductId, nexus_delivery_data_json AS deliveryDataJson,
                    available, nexus_supplier_availability_confirmed AS supplierAvailabilityConfirmed,
                    nexus_release_confirmed AS releaseConfirmed, nexus_region_confirmed AS regionConfirmed,
                    nexus_fulfilment_confirmed AS fulfilmentConfirmed
-            FROM products WHERE category_id=? AND offer_id=? LIMIT 1
-        `).get(categoryId, offerId);
+            FROM products WHERE category_id IN (${productCategoryIds.map(() => "?").join(",")}) AND offer_id=? LIMIT 1
+        `).get(...productCategoryIds, offerId);
         if (!product || Number(product.available) !== 1 || !product.nexusProductId) {
             return res.status(409).json({ success: false, verified: false, message: "Player verification is not available for this pack yet." });
         }
