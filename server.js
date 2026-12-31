@@ -4426,7 +4426,7 @@ app.get("/api/admin/store-settings/integrations", requireAdmin, (req, res) => {
                 baseUrl: "https://nexus.amadeustech.dev",
                 apiKeyConfigured: Boolean(String(process.env.NEXUS_PRODUCTION_SHOP_TOKEN || "").trim()),
                 webhookConfigured: Boolean(String(process.env.NEXUS_WEBHOOK_PATH_SECRET || "").trim()),
-                webhookUrl: origin + "/api/webhooks/nexus/[secret-hidden]",
+                webhookUrl: "/api/webhooks/nexus/[secret-hidden]",
                 webhookAuthentication: "Nexus HMAC signature",
                 ipAllowlist: { configured: false, enforced: false, note: "Nexus webhook currently authenticates using its path secret and HMAC signature; no IP allowlist is enforced." },
                 liveSwitchAvailable: false
@@ -4438,9 +4438,9 @@ app.get("/api/admin/store-settings/integrations", requireAdmin, (req, res) => {
                 secretKeyConfigured: Boolean(String(process.env.MONNIFY_SECRET_KEY || "").trim()),
                 contractCodeConfigured: Boolean(String(process.env.MONNIFY_CONTRACT_CODE || "").trim()),
                 webhookConfigured: Boolean(String(process.env.MONNIFY_WEBHOOK_PATH_SECRET || "").trim()),
-                webhookUrl: origin + "/api/webhooks/monnify/[secret-hidden]",
+                webhookUrl: "/api/webhooks/monnify/[secret-hidden]",
                 webhookSignatureConfirmed: process.env.MONNIFY_WEBHOOK_RAW_BODY_HMAC_CONFIRMED === "true",
-                ipAllowlist: { configured: true, enforced: true, addresses: ["35.242.133.146"], note: "Current production webhook route permits this fixed Monnify source IP." },
+                ipAllowlist: { configured: true, enforced: process.env.NODE_ENV === "production", addresses: ["35.242.133.146"], note: "The fixed Monnify source IP is enforced only when NODE_ENV=production." },
                 liveSwitchAvailable: false
             }
         }
