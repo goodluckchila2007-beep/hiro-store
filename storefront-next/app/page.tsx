@@ -389,7 +389,7 @@ export default function HomePage() {
             {!loadingProducts && products.length === 0 && <div className="empty-state wide">No mapped products are loaded for this region yet. Load the Nexus catalogue in Admin, then return here to browse the offers.</div>}
           </div>
           {selectedProduct && selectedCategory?.id === active.id && <div className="selected-pack-summary inline-pack-selection"><div><small>SELECTED PACK · {active.region}</small><b>{selectedProduct.title}</b><span>{selectedProduct.diamondCount ? `${selectedProduct.diamondCount.toLocaleString('en-NG')} Diamonds` : 'Pack selected'}{selectedProduct.bonusDiamonds ? ` · ${selectedProduct.bonusDiamonds.toLocaleString('en-NG')} bonus` : ''}</span></div><strong>{money(Number(selectedProduct.retailPriceNgn))}</strong><div className="pack-reward-preview"><small>HIRO COIN EARN</small><b>{typeof selectedProduct.hiroCoinsEarned === 'number' ? `${selectedProduct.hiroCoinsEarned.toLocaleString('en-NG')} HC` : 'Calculated at checkout'}</b></div></div>}
-          <div className="player-details-panel" ref={playerDetailsRef}>
+          {selectedProduct && selectedCategory?.id === active.id && <div className="player-details-panel" ref={playerDetailsRef}>
             <div className="player-details-heading"><div><div className="section-kicker">PLAYER DETAILS</div><h3>Who are we topping up?</h3></div><details className="player-id-help"><summary>How to find ID ?</summary><div>Open Mobile Legends and tap your profile avatar. Find your numeric Player ID; the Zone ID appears beside it in brackets. Enter the two numbers separately.</div></details></div>
             <label className="form-field">Player ID *<input id="selected-player-id" inputMode="numeric" autoComplete="off" value={selectedFields.player_id || ''} onChange={event => updateSelectedField('player_id',event.target.value.replace(/\D/g,'').slice(0,20))} placeholder="Enter Player ID"/></label>
             <label className="form-field">Zone ID *<input id="selected-zone-id" inputMode="numeric" autoComplete="off" value={selectedFields.server_id || ''} onChange={event => updateSelectedField('server_id',event.target.value.replace(/\D/g,'').slice(0,8))} placeholder="Enter Zone ID"/></label>
@@ -398,6 +398,7 @@ export default function HomePage() {
             <div className="pack-quantity-row"><label className="form-field">Quantity<select value={selectedQty} disabled={selectedProduct?.amountType?.type === 'one'} onChange={event => setSelectedQty(Math.max(1,Math.min(9,Number(event.target.value))))}>{Array.from({length:selectedProduct?.amountType?.type === 'one' ? 1 : 9},(_,index)=>index+1).map(value=><option key={value} value={value}>{value}</option>)}</select></label><strong>{money(Number(selectedProduct.retailPriceNgn)*(selectedProduct?.amountType?.type === 'one' ? 1 : selectedQty))}</strong></div>
             <button type="button" className="primary-btn add-diamond-cart-btn" onClick={addSelectedToCart}>Add to cart <span>↗</span></button>
           </div>
+          }
           </>}
         </section>
 
