@@ -89,7 +89,8 @@ async function main() {
       { name: 'Support & Inbox', heading: 'Support & Inbox', content: 'Unified queue' },
       { name: 'Reports', heading: 'Reports', content: 'SKU / provider performance' },
       { name: 'Capital management', heading: 'Capital management', content: 'Provider balances' },
-      { name: 'Store settings', heading: 'Store settings', content: 'API connections & webhooks' }
+      { name: 'Store settings', heading: 'Store settings', content: 'API connections & webhooks' },
+      { name: 'Team & Payroll', heading: 'Team & Payroll', content: 'Manage team access' }
     ];
     for (const width of [1440, 768, 390]) {
       await page.setViewportSize({ width, height: 1000 });
@@ -140,7 +141,7 @@ async function main() {
           throw new Error('Horizontal page overflow in ' + section.name + ' at ' + width + 'px: document ' + metrics.document + 'px.');
         }
         if (!metrics.font.toLowerCase().includes('inter')) throw new Error('Inter typography not applied in ' + section.name + ' at ' + width + 'px.');
-        if (metrics.navCount !== 13) throw new Error('Expected thirteen admin sections including Store Settings; found ' + metrics.navCount + ' items.');
+        if (metrics.navCount !== 14) throw new Error('Expected fourteen admin sections including Team & Payroll; found ' + metrics.navCount + ' items.');
         if (section.name === 'Overview' && metrics.statText !== 'rgb(23, 43, 77)') {
           throw new Error('Overview KPI text lacks contrast at ' + width + 'px: ' + metrics.statText);
         }
