@@ -353,7 +353,9 @@ async function sendAdminNotification({
                 "notify_payment_error",
 
             paid_order:
-                "notify_paid_order"
+                "notify_paid_order",
+            low_nexus_balance:
+                "notify_low_nexus_balance"
         };
 
         const settingKey =
@@ -396,6 +398,7 @@ async function sendAdminNotification({
 
             text
         });
+        return true;
 
     } catch (error) {
 
@@ -408,6 +411,7 @@ async function sendAdminNotification({
             "Admin notification failed:",
             error.message
         );
+        return false;
     }
 }
 
@@ -816,6 +820,9 @@ if (getSetting("notify_payment_error", null) === null) {
 
 if (getSetting("notify_paid_order", null) === null) {
     setSetting("notify_paid_order", "0");
+}
+if (getSetting("notify_low_nexus_balance", null) === null) {
+    setSetting("notify_low_nexus_balance", "1");
 }
 
 if (getSetting("notification_email", null) === null) {
@@ -2475,6 +2482,49 @@ app.patch("/api/admin/catalogue/:id", requireAdmin, (req, res) => {
 
 function createNexusProductionClient() {
     return new NexusClient();
+}
+
+// Read-only production balance monitoring. The threshold is in supplier USD;
+// no order, purchase, or balance-changing operation is performed here.
+async function checkNexusLowBalance() {
+    const threshold = Number(process.env.NEXUS_LOW_BALANCE_THRESHOLD_USD || 50);
+    if (!Number.isFinite(threshold) || threshold <= 0) return;
+    try {
+        const response = await createNexusProductionClient().getBalance();
+        const candidates = [
+            response?.balance,
+            response?.availableBalance,
+            response?.responseBody?.balance,
+            response?.responseBody?.availableBalance,
+            response?.data?.balance,
+            response?.data?.availableBalance
+        ];
+        const balance = candidates.map(value => {
+            if (value && typeof value === "object") value = value.amount ?? value.value ?? value.balance;
+            return value === null || value === undefined || value === "" ? NaN : Number(value);
+        }).find(value => Number.isFinite(value) && value >= 0);
+        if (balance === undefined) {
+            logger.warn("Nexus low-balance monitor skipped: production balance response had no recognized numeric balance.");
+            return;
+        }
+        if (balance <= threshold) {
+            if (getSetting("nexus_low_balance_alert_active", "0") !== "1") {
+                const sent = await sendAdminNotification({
+                    type: "low_nexus_balance",
+                    subject: "HIRO STORE alert: Nexus production balance is low",
+                    text: "Nexus production balance is approximately USD " + balance.toFixed(2) +
+                        ", at or below the configured USD " + threshold.toFixed(2) +
+                        " alert threshold. Review Capital Management and top up the supplier account before fulfilment is affected."
+                });
+                if (sent) setSetting("nexus_low_balance_alert_active", "1");
+            }
+        } else if (getSetting("nexus_low_balance_alert_active", "0") === "1") {
+            setSetting("nexus_low_balance_alert_active", "0");
+            logger.info("Nexus production balance recovered above the configured alert threshold.");
+        }
+    } catch (error) {
+        logger.warn("Nexus production balance monitor unavailable:", error.errorCode || error.status || error.name);
+    }
 }
 
 app.post("/api/webhooks/nexus/:pathSecret", (req, res) => {
@@ -6274,6 +6324,15 @@ setInterval(
     expireOldPendingOrders,
     60 * 60 * 1000
 );
+
+// Initial check after startup, then every 15 minutes. Alert is sent once per
+// low-balance episode and re-armed only after the balance recovers.
+const nexusBalanceMonitorTimer = setTimeout(() => {
+    checkNexusLowBalance().catch(() => {});
+    const timer = setInterval(() => checkNexusLowBalance().catch(() => {}), 15 * 60 * 1000);
+    timer.unref?.();
+}, 30 * 1000);
+nexusBalanceMonitorTimer.unref?.();
 
 installStaffManagement({ app, db, bcrypt, requireAdmin, authLimiter });
 installStaffFinance({ app, db, requireAdmin });
