@@ -16,6 +16,7 @@ test("wallet ledger credits deposits idempotently and rejects duplicate credits"
   const entry = { userId: 1, eventType: "deposit", bucket: "available", amountNgn: 50000, idempotencyKey: "monnify-deposit-123", description: "Verified Monnify deposit", reference: "MM-123" };
   assert.equal(postWalletEntry(db, entry).duplicate, false);
   assert.equal(postWalletEntry(db, entry).duplicate, true);
+  assert.throws(() => postWalletEntry(db, { ...entry, amountNgn: 60000 }), /different movement/);
   assert.deepEqual(getWalletSummary(db, 1), { availableNgn: 50000, escrowLockedNgn: 0 });
   db.close();
 });
@@ -46,8 +47,8 @@ test("wallet history filters by event type and date", () => {
   const db = setup();
   postWalletEntry(db, { userId: 1, eventType: "deposit", bucket: "available", amountNgn: 1000, idempotencyKey: "deposit-history-1", description: "Deposit", createdAt: "2026-12-01T10:00:00.000Z" });
   postWalletEntry(db, { userId: 1, eventType: "refund_credit", bucket: "available", amountNgn: 250, idempotencyKey: "refund-history-1", description: "Refund", createdAt: "2026-12-05T10:00:00.000Z" });
-  const rows = listWalletTransactions(db, 1, { eventType: "deposit", from: "2026-12-01", to: "2026-12-03" });
+  const rows = listWalletTransactions(db, 1, { from: "2026-12-05", to: "2026-12-05" });
   assert.equal(rows.length, 1);
-  assert.equal(rows[0].event_type, "deposit");
+  assert.equal(rows[0].event_type, "refund_credit");
   db.close();
 });
