@@ -3,7 +3,7 @@
 import {useCallback,useEffect,useState} from 'react';
 import {apiFetch} from '@/lib/api-client';
 
-type Settings={maintenanceMode:boolean;storeAnnouncement:string;storeAnnouncementEnabled:boolean;escrowHoldHours:number;refundWindowHours:number;refundPolicy:string;storeDefaultCurrency:string;storeLocale:string;usdNgnRate:number;accountSaleCompanyName:string;accountSaleCompanyBankName:string;accountSaleCompanyAccountName:string;accountSaleCompanyAccountNumber:string;accountSaleCompanyBankConfirmed:boolean;};
+type Settings={maintenanceMode:boolean;storeAnnouncement:string;storeAnnouncementEnabled:boolean;escrowHoldHours:number;refundWindowHours:number;refundPolicy:string;storeDefaultCurrency:string;storeLocale:string;usdNgnRate:number;accountSaleCompanyName:string;accountSaleCompanyBankName:string;accountSaleCompanyAccountName:string;accountSaleCompanyAccountNumber:string;accountSaleCompanyBankConfirmed:boolean;canManageAccountSaleCompanyAccount:boolean;};
 type Integration={environment:string;environmentLocked:boolean;baseUrl:string;apiKeyConfigured?:boolean;secretKeyConfigured?:boolean;contractCodeConfigured?:boolean;webhookConfigured:boolean;webhookUrl:string;webhookAuthentication?:string;webhookSignatureConfirmed?:boolean;ipAllowlist:{configured:boolean;enforced:boolean;addresses?:string[];note:string};liveSwitchAvailable:boolean;};
 const status=(yes:boolean)=>yes?'Configured':'Missing';
 
@@ -19,7 +19,7 @@ export default function StoreSettingsPanel(){
    ]);
    const [ad,bd]=await Promise.all([a.json(),b.json()]);
    if(!a.ok||!ad.success||!b.ok||!bd.success)throw new Error(ad.message||bd.message||'Store settings could not be loaded.');
-   setSettings({maintenanceMode:!!ad.maintenanceMode,storeAnnouncement:ad.storeAnnouncement||'',storeAnnouncementEnabled:ad.storeAnnouncementEnabled!==false,escrowHoldHours:Number(ad.escrowHoldHours||48),refundWindowHours:Number(ad.refundWindowHours||24),refundPolicy:ad.refundPolicy||'manual_review',storeDefaultCurrency:ad.storeDefaultCurrency||'NGN',storeLocale:ad.storeLocale||'en-NG',usdNgnRate:Number(ad.usdNgnRate||0),accountSaleCompanyName:ad.accountSaleCompanyName||'HIRO OFFICIAL STORE',accountSaleCompanyBankName:ad.accountSaleCompanyBankName||'',accountSaleCompanyAccountName:ad.accountSaleCompanyAccountName||'',accountSaleCompanyAccountNumber:ad.accountSaleCompanyAccountNumber||'',accountSaleCompanyBankConfirmed:!!ad.accountSaleCompanyBankConfirmed});
+   setSettings({maintenanceMode:!!ad.maintenanceMode,storeAnnouncement:ad.storeAnnouncement||'',storeAnnouncementEnabled:ad.storeAnnouncementEnabled!==false,escrowHoldHours:Number(ad.escrowHoldHours||48),refundWindowHours:Number(ad.refundWindowHours||24),refundPolicy:ad.refundPolicy||'manual_review',storeDefaultCurrency:ad.storeDefaultCurrency||'NGN',storeLocale:ad.storeLocale||'en-NG',usdNgnRate:Number(ad.usdNgnRate||0),accountSaleCompanyName:ad.accountSaleCompanyName||'HIRO OFFICIAL STORE',accountSaleCompanyBankName:ad.accountSaleCompanyBankName||'',accountSaleCompanyAccountName:ad.accountSaleCompanyAccountName||'',accountSaleCompanyAccountNumber:ad.accountSaleCompanyAccountNumber||'',accountSaleCompanyBankConfirmed:!!ad.accountSaleCompanyBankConfirmed,canManageAccountSaleCompanyAccount:!!ad.canManageAccountSaleCompanyAccount});
    setIntegrations(bd.integrations);
   }catch(e){setError(e instanceof Error?e.message:'Could not load store settings.');}
   finally{setLoading(false);}
@@ -73,7 +73,7 @@ export default function StoreSettingsPanel(){
      <label className="hiro-settings-field"><b>Default locale</b><small>Saved locale default; full storefront-wide locale switching is not connected yet.</small><select value={settings.storeLocale} onChange={e=>update('storeLocale',e.target.value)}><option value="en-NG">English · Nigeria</option><option value="en-US">English · United States</option></select></label>
     </div>
    </section>
-   <section className="hiro-settings-section"><div className="hiro-settings-section-head"><div><p className="hiro-admin-kicker">ACCOUNT-SALE ESCROW</p><h2>HIRO OFFICIAL STORE payment account</h2></div><span>Buyers see these details only after reserving a listing.</span></div>
+   {settings.canManageAccountSaleCompanyAccount&&<section className="hiro-settings-section"><div className="hiro-settings-section-head"><div><p className="hiro-admin-kicker">ACCOUNT-SALE ESCROW</p><h2>HIRO OFFICIAL STORE payment account</h2></div><span>Buyers see these details only after reserving a listing.</span></div>
     <div className="hiro-settings-security-note"><b>Manual company-account collection</b><p>Buyer payments go to the HIRO STORE company account below. A buyer receipt does not unlock the escrow room: Master Admin must independently confirm the funds have arrived in the company bank account. Seller phone and payout details remain Master Admin-only.</p></div>
     <div className="hiro-settings-grid">
      <label className="hiro-settings-field"><b>Company display name</b><input maxLength={100} value={settings.accountSaleCompanyName} onChange={e=>update('accountSaleCompanyName',e.target.value)}/></label>
@@ -82,7 +82,7 @@ export default function StoreSettingsPanel(){
      <label className="hiro-settings-field"><b>Account number</b><input inputMode="numeric" maxLength={30} value={settings.accountSaleCompanyAccountNumber} onChange={e=>update('accountSaleCompanyAccountNumber',e.target.value.replace(/\D/g,''))} placeholder="10-digit account number"/></label>
      <div className="hiro-settings-field hiro-settings-toggle"><div><b>Enable account-sale payments</b><small>Only enable after verifying the account belongs to HIRO OFFICIAL STORE. Disabling prevents new reservations from starting.</small></div><button type="button" role="switch" aria-checked={settings.accountSaleCompanyBankConfirmed} data-on={settings.accountSaleCompanyBankConfirmed} onClick={()=>update('accountSaleCompanyBankConfirmed',!settings.accountSaleCompanyBankConfirmed)}>{settings.accountSaleCompanyBankConfirmed?'ENABLED':'DISABLED'}</button></div>
     </div>
-   </section>
+   </section>}
    <section className="hiro-settings-section"><div className="hiro-settings-section-head"><div><p className="hiro-admin-kicker">ANNOUNCEMENT BAR</p><h2>Storefront announcement</h2></div><span>Maximum 300 characters.</span></div>
     <div className="hiro-settings-announcement"><label><span>Announcement message</span><textarea maxLength={300} rows={3} value={settings.storeAnnouncement} onChange={e=>update('storeAnnouncement',e.target.value)} placeholder="e.g. Scheduled maintenance notice or store update…"/></label><div><span>{settings.storeAnnouncement.length}/300 characters</span><button type="button" role="switch" aria-checked={settings.storeAnnouncementEnabled} data-on={settings.storeAnnouncementEnabled} onClick={()=>update('storeAnnouncementEnabled',!settings.storeAnnouncementEnabled)}>{settings.storeAnnouncementEnabled?'Announcement ON':'Announcement OFF'}</button></div></div>
    </section>
