@@ -262,9 +262,30 @@ export default function HomePage() {
   async function checkout(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (checkoutLoading || !cart.length) return;
+    const missingPlayerLine = cart.find(line => !/^[0-9]{4,20}$/.test(String(cartFields[line.key]?.player_id || '').trim()) || !/^[0-9]{1,8}$/.test(String(cartFields[line.key]?.server_id || cartFields[line.key]?.server || '').trim()));
+    if (missingPlayerLine) {
+      const missingId = !/^[0-9]{4,20}$/.test(String(cartFields[missingPlayerLine.key]?.player_id || '').trim());
+      setNotice('Enter a valid Player ID and Zone ID before checkout.');
+      const target = document.getElementById('cart-' + missingPlayerLine.key + '-' + (missingId ? 'player_id' : 'server_id')) as HTMLInputElement | null;
+      target?.focus(); target?.scrollIntoView({behavior:'smooth',block:'center'});
+      return;
+    }
     if (cart.some(line => !/^[A-Za-z]{2}$/.test(cartRegions[line.key] || ''))) {
       setNotice('Enter the actual two-letter country code for each game account before checkout (for example ID or PH).');
       return;
+    }
+    for (const line of cart) {
+      try {
+        const response = await apiFetch('/api/player/verify',{method:'POST',credentials:'include',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({categoryId:line.category.id,offerId:line.product.offerId,playerFields:cartFields[line.key] || {}})});
+        const data = await response.json().catch(()=>({}));
+        if (!response.ok || !data.verified || typeof data.nickname !== 'string') throw new Error(data.message || 'Player verification failed.');
+        setCartVerifiedNames(current=>({...current,[line.key]:data.nickname}));
+      } catch (error) {
+        setNotice(error instanceof Error ? error.message : 'Player verification failed. Check your game details.');
+        const target = document.getElementById('cart-' + line.key + '-player_id') as HTMLInputElement | null;
+        target?.focus(); target?.scrollIntoView({behavior:'smooth',block:'center'});
+        return;
+      }
     }
     if (!authenticated) {
       setNotice('Sign in to your Hiro account before continuing to secure checkout.');
@@ -408,12 +429,15 @@ export default function HomePage() {
         <div className="section-kicker">YOUR CART / ORDER ACTIVITY</div><h2 id="checkout-title">Your cart &amp; orders.</h2><p className="drawer-orders-link"><Link href="/account?tab=orders">View order history and drafts ↗</Link></p>
         {cart.length === 0 ? <div className="empty-state">Your cart is empty. Choose a game offer to get started.</div> : <form onSubmit={checkout}>
           {cart.map(line => <div className="cart-line" key={line.key}><div className="cart-line-heading"><div><b>{line.product.title}</b><small>{line.category.name} · {line.category.restriction}</small><small className="cart-restriction">{line.product.regionRestriction || line.product.supplierNote || line.category.restriction}</small></div><button type="button" onClick={() => removeCartLine(line.key)}>Remove</button></div>
-            <label className="form-field">Account country code<input required maxLength={2} pattern="[A-Za-z]{2}" value={cartRegions[line.key]||''} onChange={event=>setCartRegions(regions=>({...regions,[line.key]:event.target.value.toUpperCase().slice(0,2)}))} placeholder="e.g. NG or ID"/><small>Enter the actual country of the game account, not the region of the selected product.</small></label><div className="cart-line-bottom"><label className="form-field">Quantity<input type="number" min={line.product.amountType?.type === "multiple" ? line.product.amountType.min || 1 : 1} step={line.product.amountType?.type === "multiple" ? line.product.amountType.step || 1 : 1} max="20" disabled={line.product.amountType?.type === "one"} value={line.qty} onChange={event => changeCartQuantity(line.key, Number(event.target.value))} /></label><b>{money(Number(line.product.retailPriceNgn) * line.qty)}</b></div>
+            {line.category.fields.map(field=><label className="form-field" key={field.key}>{field.label} *<input id={'cart-'+line.key+'-'+field.key} inputMode="numeric" value={cartFields[line.key]?.[field.key] || ''} onChange={event=>updateCartField(line.key,field.key,event.target.value.replace(/\\D/g,'').slice(0,field.key==='player_id'?20:8))} placeholder={'Enter '+field.label}/></label>)}
+            <div className={'nickname-check '+(cartVerifiedNames[line.key]?'verified':'idle')}>{cartVerifiedNames[line.key]?'Verified · '+cartVerifiedNames[line.key]:'Player will be re-verified before payment'}</div>
+            <label className="form-field">Account country code<input required maxLength={2} pattern="[A-Za-z]{2}" value={cartRegions[line.key]||''} onChange={event=>setCartRegions(regions=>({...regions,[line.key]:event.target.value.toUpperCase().slice(0,2)}))} placeholder="e.g. NG or ID"/><small>Enter the actual country of the game account, not the region of the selected product.</small></label><div className="cart-line-bottom"><label className="form-field">Quantity<input type="number" min="1" step="1" max="9" disabled={line.product.amountType?.type === "one"} value={line.qty} onChange={event => changeCartQuantity(line.key, Number(event.target.value))} /></label><b>{money(Number(line.product.retailPriceNgn) * line.qty)}</b></div>
           </div>)}
           <label className="form-field">Coupon code (optional)<input value={couponCode} onChange={event => setCouponCode(event.target.value.toUpperCase())} placeholder="Enter coupon code" /></label>
           {coinsEnabled && coinBalance > 0 && <label className="form-field">Hiro Coins to redeem (available: {coinBalance.toLocaleString('en-NG')})<input type="number" min="0" max={coinBalance} value={coinsToRedeem || ''} onChange={event => setCoinsToRedeem(Math.max(0, Math.min(coinBalance, Number(event.target.value) || 0)))} placeholder="0" /></label>}
+          <div className="checkout-reward-lines"><div><span>HIRO Coin to earn</span><b>Calculated at checkout</b></div><div><span>Cashback</span><b>Only if eligible and configured</b></div></div>
           <div className="checkout-total"><span>Estimated total</span><b>{money(cart.reduce((sum, line) => sum + Number(line.product.retailPriceNgn) * line.qty, 0))}</b></div>
-          {notice && <p className="form-notice" role="status">{notice}</p>}<button className="primary-btn checkout-submit" type="submit" disabled={checkoutLoading || cart.length === 0}>{checkoutLoading ? "Connecting to Monnify…" : "Continue to secure payment"}</button><small className="checkout-disclaimer">Sandbox payment only. Hiro confirms payment with Monnify before marking an order paid. Supplier fulfilment is not started by this payment test.</small>
+          {notice && <p className="form-notice" role="status">{notice}</p>}<button className="primary-btn checkout-submit" type="submit" disabled={checkoutLoading || cart.length === 0}>{checkoutLoading ? "Connecting to Monnify…" : "Buy Now · Secure checkout"}</button><small className="checkout-disclaimer">Sandbox payment only. Hiro confirms payment with Monnify before marking an order paid. Supplier fulfilment is not started by this payment test.</small>
         </form>}
       </>}
     </section></div>}
