@@ -1993,8 +1993,9 @@ app.post("/api/admin/login", authLimiter, async (req, res) => {
         if (!passwordMatches) {
             return res.status(401).json({ success: false, message: "Invalid administrator username or password." });
         }
-        if (!process.env.SMTP_HOST || !process.env.SMTP_USER || !process.env.SMTP_PASS || smtpStatus !== "ready") {
-            return res.status(503).json({ success: false, message: "SpaceMail is not ready. Administrator sign-in verification is temporarily unavailable." });
+        const twoFactorEmail = String(getSetting("notification_email", process.env.SMTP_USER || "")).trim();
+        if (!process.env.SMTP_HOST || !process.env.SMTP_USER || !process.env.SMTP_PASS || smtpStatus !== "ready" || !twoFactorEmail) {
+            return res.status(503).json({ success: false, message: "SpaceMail or the administrator notification email is not ready. Administrator sign-in verification is temporarily unavailable." });
         }
 
         const challengeToken = crypto.randomBytes(32).toString("hex");
@@ -2010,7 +2011,7 @@ app.post("/api/admin/login", authLimiter, async (req, res) => {
         try {
             await mailTransporter.sendMail({
                 from: '"HIRO STORE Security" <' + process.env.SMTP_USER + '>',
-                to: user.email,
+                to: twoFactorEmail,
                 subject: "Your HIRO STORE administrator sign-in code",
                 text: "Your HIRO STORE admin verification code is " + code + ". It expires in 10 minutes. If you did not attempt to sign in, secure your administrator credentials immediately.",
                 html: "<p>Your HIRO STORE administrator verification code is:</p><p style=\"font-size:30px;font-weight:700;letter-spacing:8px\">" + code + "</p><p>This code expires in 10 minutes and can be used once.</p><p>If you did not attempt to sign in, secure your administrator credentials immediately.</p>"
