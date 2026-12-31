@@ -852,3 +852,34 @@ body { background: #070a12; color: var(--white); }
 @media(max-width:680px){.category-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.category-card{min-height:78px;padding:12px 10px;gap:8px}.region-card-main{gap:6px;flex-wrap:wrap}.region-flag{font-size:17px}.region-card-code{font-size:11px}.region-card-zone{width:100%;padding-left:24px;font-size:9px}.region-card-price{font-size:10px}.region-close-btn{padding:8px 10px}.inline-pack-selection{grid-template-columns:minmax(0,1fr) auto}}
 @media(max-width:390px){.category-grid{grid-template-columns:1fr 1fr}.category-card{padding:10px 8px}.region-card-main{gap:5px}.region-card-zone{padding-left:0}}
 @media(prefers-reduced-motion:reduce){.offers-section.catalogue-transitioning .region-pill-bar,.offers-section.catalogue-transitioning .offers-grid{animation:none!important}}
+
+
+/* Player verification, quantity and checkout details for diamond flow phases 5–8. */
+.player-details-panel{margin-top:16px;padding:20px;border:1px solid rgba(155,175,205,.2);border-radius:9px;background:linear-gradient(145deg,rgba(24,34,48,.92),rgba(13,18,27,.96));scroll-margin-top:28px}
+.player-details-heading{display:flex;align-items:center;justify-content:space-between;gap:14px}
+.player-details-heading h3{font:600 20px var(--display);margin:6px 0 12px;color:#f3f6fb}
+.player-id-help{position:relative;flex:none}
+.player-id-help summary{cursor:pointer;list-style:none;color:var(--lime);font-size:10px;font-weight:750;border:1px solid rgba(215,255,101,.28);border-radius:999px;padding:8px 11px}
+.player-id-help summary::-webkit-details-marker{display:none}
+.player-id-help>div{position:absolute;z-index:5;right:0;top:calc(100% + 8px);width:min(270px,72vw);padding:12px;border:1px solid #435168;border-radius:7px;background:#172131;color:#c4cfdd;font-size:10px;line-height:1.65;box-shadow:0 15px 40px rgba(0,0,0,.4)}
+.player-details-panel .form-field{margin:10px 0}
+.player-details-panel .form-field input,.player-details-panel .form-field select{margin-top:6px}
+.nickname-check{display:flex;align-items:center;gap:8px;min-height:29px;margin:8px 0 10px;color:#9caabd;font-size:10px}
+.nickname-check.verified{color:#8ce5b2}
+.nickname-check.error{color:#ff9ba6}
+.nickname-check.checking{color:#9cdcf0}
+.verify-dot{width:8px;height:8px;border-radius:50%;background:#55d69a;box-shadow:0 0 0 3px rgba(85,214,154,.12)}
+.verify-shimmer{width:38px;height:8px;border-radius:8px;background:linear-gradient(90deg,#30485a 0%,#b0e8f5 50%,#30485a 100%);background-size:200% 100%;animation:hiro-verify-shimmer 1s linear infinite}
+@keyframes hiro-verify-shimmer{to{background-position:-200% 0}}
+.player-details-panel .verify-player-btn{width:100%;margin:2px 0 4px}
+.pack-quantity-row{display:flex;align-items:center;justify-content:space-between;gap:15px}
+.pack-quantity-row .form-field{width:110px}
+.pack-quantity-row>strong{font:700 19px var(--display);color:var(--lime)}
+.add-diamond-cart-btn{width:100%;justify-content:space-between;margin-top:10px}
+.checkout-reward-lines{display:grid;gap:9px;padding:13px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.checkout-reward-lines>div{display:flex;justify-content:space-between;gap:12px;font-size:10px}
+.checkout-reward-lines span{color:#9ba8b8}
+.checkout-reward-lines b{color:#dce6f3;text-align:right}
+.cart-line .nickname-check{margin:4px 0 8px}
+@media(max-width:600px){.player-details-panel{padding:15px}.player-details-heading h3{font-size:17px}.player-id-help summary{padding:7px 9px;font-size:9px}}
+@media(prefers-reduced-motion:reduce){.verify-shimmer{animation:none}}
