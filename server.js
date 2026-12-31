@@ -4954,16 +4954,16 @@ app.patch("/api/admin/settings", requireAdmin, (req, res) => {
             const companyName = String(req.body?.accountSaleCompanyName ?? getSetting("account_sale_company_name", "HIRO OFFICIAL STORE")).trim().slice(0, 100);
             const bankName = String(req.body?.accountSaleCompanyBankName ?? getSetting("account_sale_company_bank_name", "")).trim().slice(0, 100);
             const accountName = String(req.body?.accountSaleCompanyAccountName ?? getSetting("account_sale_company_account_name", "")).trim().slice(0, 120);
-            const accountNumber = String(req.body?.accountSaleCompanyAccountNumber ?? getSetting("account_sale_company_account_number", "")).replace(/\\s+/g, "").slice(0, 30);
+            const accountNumber = String(req.body?.accountSaleCompanyAccountNumber ?? getSetting("account_sale_company_account_number", "")).replace(/\s+/g, "").slice(0, 30);
             const confirmed = req.body?.accountSaleCompanyBankConfirmed === true;
-            if (!companyName || !bankName || !accountName || !/^\\d{10,30}$/.test(accountNumber)) {
+            if (!companyName || !bankName || !accountName || !/^\d{10,30}$/.test(accountNumber)) {
                 if (confirmed) return res.status(400).json({ success: false, message: "Enter the company name, bank, account name and a valid 10–30 digit account number before enabling account-sale payments." });
             }
             setSetting("account_sale_company_name", companyName || "HIRO OFFICIAL STORE");
             setSetting("account_sale_company_bank_name", bankName);
             setSetting("account_sale_company_account_name", accountName);
             setSetting("account_sale_company_account_number", accountNumber);
-            setSetting("account_sale_company_bank_confirmed", confirmed && bankName && accountName && /^\\d{10,30}$/.test(accountNumber) ? "true" : "false");
+            setSetting("account_sale_company_bank_confirmed", confirmed && bankName && accountName && /^\d{10,30}$/.test(accountNumber) ? "true" : "false");
         }
         if (typeof req.body?.storeAnnouncementEnabled === "boolean") {
             setSetting("store_announcement_enabled", req.body.storeAnnouncementEnabled ? "1" : "0");
