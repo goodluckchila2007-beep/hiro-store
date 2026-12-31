@@ -67,7 +67,7 @@ test("transaction schema includes additive fields for manual bank-credit verific
     assert.ok(db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'game_account_escrow_rooms'").get());
     assert.ok(db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'game_account_transaction_proofs'").get());
     assert.ok(columns.includes("payment_verification_note"));
-    for (const name of ["payout_hold_active","payout_hold_reason","seller_bank_verified_by","seller_bank_verified_at","seller_bank_verified_last4","seller_bank_verification_note","payout_approved_by","payout_approved_at","payout_approval_note","payout_receipt_ref","seller_marked_done","buyer_marked_done","handover_proof_ids_json","buyer_proof_ids_json","company_display_name","final_approval_note"]) {
+    for (const name of ["payout_hold_active","payout_hold_reason","seller_bank_verified_by","seller_bank_verified_at","seller_bank_verified_last4","seller_bank_verification_note","payout_approved_by","payout_approved_at","payout_approval_note","payout_receipt_ref","payout_receipt_storage_key","payout_receipt_sha256","payout_receipt_mime_type","payout_receipt_uploaded_at","admin_handover_approved_by","admin_handover_approved_at","dispute_reason_code","chat_strikes","handover_deadline_at","platform_fee_recorded_at","seller_marked_done","buyer_marked_done","handover_proof_ids_json","buyer_proof_ids_json","company_display_name","final_approval_note"]) {
         assert.ok(columns.includes(name), "missing payout control column " + name);
     }
     // Re-running the schema initializer is safe for an existing database.
