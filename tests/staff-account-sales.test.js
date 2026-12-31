@@ -38,6 +38,17 @@ test("completed account refund reverses pending and available shares",()=>{
  assert.equal(db.prepare("SELECT COUNT(*) n FROM staff_account_commissions WHERE status='reversed'").get().n,2);
  db.close();
 });
+test("refund request freezes previously available account-sale shares until the review hold expires",()=>{
+ const db=fixture();recordStaffAccountSaleCommissions(db,10,"2026-12-01T00:00:00.000Z");
+ db.prepare("UPDATE staff_account_commissions SET status='available',hold_until='2026-12-02T00:00:00.000Z'").run();
+ db.prepare("UPDATE game_account_transactions SET refund_status='requested' WHERE id=10").run();
+ assert.deepEqual(releaseMaturedAccountCommissions(db,"2026-12-10T00:00:00.000Z"),{released:0,reversed:0});
+ assert.equal(db.prepare("SELECT COUNT(*) n FROM staff_account_commissions WHERE status='pending'").get().n,2);
+ db.prepare("UPDATE game_account_transactions SET refund_status='rejected' WHERE id=10").run();
+ assert.deepEqual(releaseMaturedAccountCommissions(db,"2026-12-12T00:00:00.000Z"),{released:0,reversed:0});
+ assert.deepEqual(releaseMaturedAccountCommissions(db,"2026-12-20T00:00:00.000Z"),{released:2,reversed:0});
+ db.close();
+});
 test("combined role rates cannot exceed the platform fee",()=>{
  const db=fixture();db.prepare("UPDATE staff_profiles SET account_gain_rate_bps=6000 WHERE user_id=2").run();
  assert.throws(()=>recordStaffAccountSaleCommissions(db,10),/exceed 100%/);
