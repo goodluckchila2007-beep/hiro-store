@@ -298,7 +298,7 @@ const apiLimiter = rateLimit({
 
 const playerCheckLimiter = rateLimit({
     windowMs: 5 * 60 * 1000,
-    max: 15,
+    max: 20,
     standardHeaders: true,
     legacyHeaders: false,
     message: { success: false, message: "Too many player checks. Wait a few minutes and try again." }
