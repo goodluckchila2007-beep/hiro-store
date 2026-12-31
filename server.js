@@ -2054,6 +2054,17 @@ function requireAdmin(req, res, next) {
     next();
 }
 
+function requireMasterAdmin(req, res, next) {
+    if (!configuredAdminEmail) {
+        return res.status(503).json({ success: false, message: "Master Admin identity is not configured. Sensitive escrow controls are locked." });
+    }
+    const user = db.prepare("SELECT email FROM users WHERE id = ? AND role = 'admin'").get(req.session?.userId);
+    if (!user || String(user.email || "").toLowerCase() !== configuredAdminEmail.toLowerCase()) {
+        return res.status(403).json({ success: false, message: "Master Admin approval is required for private escrow data and payout release." });
+    }
+    return requireAdmin(req, res, next);
+}
+
 ensureCapitalSchema(db);
 
 app.get("/api/admin/capital", requireAdmin, (req, res) => {
@@ -2303,7 +2314,7 @@ app.post("/api/identity/consent", requireLogin, (req, res) => {
         return res.status(400).json({ success: false, message: error.message || "Unable to record KYC consent." });
     }
 });
-require("./lib/game-account-transaction-routes").mountGameAccountTransactionRoutes(app, db, requireAdmin, getSetting);
+require("./lib/game-account-transaction-routes").mountGameAccountTransactionRoutes(app, db, requireAdmin, getSetting, requireMasterAdmin);
 require("./lib/buyer-enquiry-routes").mountBuyerEnquiryRoutes(app, db, requireAdmin, getSetting);
 mountGameAccountVaultRoutes(app, db, requireAdmin);
 migrateSellerBankDetails(db);
