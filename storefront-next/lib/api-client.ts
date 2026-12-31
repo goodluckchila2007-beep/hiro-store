@@ -16,6 +16,9 @@ export async function apiFetch(path: string, options: RequestInit = {}) {
   headers.set('Accept', headers.get('Accept') || 'application/json');
   if (needsToken && csrfToken) headers.set('X-CSRF-Token', csrfToken);
   const response = await fetch(`${API_BASE}${path}`, { ...options, method, headers, credentials: 'include' });
+  // Staff login regenerates the Express session, which invalidates the CSRF token
+  // cached for the pre-login session. Force the next write to fetch the new token.
+  if (response.ok && /^\/api\/staff\/login(?:\?|$)/.test(path)) csrfToken = null;
   if (needsToken && response.status === 403) {
     await refreshCsrfToken();
     headers.set('X-CSRF-Token', csrfToken || '');
