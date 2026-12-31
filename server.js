@@ -387,7 +387,7 @@ async function sendAdminNotification({
             return;
         }
 
-        await mailTransporter.sendMail({
+        await sendTrackedEmail({
             from:
                 `"Hiro Store Alerts" <${process.env.SMTP_USER}>`,
 
@@ -420,6 +420,25 @@ async function sendAdminNotification({
 ========================================================= */
 
 const db = new Database("hiro-store.db");
+
+db.exec(`
+    CREATE TABLE IF NOT EXISTS notification_delivery_logs (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        channel TEXT NOT NULL DEFAULT 'email',
+        provider TEXT NOT NULL DEFAULT 'spacemail_smtp',
+        event_type TEXT NOT NULL DEFAULT 'transactional',
+        recipient_masked TEXT NOT NULL,
+        subject TEXT NOT NULL,
+        status TEXT NOT NULL CHECK(status IN ('accepted','failed')),
+        provider_message_id TEXT,
+        failure_reason TEXT,
+        created_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_notification_delivery_logs_created
+        ON notification_delivery_logs(created_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_notification_delivery_logs_status
+        ON notification_delivery_logs(status, created_at DESC);
+`);
 
 db.pragma("journal_mode = WAL");
 db.pragma("foreign_keys = ON");
@@ -773,6 +792,36 @@ function setSetting(key, value) {
         INSERT INTO store_settings (key, value) VALUES (?, ?)
         ON CONFLICT(key) DO UPDATE SET value = excluded.value
     `).run(key, String(value));
+}
+
+function maskNotificationRecipient(value) {
+    const address = String(value || "").trim();
+    const at = address.indexOf("@");
+    if (at > 1) return address.slice(0, 2) + "***@" + address.slice(at + 1);
+    return address ? address.slice(0, 2) + "***" : "unknown";
+}
+
+async function sendTrackedEmail(message) {
+    const recipient = Array.isArray(message.to) ? message.to.map(item => typeof item === "string" ? item : item.address).filter(Boolean).join(",") : typeof message.to === "string" ? message.to : message.to?.address || "";
+    const subject = String(message.subject || "HIRO STORE notification").slice(0, 250);
+    const eventType = String(message.notificationType || "transactional").slice(0, 80);
+    const createdAt = new Date().toISOString();
+    try {
+        const result = await mailTransporter.sendMail(message);
+        db.prepare(`
+            INSERT INTO notification_delivery_logs
+            (channel, provider, event_type, recipient_masked, subject, status, provider_message_id, created_at)
+            VALUES ('email', 'spacemail_smtp', ?, ?, ?, 'accepted', ?, ?)
+        `).run(eventType, maskNotificationRecipient(recipient), subject, String(result?.messageId || "").slice(0, 250) || null, createdAt);
+        return result;
+    } catch (error) {
+        db.prepare(`
+            INSERT INTO notification_delivery_logs
+            (channel, provider, event_type, recipient_masked, subject, status, failure_reason, created_at)
+            VALUES ('email', 'spacemail_smtp', ?, ?, ?, 'failed', ?, ?)
+        `).run(eventType, maskNotificationRecipient(recipient), subject, String(error?.message || "SMTP send failed").slice(0, 500), createdAt);
+        throw error;
+    }
 }
 
 // Seed defaults on first run only
@@ -6283,6 +6332,24 @@ app.patch("/api/admin/customers/:userId/controls", requireAdmin, (req,res) => {
 /* =========================================================
    ADMIN — VERIFY SESSION
 ========================================================= */
+
+app.get("/api/admin/notifications/deliveries", requireAdmin, (req, res) => {
+    const limit = Math.min(100, Math.max(1, Number(req.query.limit) || 50));
+    const offset = Math.max(0, Number(req.query.offset) || 0);
+    const status = String(req.query.status || "").toLowerCase();
+    const allowedStatus = ["accepted", "failed"].includes(status) ? status : null;
+    const rows = db.prepare(`
+        SELECT id, channel, provider, event_type AS eventType, recipient_masked AS recipient,
+               subject, status, provider_message_id AS providerMessageId,
+               failure_reason AS failureReason, created_at AS createdAt
+        FROM notification_delivery_logs
+        ${allowedStatus ? "WHERE status = ?" : ""}
+        ORDER BY id DESC LIMIT ? OFFSET ?
+    `).all(...(allowedStatus ? [allowedStatus, limit, offset] : [limit, offset]));
+    const total = db.prepare(`SELECT COUNT(*) AS count FROM notification_delivery_logs ${allowedStatus ? "WHERE status = ?" : ""}`)
+        .get(...(allowedStatus ? [allowedStatus] : [])).count;
+    return res.json({ success: true, deliveries: rows, total, limit, offset });
+});
 
 app.get("/api/admin/session", requireAdmin, (req, res) => {
     const user = db.prepare(`SELECT id, name, email, phone, role, created_at FROM users WHERE id = ?`).get(req.session.userId);
