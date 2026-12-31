@@ -2321,7 +2321,7 @@ app.post("/api/identity/consent", requireLogin, (req, res) => {
 });
 require("./lib/game-account-transaction-routes").mountGameAccountTransactionRoutes(app, db, requireAdmin, getSetting, requireMasterAdmin);
 require("./lib/buyer-enquiry-routes").mountBuyerEnquiryRoutes(app, db, requireAdmin, getSetting);
-mountGameAccountVaultRoutes(app, db, requireAdmin);
+mountGameAccountVaultRoutes(app, db, requireAdmin, requireMasterAdmin);
 migrateSellerBankDetails(db);
 const gameAccountExpiryTimer = setInterval(() => {
     try { expireAwaitingTransferTransactions(db); } catch (error) {
