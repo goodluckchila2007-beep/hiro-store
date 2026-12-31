@@ -1,5 +1,23 @@
 # HIRO STORE
 
+## Latest handover — SpaceMail notifications and administrator security (2026-12-31)
+
+Implemented on `feature/nexus-v3-sandbox`:
+
+- Dedicated administrator sign-in now requires username/password followed by a six-digit SpaceMail email code. Codes expire after 10 minutes, are stored only as SHA-256 hashes, are single-use, and allow at most five attempts.
+- The admin code is sent to the configured `notification_email` setting (defaults to `SMTP_USER`), not the synthetic internal email used for the environment-managed admin account.
+- All admin routes require a session flag set only after successful 2FA. The general customer `/login` endpoint rejects administrator accounts to prevent bypassing the dedicated admin flow.
+- Registration verification, resend verification, password reset, admin 2FA, admin alerts and fulfilment-failure emails are routed through a SpaceMail delivery wrapper.
+- Email delivery attempts are stored in `notification_delivery_logs` with masked recipient, event type, subject, accepted/failed state, provider message ID and failure reason. SMTP acceptance is not represented as confirmed inbox delivery.
+- Admin delivery-log API: `GET /api/admin/notifications/deliveries` (admin 2FA required).
+- Read-only Nexus production balance monitoring checks every 15 minutes. It sends one email when balance reaches the configured threshold and re-arms after recovery. Default threshold: USD 50; override with `NEXUS_LOW_BALANCE_THRESHOLD_USD`. It does not create supplier orders or mutate Nexus balance.
+- No Termii/SMS integration was added.
+
+**Local setup:** keep existing SpaceMail SMTP values. Add `NEXUS_LOW_BALANCE_THRESHOLD_USD=50` to the existing untracked root `.env` if you want to make the threshold explicit; adjust the amount to your operating buffer. The admin notification recipient is controlled by the existing `notification_email` store setting and defaults to `SMTP_USER`.
+
+**Validation:** GitHub Actions run 52885361862 reported backend syntax, complete backend test suite, Nexus catalogue validation and storefront production build as passed. Responsive browser smoke test was still running at handover. The full email-code login, actual SpaceMail receipt, low-balance alert and production balance response shape still require live verification before launch.
+
+
 HIRO STORE is a Nigeria-first gaming marketplace for digital game top-ups and game-account listings.
 
 This README is the project's handover log. Update it after every meaningful implementation step, test run, architectural decision, or change in scope so a new ChatGPT conversation or developer can understand what is complete, what is pending, and exactly where to resume.
