@@ -30,6 +30,14 @@ export default function CustomerSupportPage() {
     }
   }, []);
 
+  useEffect(() => {
+    const requestedOrder = new URLSearchParams(window.location.search).get('orderId');
+    if (requestedOrder) {
+      setOrderId(requestedOrder.slice(0, 80));
+      setMessage('Please help me with order ' + requestedOrder.slice(0, 80) + '.');
+    }
+  }, []);
+
   useEffect(() => { loadConversation(); }, [loadConversation]);
 
   async function sendMessage(event: FormEvent<HTMLFormElement>) {
