@@ -886,3 +886,30 @@ body { background: #070a12; color: var(--white); }
 
 .review-cart-checkout{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;margin:18px 0 0;padding:14px 16px;border:1px solid rgba(215,255,101,.38);border-radius:7px;background:rgba(215,255,101,.08);color:var(--lime);font-size:11px;font-weight:800;text-align:left;cursor:pointer}
 .review-cart-checkout:hover{background:rgba(215,255,101,.14)}
+
+
+/* HIRO motion system — consistent fast ease-out transitions with accessible fallback. */
+:root{--hiro-motion-duration:190ms;--hiro-motion-ease:cubic-bezier(.22,1,.36,1)}
+@media(prefers-reduced-motion:no-preference){
+  :where(a,button,[role=button],input,select,textarea,.category-card,.offer-card,.region-pill,.nav-popover,.cart-modal,.modal-backdrop){transition:color var(--hiro-motion-duration) var(--hiro-motion-ease),background-color var(--hiro-motion-duration) var(--hiro-motion-ease),border-color var(--hiro-motion-duration) var(--hiro-motion-ease),box-shadow var(--hiro-motion-duration) var(--hiro-motion-ease),opacity var(--hiro-motion-duration) var(--hiro-motion-ease),transform var(--hiro-motion-duration) var(--hiro-motion-ease)}
+  :where(button,[role=button],.offer-card,.region-pill):active{transform:scale(.97)}
+  .hiro-checkout-status{animation:hiro-page-enter 220ms var(--hiro-motion-ease) both}
+  .hiro-progress>div{animation:hiro-progress-sheen 1.2s ease-in-out infinite alternate}
+  .hiro-fulfillment-steps li{opacity:.62;transform:translateY(8px);animation:hiro-step-enter 220ms var(--hiro-motion-ease) both}
+  .hiro-fulfillment-steps li:nth-child(2){animation-delay:55ms}.hiro-fulfillment-steps li:nth-child(3){animation-delay:110ms}
+  .hiro-fulfillment-steps li.is-done,.hiro-fulfillment-steps li.is-active{opacity:1}
+}
+.hiro-tabular{font-variant-numeric:tabular-nums lining-nums}
+.hiro-fulfillment-steps li{display:grid;gap:6px;padding:14px;border:1px solid #e4eaf3;border-radius:14px;background:#fbfcfe}
+.hiro-fulfillment-steps li>span{font:700 10px ui-monospace,monospace;color:#7b8799}
+.hiro-fulfillment-steps li>b{font-size:13px;color:#263b5a}
+.hiro-fulfillment-steps li>small{font-size:11px;color:#718096}
+.hiro-fulfillment-steps li.is-done{border-color:#b8e3ca;background:#f1faf4}
+.hiro-fulfillment-steps li.is-active{border-color:#a9c4e8;background:#f3f7fd}
+.hiro-status-chip{flex:none;padding:5px 9px;border-radius:999px;background:#eef3fa;color:#405b80;font-size:10px;font-weight:700;text-transform:capitalize}
+@keyframes hiro-page-enter{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+@keyframes hiro-progress-sheen{from{opacity:.65;transform:translateX(-12%)}to{opacity:1;transform:translateX(12%)}}
+@keyframes hiro-step-enter{to{opacity:1;transform:translateY(0)}}
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+}
