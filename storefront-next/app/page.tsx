@@ -40,6 +40,9 @@ export default function HomePage() {
   const [checkoutLoading, setCheckoutLoading] = useState(false);
   const [globalNotice, setGlobalNotice] = useState('');
   const [authenticated, setAuthenticated] = useState(false);
+  const [walletBalance, setWalletBalance] = useState<number | null>(null);
+  const [walletMenuOpen, setWalletMenuOpen] = useState(false);
+  const [accountMenuOpen, setAccountMenuOpen] = useState(false);
 
   const [coinBalance, setCoinBalance] = useState(0);
   const [coinsEnabled, setCoinsEnabled] = useState(false);
@@ -82,7 +85,7 @@ export default function HomePage() {
   useEffect(() => {
     fetch(`${API}/me`, { credentials: 'include' })
       .then(r => r.ok ? r.json() : null)
-      .then(data => { setAuthenticated(Boolean(data?.authenticated)); if (data?.authenticated) { fetch(`${API}/api/account/rewards`, { credentials: 'include' }).then(r => r.ok ? r.json() : null).then(wallet => { setCoinBalance(Number(wallet?.coins?.balance || 0)); setCoinsEnabled(Boolean(wallet?.coins?.enabled)); }).catch(() => undefined); apiFetch('/api/account/wishlist', { credentials: 'include' }).then(r => r.ok ? r.json() : null).then(saved => { if (Array.isArray(saved?.items)) setWishlistItems(saved.items); }).catch(() => undefined); fetch(`${API}/api/account/game-accounts`, { credentials: 'include' }).then(r => r.ok ? r.json() : null).then(saved => { if (Array.isArray(saved?.accounts)) setSavedGameAccounts(saved.accounts); }).catch(() => undefined); } })
+      .then(data => { setAuthenticated(Boolean(data?.authenticated)); if (data?.authenticated) { fetch(`${API}/api/wallet/summary`, { credentials: 'include' }).then(r => r.ok ? r.json() : null).then(summary => { const amount = Number(summary?.wallet?.availableNgn); if (Number.isFinite(amount)) setWalletBalance(amount); }).catch(() => undefined); fetch(`${API}/api/account/rewards`, { credentials: 'include' }).then(r => r.ok ? r.json() : null).then(wallet => { setCoinBalance(Number(wallet?.coins?.balance || 0)); setCoinsEnabled(Boolean(wallet?.coins?.enabled)); }).catch(() => undefined); apiFetch('/api/account/wishlist', { credentials: 'include' }).then(r => r.ok ? r.json() : null).then(saved => { if (Array.isArray(saved?.items)) setWishlistItems(saved.items); }).catch(() => undefined); fetch(`${API}/api/account/game-accounts`, { credentials: 'include' }).then(r => r.ok ? r.json() : null).then(saved => { if (Array.isArray(saved?.accounts)) setSavedGameAccounts(saved.accounts); }).catch(() => undefined); } })
       .catch(() => undefined);
   }, []);
 
@@ -254,8 +257,12 @@ export default function HomePage() {
     <div className="site-shell">
       <header className="topbar">
         <Link className="brand" href="/" aria-label="Hiro Store home"><span className="brand-mark">H</span><span>hiro<span className="brand-light">store</span><small>YOUR GAME. YOUR WORLD.</small></span></Link>
-        <nav className="main-nav"><a href="#games">Games</a><a href="#regions">Regions</a><a href="/accounts">Game Accounts</a><a href="/sell-account">Sell an Account</a><a href="/support">Customer Support</a><a href="#why-hiro">Why Hiro</a></nav>
-        <div className="top-actions"><span className="currency-pill">₦ NGN</span><button className="cart-link" onClick={() => { setSelectedProduct(null); setSelectedCategory(null); setCartOpen(true); }} aria-label={`Open cart with ${cart.reduce((sum, line) => sum + line.qty, 0)} items`}><span className="cart-link-icon" aria-hidden="true">🛒</span><span>Cart</span><b>{cart.reduce((sum, line) => sum + line.qty, 0)}</b></button><Link className="account-link" href="/account"><span className="account-icon">◉</span><span>{authenticated ? 'My account' : 'Sign in'}</span></Link></div>
+        <nav className="main-nav" aria-label="Main navigation"><a href="#games">TOP UP</a><Link href="/accounts">ACCOUNTS</Link><Link href="/sell-account">SELL ACCOUNT</Link><Link href="/rewards">HIRO COIN</Link><Link href="/support">SUPPORT</Link></nav>
+        <div className="top-actions">
+          {authenticated && <div className="nav-popover-wrap"><button className="balance-pill" type="button" aria-expanded={walletMenuOpen} onClick={() => {setWalletMenuOpen(v=>!v);setAccountMenuOpen(false);}}><span className="balance-icon">₦</span><span><small>MONNIFY WALLET</small><b>{walletBalance === null ? '—' : money(walletBalance)}</b></span><span className="nav-chevron">⌄</span></button>{walletMenuOpen && <div className="nav-popover wallet-popover"><b>My balances</b><div className="popover-balance"><span>Monnify Wallet</span><strong>{walletBalance === null ? '—' : money(walletBalance)}</strong></div><div className="popover-balance"><span>Cashback</span><strong>Earned at checkout</strong></div><div className="popover-balance"><span>HIRO Coin</span><strong>{coinBalance.toLocaleString('en-NG')} HC</strong></div><Link href="/account?tab=wallet" onClick={()=>setWalletMenuOpen(false)}>Manage wallet &amp; transactions ↗</Link></div>}</div>}
+          <div className="nav-popover-wrap"><button className="account-link" type="button" aria-expanded={accountMenuOpen} onClick={() => {setAccountMenuOpen(v=>!v);setWalletMenuOpen(false);}}><span className="account-icon">◉</span><span>{authenticated ? 'Profile' : 'Sign in'}</span><span className="nav-chevron">⌄</span></button>{accountMenuOpen && <div className="nav-popover account-popover">{authenticated ? <><Link href="/account">Profile</Link><Link href="/account?tab=locker">Account Locker</Link><Link href="/account?tab=orders">Orders</Link><Link href="/account?tab=wallet">KYC / Wallet</Link><button type="button" onClick={async()=>{await apiFetch('/logout',{method:'POST',credentials:'include'}).catch(()=>undefined);window.location.assign('/account');}}>Sign out</button></> : <><Link href="/account">Sign in / Create account</Link><Link href="/account">My orders</Link></>}</div>}</div>
+          <button className="cart-link cart-drawer-trigger" type="button" onClick={() => {setSelectedProduct(null);setSelectedCategory(null);setCartOpen(true);setWalletMenuOpen(false);setAccountMenuOpen(false);}} aria-label={`Open cart and orders drawer, ${cart.reduce((sum,line)=>sum+line.qty,0)} queued items`}><span className="cart-link-icon" aria-hidden="true">▤</span><span>Cart / Orders</span><b>{cart.reduce((sum,line)=>sum+line.qty,0)}</b></button>
+        </div>
       </header>
 
       <main>
