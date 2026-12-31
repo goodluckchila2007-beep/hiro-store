@@ -395,7 +395,7 @@ async function sendAdminNotification({
                 notificationEmail,
 
             subject,
-
+            notificationType: type || "admin_alert",
             text
         });
         return true;
@@ -1229,10 +1229,12 @@ app.post("/signup", authLimiter, async (req, res) => {
 
         let verificationEmailSent = true;
         try {
-            await mailTransporter.sendMail({
+            await sendTrackedEmail({
                 from: `"Hiro Store" <${process.env.SMTP_USER}>`,
                 to: cleanEmail,
                 subject: "Verify your Hiro Store account",
+            notificationType: "account_verification",
+                notificationType: "account_verification",
                 html: "<p>Hi " + escapeHtmlForEmail(cleanName) + ",</p>" +
                     "<p>Thanks for signing up at Hiro Store. Please verify your email to activate your account:</p>" +
                     "<p><a href=\"" + verifyUrl + "\">Verify your email address</a></p>" +
@@ -1310,7 +1312,7 @@ app.post("/resend-verification", authLimiter, async (req, res) => {
 
         const verifyUrl = `${FRONTEND_ORIGIN}/verify-email?token=${encodeURIComponent(rawToken)}`
 
-        await mailTransporter.sendMail({
+        await sendTrackedEmail({
             from: `"Hiro Store" <${process.env.SMTP_USER}>`,
             to: cleanEmail,
             subject: "Verify your Hiro Store account",
@@ -1375,7 +1377,7 @@ async function sendFulfillmentFailureAlert(orderItem, errorMessage, failureStatu
             return;
         }
 
-        await mailTransporter.sendMail({
+        await sendTrackedEmail({
             from:
                 `"Hiro Store Alerts" <${process.env.SMTP_USER}>`,
 
@@ -1384,6 +1386,7 @@ async function sendFulfillmentFailureAlert(orderItem, errorMessage, failureStatu
 
             subject:
                 `⚠️ Delivery Failed — Order Item #${orderItem.id}`,
+            notificationType: "failed_order",
 
             html: `
                 <p>
@@ -1760,10 +1763,11 @@ app.post("/forgot-password", passwordResetLimiter, async (req, res) => {
             `${FRONTEND_ORIGIN}/reset-password?token=${encodeURIComponent(rawToken)}`
 
         try {
-            await mailTransporter.sendMail({
+            await sendTrackedEmail({
                 from: `"Hiro Store" <${process.env.SMTP_USER}>`,
                 to: user.email,
                 subject: "Reset your Hiro Store password",
+                notificationType: "password_reset",
 
                 text: `Hello ${escapeHtmlForEmail(user.name || "")},
 
@@ -2065,10 +2069,11 @@ app.post("/api/admin/login", authLimiter, async (req, res) => {
             .run(challengeHash, codeHash, user.id, expiresAt, createdAt);
 
         try {
-            await mailTransporter.sendMail({
+            await sendTrackedEmail({
                 from: '"HIRO STORE Security" <' + process.env.SMTP_USER + '>',
                 to: twoFactorEmail,
                 subject: "Your HIRO STORE administrator sign-in code",
+                notificationType: "admin_2fa",
                 text: "Your HIRO STORE admin verification code is " + code + ". It expires in 10 minutes. If you did not attempt to sign in, secure your administrator credentials immediately.",
                 html: "<p>Your HIRO STORE administrator verification code is:</p><p style=\"font-size:30px;font-weight:700;letter-spacing:8px\">" + code + "</p><p>This code expires in 10 minutes and can be used once.</p><p>If you did not attempt to sign in, secure your administrator credentials immediately.</p>"
             });
@@ -6210,7 +6215,7 @@ app.post("/api/admin/customers/:userId/send-verification", requireAdmin, async (
 
         const verifyUrl = `${FRONTEND_ORIGIN}/verify-email?token=${encodeURIComponent(rawToken)}`
 
-        await mailTransporter.sendMail({
+        await sendTrackedEmail({
             from: `"Hiro Store" <${process.env.SMTP_USER}>`,
             to: customer.email,
             subject: "Verify your Hiro Store account",
@@ -6245,7 +6250,7 @@ app.post("/api/admin/customers/:userId/send-password-reset", requireAdmin, async
 
         const resetUrl = `${FRONTEND_ORIGIN}/reset-password.html?token=${encodeURIComponent(rawToken)}`;
 
-        await mailTransporter.sendMail({
+        await sendTrackedEmail({
             from: `"Hiro Store" <${process.env.SMTP_USER}>`,
             to: customer.email,
             subject: "Reset your Hiro Store password",
