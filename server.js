@@ -21,6 +21,7 @@ const { recordSupplierOrder, recordSupplierExchange } = require("./lib/nexus-ord
 const { ensureAdminManualOrderSchema, createManualOrderIntent, updateManualOrderSubmission, listManualOrders } = require("./lib/admin-manual-order-store");
 const { ensureNexusCatalogueSchema, importNexusSnapshot, updateNexusProduct, syncNexusMetadata } = require("./lib/nexus-admin-catalogue");
 const { NexusProductionReadOnlyClient } = require("./lib/nexus-production-readonly");
+const { ensureCustomerIdentitySchema, recordIdentityConsent, getIdentityStatus, CONSENT_VERSION, CONSENT_SCOPE } = require("./lib/customer-identity");
 const nexusProductionMapping = require("./mlbb-products-mapping.json");
 
 require("dotenv").config({
@@ -621,6 +622,9 @@ db.exec(`
 `);
 
 console.log("Users table ready.");
+
+// Privacy-preserving identity registry and immutable KYC consent receipts.
+ensureCustomerIdentitySchema(db);
 
 
 try {
@@ -2162,6 +2166,24 @@ app.post("/api/admin/logout", requireAdmin, (req, res) => {
 });
 
 
+// Customer identity status and explicit Monnify KYC consent.
+app.get("/api/identity/status", requireLogin, (req, res) => {
+    return res.json({ success: true, identity: getIdentityStatus(db, req.session.userId), kycEnabled: String(process.env.MONNIFY_MODE || "").toLowerCase() === "live" && Boolean(process.env.IDENTITY_FINGERPRINT_SECRET) });
+});
+
+app.post("/api/identity/consent", requireLogin, (req, res) => {
+    try {
+        if (req.body?.consentGiven !== true) return res.status(400).json({ success: false, message: "You must actively agree to the KYC disclosure before continuing." });
+        const secret = String(process.env.IDENTITY_FINGERPRINT_SECRET || "");
+        if (secret.length < 32) return res.status(503).json({ success: false, message: "Identity verification is not configured yet. No BVN/NIN has been requested." });
+        const ipHash = crypto.createHmac("sha256", secret).update(String(req.ip || "")).digest("hex");
+        const receipt = recordIdentityConsent(db, { userId: req.session.userId, consentVersion: CONSENT_VERSION, scope: CONSENT_SCOPE, consentedAt: new Date().toISOString(), ipHash, userAgent: String(req.get("user-agent") || "unknown") });
+        return res.status(201).json({ success: true, consentReceipt: receipt, message: "Your KYC consent receipt has been recorded. Identity verification will open when Monnify Live Mode is enabled." });
+    } catch (error) {
+        logger.error("Identity consent recording failed:", error.message);
+        return res.status(400).json({ success: false, message: error.message || "Unable to record KYC consent." });
+    }
+});
 require("./lib/game-account-transaction-routes").mountGameAccountTransactionRoutes(app, db, requireAdmin, getSetting);
 require("./lib/buyer-enquiry-routes").mountBuyerEnquiryRoutes(app, db, requireAdmin, getSetting);
 mountGameAccountVaultRoutes(app, db, requireAdmin);
