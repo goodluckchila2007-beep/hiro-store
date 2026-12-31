@@ -73,7 +73,6 @@ export default function CapitalManagementPanel(){
     <div className="hiro-capital-panel-head"><div><p className="hiro-admin-kicker">BALANCE SNAPSHOTS</p><h2>Update cash positions</h2></div><span>Admin-entered figures are timestamped</span></div>
     <div className="hiro-capital-form hiro-capital-form-wide">
      <label>Monnify wallet balance (₦)<input type="number" min="0" step="1000" value={monnify} onChange={e=>setMonnify(e.target.value)} placeholder="Enter verified balance"/></label>
-     <label>Projected daily sales (₦)<input type="number" min="0" step="1000" value={dailySales} onChange={e=>setDailySales(e.target.value)} placeholder="Use historical average"/></label>
     </div>
     <div className="hiro-capital-provider-editor"><div><b>Additional API provider snapshots</b><small>For future providers or verified external balance sources; Nexus is already live above.</small></div>
      {providers.map((p,i)=><div className="hiro-capital-provider-row" key={i}><input aria-label="Provider name" value={p.name} onChange={e=>setProviders(old=>old.map((x,j)=>j===i?{...x,name:e.target.value}:x))} placeholder="Provider name"/><input aria-label="Provider balance in NGN" type="number" min="0" value={p.balanceNgn} onChange={e=>setProviders(old=>old.map((x,j)=>j===i?{...x,balanceNgn:e.target.value}:x))} placeholder="Balance in NGN"/><button type="button" onClick={()=>setProviders(old=>old.filter((_,j)=>j!==i))}>Remove</button></div>)}
