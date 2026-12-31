@@ -23,6 +23,7 @@ const { ensureNexusCatalogueSchema, importNexusSnapshot, updateNexusProduct, syn
 const { NexusProductionReadOnlyClient } = require("./lib/nexus-production-readonly");
 const { ensureCustomerIdentitySchema, recordIdentityConsent, getIdentityStatus, CONSENT_VERSION, CONSENT_SCOPE } = require("./lib/customer-identity");
 const { ensureWalletSchema, getWalletSummary, listWalletTransactions } = require("./lib/wallet-ledger");
+const { ensureCustomerSecuritySchema, recordLoginSession, touchLoginSession, listLoginSessions, getSessionForRevocation, markLoginSessionRevoked } = require("./lib/customer-security");
 const nexusProductionMapping = require("./mlbb-products-mapping.json");
 
 require("dotenv").config({
@@ -170,6 +171,16 @@ app.use(session({
             7 * 24 * 60 * 60 * 1000
     }
 }));
+
+// Refresh last-seen metadata for known customer sessions. The session identifier
+// is stored only as an encrypted value and a keyed fingerprint in our own table.
+app.use((req, res, next) => {
+    if (req.session?.userId && req.sessionID) {
+        try { touchLoginSession(db, req.sessionID, new Date().toISOString(), process.env.SESSION_SECRET); }
+        catch (error) { logger.warn("Customer session activity update failed:", error.message); }
+    }
+    next();
+});
 
 /* =========================================================
    CSRF PROTECTION
@@ -627,6 +638,7 @@ console.log("Users table ready.");
 // Privacy-preserving identity registry and immutable KYC consent receipts.
 ensureCustomerIdentitySchema(db);
 ensureWalletSchema(db);
+ensureCustomerSecuritySchema(db);
 
 
 try {
@@ -1512,6 +1524,20 @@ app.post("/login", authLimiter, async (req, res) => {
 
         req.session.userId = user.id;
         req.session.userRole = user.role;
+        let loginSessionFingerprint = null;
+        let loginAlertId = null;
+        if (user.role === "customer") {
+            try {
+                loginSessionFingerprint = recordLoginSession(db, {
+                    userId: user.id, sessionId: req.sessionID,
+                    userAgent: String(req.get("user-agent") || "Unknown browser"),
+                    ip: String(req.ip || ""), secret: process.env.SESSION_SECRET
+                });
+                const alert = db.prepare("INSERT INTO customer_login_alerts (user_id,session_fingerprint,recipient_masked,delivery_status,created_at) VALUES (?,?,?,'queued',?)")
+                    .run(user.id, loginSessionFingerprint, maskNotificationRecipient(user.email), new Date().toISOString());
+                loginAlertId = Number(alert.lastInsertRowid);
+            } catch (trackingError) { logger.error("Customer login session tracking failed:", trackingError.message); }
+        }
         if (user.role === "admin") {
             try {
                 db.prepare("INSERT INTO admin_activity_log(admin_id, admin_email, action, method, path, created_at) VALUES (?, ?, ?, ?, ?, ?)")
@@ -1528,6 +1554,15 @@ app.post("/login", authLimiter, async (req, res) => {
             }
 
             console.log(`Customer logged in: ${user.email}`);
+            if (user.role === "customer" && loginAlertId) {
+                sendTrackedEmail({
+                    to: user.email,
+                    subject: "New sign-in to your HIRO STORE account",
+                    notificationType: "login_alert",
+                    text: `A sign-in to your HIRO STORE account was detected.\n\nTime: ${new Date().toISOString()}\nBrowser: ${String(req.get("user-agent") || "Unknown browser").slice(0, 250)}\n\nIf this was not you, change your password and sign out of other sessions from your account security settings.`
+                }).then(() => db.prepare("UPDATE customer_login_alerts SET delivery_status='accepted' WHERE id=?").run(loginAlertId))
+                  .catch(error => db.prepare("UPDATE customer_login_alerts SET delivery_status='failed' WHERE id=?").run(loginAlertId));
+            }
 
             return res.json({
                 success: true,
@@ -2184,6 +2219,24 @@ app.get("/api/wallet/transactions", requireLogin, (req, res) => {
     } catch (error) {
         logger.error("Wallet history request failed:", error.message);
         return res.status(400).json({ success: false, message: "Unable to load wallet history." });
+    }
+});
+
+// Customer security: list active sessions and revoke another device.
+app.get("/api/security/sessions", requireLogin, (req, res) => {
+    return res.json({ success: true, sessions: listLoginSessions(db, req.session.userId, req.sessionID, process.env.SESSION_SECRET) });
+});
+
+app.post("/api/security/sessions/:id/revoke", requireLogin, async (req, res) => {
+    try {
+        const target = getSessionForRevocation(db, req.session.userId, req.params.id, req.sessionID, process.env.SESSION_SECRET);
+        if (!target.ok) return res.status(404).json({ success: false, message: target.reason });
+        await new Promise((resolve, reject) => req.sessionStore.destroy(target.sessionId, error => error ? reject(error) : resolve()));
+        markLoginSessionRevoked(db, target.rowId);
+        return res.json({ success: true, message: "That device session has been signed out." });
+    } catch (error) {
+        logger.error("Customer session revocation failed:", error.message);
+        return res.status(500).json({ success: false, message: "Unable to revoke that session." });
     }
 });
 
