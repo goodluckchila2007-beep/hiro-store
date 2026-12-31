@@ -13,7 +13,7 @@ test("seller payout bank check requires matching last four digits, exact verifie
     assert.equal(verifySellerBankMatch({ ...valid, verificationNote: "checked" }).ok, false);
 });
 
-test("escrow accounting separates seller pending, gross locked funds, available payout and accrued platform fee", () => {
+test("escrow accounting keeps all seller proceeds off-wallet and recognizes fee only after completed manual payout", () => {
     const rows = [
         { status: "funds_confirmed", sale_price_ngn: 100000, platform_fee_ngn: 10000, seller_payout_ngn: 90000 },
         { status: "disputed", sale_price_ngn: 50000, platform_fee_ngn: 5000, seller_payout_ngn: 45000 },
@@ -24,10 +24,10 @@ test("escrow accounting separates seller pending, gross locked funds, available 
         { status: "awaiting_transfer", sale_price_ngn: 70000, platform_fee_ngn: 7000, seller_payout_ngn: 63000 }
     ];
     assert.deepEqual(summarizeAccountTransactions(rows), {
-        sellerPendingNgn: 135000,
+        sellerPendingNgn: 180000,
         escrowLockedNgn: 200000,
-        availableSellerNgn: 18000,
-        platformFeeAccruedNgn: 24000,
+        availableSellerNgn: 0,
+        platformFeeAccruedNgn: 4000,
         payoutHoldCount: 0,
         payoutHoldNgn: 0
     });
