@@ -29,6 +29,7 @@ async function setup() {
     db.prepare(`UPDATE game_account_transactions SET status='funds_confirmed',payment_verified_by=99,
       payment_verified_at='2026-12-20T00:10:00.000Z',bank_credit_reference='MP-12345',
       payment_verification_note='Matched the incoming transfer in the bank statement.' WHERE id=?`).run(created.id);
+    db.prepare("INSERT INTO game_account_escrow_rooms (transaction_id,room_status,created_at) VALUES (?, 'open', ?)").run(created.id,"2026-12-20T00:10:00.000Z");
     const app = express();
     app.use(express.json());
     app.use((req,res,next)=>{req.session={userId:Number(req.headers["x-user-id"]||0)};next();});
