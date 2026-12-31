@@ -3836,12 +3836,26 @@ app.post("/api/player/verify", playerCheckLimiter, async (req, res) => {
         if (!product || Number(product.available) !== 1 || !product.nexusProductId) {
             return res.status(409).json({ success: false, verified: false, message: "Player verification is not available for this pack yet." });
         }
-        const deliveryTemplate = (() => { try { return product.deliveryDataJson ? JSON.parse(product.deliveryDataJson) : {}; } catch { return {}; } })();
-        if (!deliveryTemplate || typeof deliveryTemplate !== "object" || Array.isArray(deliveryTemplate)) {
+        const deliveryTemplate = (() => { try { return product.deliveryDataJson ? JSON.parse(product.deliveryDataJson) : null; } catch { return null; } })();
+        const deliveryData = {};
+        if (Array.isArray(deliveryTemplate)) {
+            for (const field of deliveryTemplate) {
+                const key = String(field?.id || "").trim();
+                if (!key) continue;
+                if (key === "player_id") deliveryData[key] = playerId;
+                else if (key === "server" || key === "server_id" || key === "zone_id") deliveryData[key] = serverId;
+                else if (req.body?.playerFields?.[key] != null) deliveryData[key] = String(req.body.playerFields[key]).trim();
+                else if (field.required !== false) return res.status(409).json({ success: false, verified: false, message: "This pack requires additional player details that are not configured in the storefront." });
+            }
+        } else if (deliveryTemplate && typeof deliveryTemplate === "object") {
+            Object.assign(deliveryData, deliveryTemplate, { player_id: playerId, server: serverId });
+            delete deliveryData.server_id;
+        } else {
             return res.status(409).json({ success: false, verified: false, message: "This pack's player verification format is not configured." });
         }
-        const deliveryData = { ...deliveryTemplate, player_id: playerId, server: serverId };
-        delete deliveryData.server_id;
+        if (!deliveryData.player_id || !(deliveryData.server || deliveryData.server_id || deliveryData.zone_id)) {
+            return res.status(409).json({ success: false, verified: false, message: "This pack does not have the required Player ID and Zone ID fields configured." });
+        }
         const client = createNexusProductionPlayerCheckClient();
         const result = await client.checkPlayer(String(product.nexusProductId), deliveryData);
         const status = String(result?.status || "").toLowerCase();
