@@ -27,7 +27,7 @@ test("escrow proof sanitizer strips PNG text metadata and preserves image chunks
 
 test("escrow proof sanitizer rejects unsupported and malformed image types", () => {
     assert.throws(() => sanitizeImage(Buffer.from("not an image"), "image/gif"), /Only JPEG, PNG and WebP/);
-    assert.throws(() => sanitizeImage(Buffer.from("not a png"), "image/png"), /Invalid PNG/);
+    assert.throws(() => sanitizeImage(Buffer.alloc(20, 1), "image/png"), /Invalid PNG/);
 });
 
 test("marketplace fee is recognized only after manual bank payout completion", () => {
