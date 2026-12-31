@@ -808,3 +808,8 @@ body { background: #070a12; color: var(--white); }
 @media(max-width:1100px){.topbar{padding:0 3vw;gap:14px}.main-nav{gap:13px}.main-nav a{font-size:10px}.top-actions{gap:9px}}
 @media(max-width:820px){.topbar{height:auto;min-height:74px;flex-wrap:wrap;padding:13px 5vw}.brand{font-size:19px}.main-nav{order:3;width:100%;overflow-x:auto;padding:8px 0 3px;gap:22px}.main-nav a{font-size:10px}.top-actions{margin-left:auto}.balance-pill{padding:6px 8px}.balance-pill small{font-size:7px}.cart-drawer-trigger span:not(.cart-link-icon){display:none}}
 @media(max-width:480px){.topbar{padding:12px 4vw}.brand-mark{width:31px;height:31px}.top-actions{gap:7px}.balance-pill{gap:5px}.balance-icon{width:23px;height:23px}.balance-pill b{font-size:10px}.account-link{gap:4px;font-size:10px}.cart-drawer-trigger{padding:7px 9px}.main-nav{gap:17px}}
+
+/* Cart and order activity opens as a right-side drawer */
+@media(min-width:761px){.modal-backdrop:has(.cart-modal){display:flex;justify-content:flex-end;align-items:stretch;padding:0}.cart-modal{width:min(560px,94vw);height:100vh;max-height:100vh;margin-left:auto;border-radius:16px 0 0 16px;padding:38px 30px}}
+.drawer-orders-link{font-size:11px;margin:0 0 18px;color:#aeb8c8}.drawer-orders-link a{color:var(--lime)}
+@media(max-width:760px){.topbar .main-nav{display:flex!important}.modal-backdrop:has(.cart-modal){display:flex;justify-content:flex-end;align-items:stretch;padding:0}.cart-modal{width:100%;height:100dvh;max-height:100dvh;border-radius:0;padding:30px 20px}.drawer-orders-link{margin-bottom:14px}}
