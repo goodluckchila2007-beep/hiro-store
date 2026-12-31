@@ -27,7 +27,8 @@ export default function TeamPayrollPanel(){
  const loadFeeOrders=useCallback(async()=>{const d=await request<{orders:any[]}>("/api/admin/staff/commission-reconciliation");setFeeOrders(d.orders||[]);},[]);
  const loadWithdrawals=useCallback(async()=>{const d=await request<{requests:any[];settings:any}>("/api/admin/staff/withdrawals");setWithdrawals(d.requests||[]);if(d.settings)setWithdrawalSettings(d.settings);},[]);
  const loadAudit=useCallback(async()=>{const d=await request<{events:any[]}>("/api/admin/staff/audit");setAuditEvents(d.events||[]);},[]);
- const loadCampaigns=useCallback(async()=>{const d=await request<{drafts:any[]}>("/api/admin/staff/campaign-drafts");setCampaigns(d.drafts||[]);},[]);\n const loadAccountSales=useCallback(async()=>{const d=await request<{sales:any[];staff:any[]}>("/api/admin/staff/account-sales");setAccountSales(d.sales||[]);setAccountSalesStaff(d.staff||[]);},[]);
+ const loadCampaigns=useCallback(async()=>{const d=await request<{drafts:any[]}>("/api/admin/staff/campaign-drafts");setCampaigns(d.drafts||[]);},[]);
+ const loadAccountSales=useCallback(async()=>{const d=await request<{sales:any[];staff:any[]}>("/api/admin/staff/account-sales");setAccountSales(d.sales||[]);setAccountSalesStaff(d.staff||[]);},[]);
  const loadFinance=useCallback(async()=>{const d=await request<{summary:Finance}>(`/api/admin/staff/finance?month=${encodeURIComponent(month)}`);setFinance(d.summary);if(d.summary?.settings)setFinanceForm(f=>({...f,profitPoolPercentBps:String(d.summary.settings.profitPoolPercentBps),reservePercentBps:String(d.summary.settings.reservePercentBps)}));},[month]);
  const refresh=useCallback(async()=>{setBusy(true);setNotice("");try{await loadStaff();}catch(e){setNotice(e instanceof Error?e.message:"Unable to load team.");}finally{setBusy(false);}},[loadStaff]);
  useEffect(()=>{refresh();},[refresh]);
