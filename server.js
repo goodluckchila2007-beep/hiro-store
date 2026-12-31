@@ -2054,6 +2054,11 @@ function requireAdmin(req, res, next) {
     next();
 }
 
+function isMasterAdminUser(userId) {
+    if (!configuredAdminEmail || !userId) return false;
+    const user = db.prepare("SELECT email FROM users WHERE id = ? AND role = 'admin'").get(userId);
+    return Boolean(user && String(user.email || "").toLowerCase() === configuredAdminEmail.toLowerCase());
+}
 function requireMasterAdmin(req, res, next) {
     if (!configuredAdminEmail) {
         return res.status(503).json({ success: false, message: "Master Admin identity is not configured. Sensitive escrow controls are locked." });
@@ -4947,11 +4952,12 @@ app.get("/api/admin/settings", requireAdmin, (req, res) => {
         refundPolicy: "manual_review",
         storeDefaultCurrency: String(getSetting("store_default_currency", "NGN")).toUpperCase() === "USD" ? "USD" : "NGN",
         storeLocale: ["en-NG", "en-US"].includes(getSetting("store_locale", "en-NG")) ? getSetting("store_locale", "en-NG") : "en-NG",
-        accountSaleCompanyName: getSetting("account_sale_company_name", "HIRO OFFICIAL STORE"),
-        accountSaleCompanyBankName: getSetting("account_sale_company_bank_name", ""),
-        accountSaleCompanyAccountName: getSetting("account_sale_company_account_name", ""),
-        accountSaleCompanyAccountNumber: getSetting("account_sale_company_account_number", ""),
-        accountSaleCompanyBankConfirmed: getSetting("account_sale_company_bank_confirmed", "false") === "true"
+        canManageAccountSaleCompanyAccount: isMasterAdminUser(req.session.userId),
+        accountSaleCompanyName: isMasterAdminUser(req.session.userId) ? getSetting("account_sale_company_name", "HIRO OFFICIAL STORE") : "",
+        accountSaleCompanyBankName: isMasterAdminUser(req.session.userId) ? getSetting("account_sale_company_bank_name", "") : "",
+        accountSaleCompanyAccountName: isMasterAdminUser(req.session.userId) ? getSetting("account_sale_company_account_name", "") : "",
+        accountSaleCompanyAccountNumber: isMasterAdminUser(req.session.userId) ? getSetting("account_sale_company_account_number", "") : "",
+        accountSaleCompanyBankConfirmed: isMasterAdminUser(req.session.userId) && getSetting("account_sale_company_bank_confirmed", "false") === "true"
     });
 
 });
@@ -4962,6 +4968,7 @@ app.patch("/api/admin/settings", requireAdmin, (req, res) => {
             req.body?.accountSaleCompanyAccountName !== undefined ||
             req.body?.accountSaleCompanyAccountNumber !== undefined ||
             req.body?.accountSaleCompanyBankConfirmed !== undefined) {
+            if (!isMasterAdminUser(req.session.userId)) return res.status(403).json({ success: false, message: "Only Master Admin can view or change the HIRO OFFICIAL STORE company payment account." });
             const companyName = String(req.body?.accountSaleCompanyName ?? getSetting("account_sale_company_name", "HIRO OFFICIAL STORE")).trim().slice(0, 100);
             const bankName = String(req.body?.accountSaleCompanyBankName ?? getSetting("account_sale_company_bank_name", "")).trim().slice(0, 100);
             const accountName = String(req.body?.accountSaleCompanyAccountName ?? getSetting("account_sale_company_account_name", "")).trim().slice(0, 120);
