@@ -32,7 +32,7 @@ export default function StoreSettingsPanel(){
    const r=await apiFetch('/api/admin/settings',{method:'PATCH',credentials:'include',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({
     maintenanceMode:settings.maintenanceMode,storeAnnouncement:settings.storeAnnouncement,
     storeAnnouncementEnabled:settings.storeAnnouncementEnabled,escrowHoldHours:settings.escrowHoldHours,
-    refundWindowHours:settings.refundWindowHours,storeDefaultCurrency:settings.storeDefaultCurrency,storeLocale:settings.storeLocale,accountSaleCompanyName:settings.accountSaleCompanyName,accountSaleCompanyBankName:settings.accountSaleCompanyBankName,accountSaleCompanyAccountName:settings.accountSaleCompanyAccountName,accountSaleCompanyAccountNumber:settings.accountSaleCompanyAccountNumber,accountSaleCompanyBankConfirmed:settings.accountSaleCompanyBankConfirmed
+    refundWindowHours:settings.refundWindowHours,storeDefaultCurrency:settings.storeDefaultCurrency,storeLocale:settings.storeLocale,...(settings.canManageAccountSaleCompanyAccount?{accountSaleCompanyName:settings.accountSaleCompanyName,accountSaleCompanyBankName:settings.accountSaleCompanyBankName,accountSaleCompanyAccountName:settings.accountSaleCompanyAccountName,accountSaleCompanyAccountNumber:settings.accountSaleCompanyAccountNumber,accountSaleCompanyBankConfirmed:settings.accountSaleCompanyBankConfirmed}:{})
    })});
    const d=await r.json();if(!r.ok||!d.success)throw new Error(d.message||'Could not save store settings.');
    setNotice('Store policy defaults saved.');await load();
