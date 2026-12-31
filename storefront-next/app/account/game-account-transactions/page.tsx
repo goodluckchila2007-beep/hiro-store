@@ -30,7 +30,7 @@ export default function GameAccountTransactionsPage(){
  useEffect(()=>{load().catch(e=>setNotice(e.message||'Unable to load transactions.'));},[]);
  async function action(url:string,body:any={}){
   if(!selected)return;setBusy(true);setNotice('');
-  try{const r=await apiFetch(url,{method:'POST',credentials:'include',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}),d=await r.json().catch(()=>({}));if(!r.ok||!d.success)throw new Error(d.message||'Action failed.');setNotice(d.message||'Updated.');await load();}
+  try{const r=await apiFetch(url,{method:'POST',credentials:'include',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}),d=await r.json().catch(()=>({}));if(!r.ok||!d.success)throw new Error([d.warning,d.message].filter(Boolean).join(' ')||'Action failed.');setNotice(d.message||'Updated.');await load();}
   catch(e){setNotice(e instanceof Error?e.message:'Action failed.');}finally{setBusy(false);}
  }
  async function submitEvidence(e:FormEvent){e.preventDefault();await action('/api/game-account-transactions/'+selected?.id+'/payment-evidence',{transferReference,receiptEvidenceRef});}
