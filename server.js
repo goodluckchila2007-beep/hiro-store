@@ -2491,6 +2491,8 @@ app.get("/api/admin/capital-management", requireAdmin, async (req, res) => {
         history = db.prepare(`
             SELECT COALESCE(SUM(oi.price * oi.quantity),0) AS grossNgn,
                    COALESCE(SUM(oi.supplier_cost_ngn * oi.quantity),0) AS supplierCostNgn,
+                   COALESCE(SUM(CASE WHEN oi.supplier_cost_ngn > 0 THEN oi.quantity ELSE 0 END),0) AS costedUnits,
+                   COALESCE(SUM(oi.quantity),0) AS totalUnits,
                    COUNT(DISTINCT o.order_id) AS sampleOrders
             FROM order_items oi JOIN orders o ON o.order_id=oi.order_id
             WHERE o.paid_at >= datetime('now','-30 days')
@@ -2499,7 +2501,10 @@ app.get("/api/admin/capital-management", requireAdmin, async (req, res) => {
     } catch { /* Older databases may not yet have supplier-cost columns. */ }
     const historicalGross = Number(history?.grossNgn || 0);
     const historicalCost = Number(history?.supplierCostNgn || 0);
-    const supplierCostRatio = historicalGross > 0 ? Math.min(1.5, historicalCost / historicalGross) : null;
+    const totalUnits = Number(history?.totalUnits || 0);
+    const costedUnits = Number(history?.costedUnits || 0);
+    const supplierCostRatio = historicalGross > 0 && totalUnits > 0 && costedUnits === totalUnits
+        ? Math.min(1.5, historicalCost / historicalGross) : null;
     const avgDailySupplierCostNgn = historicalCost / 30;
     const effectiveDailySales = projectedDailySalesNgn ?? (historicalGross / 30);
     const projectedDailySupplierFundingNgn = supplierCostRatio == null
@@ -2533,7 +2538,7 @@ app.get("/api/admin/capital-management", requireAdmin, async (req, res) => {
         planner: {
             refundReserveNgn, bufferDays, projectedDailySalesNgn,
             effectiveDailySalesNgn: effectiveDailySales,
-            supplierCostRatio, avgDailySupplierCostNgn,
+            supplierCostRatio, costCoverage: totalUnits > 0 ? costedUnits / totalUnits : null, avgDailySupplierCostNgn,
             projectedDailySupplierFundingNgn, operatingFloatTargetNgn,
             historicalDays: 30, historicalOrders: Number(history?.sampleOrders || 0)
         },
