@@ -2,7 +2,7 @@
 const test=require("node:test");
 const assert=require("node:assert/strict");
 const Database=require("better-sqlite3");
-const {ensureStaffPortalSchema,recordCommissionsForCompletedOrder,releaseMaturedCommissions}=require("../lib/staff-portal-core");
+const {ensureStaffPortalSchema,recordCommissionsForCompletedOrder,recalculatePendingCommissionsForOrder,releaseMaturedCommissions}=require("../lib/staff-portal-core");
 function fixture(){
  const db=new Database(":memory:");
  db.exec(`
@@ -55,6 +55,22 @@ test("category-scoped top-up commission uses only that category's eligible net p
  assert.equal(result.created,2);
  const row=db.prepare("SELECT net_profit_ngn,commission_amount_ngn FROM team_commissions WHERE staff_user_id=2 AND order_id='ord-1'").get();
  assert.equal(row.net_profit_ngn,2760);assert.equal(row.commission_amount_ngn,276);
+ db.close();
+});
+test("Monnify fee reconciliation preserves category-scoped eligible profit",()=>{
+ const db=fixture();
+ db.prepare("INSERT INTO users(id,name,email,role) VALUES(2,'Growth','growth@example.com','staff')").run();
+ db.prepare("INSERT INTO staff_profiles(user_id,role_title,status,created_by,created_at,updated_at,commission_rate_bps,commission_scope) VALUES(2,'Marketing & Growth','active',1,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP,1000,'category_two')").run();
+ db.prepare("UPDATE orders SET amount_charged=970000,refund_amount_ngn=100 WHERE order_id='ord-1'").run();
+ db.prepare("UPDATE order_items SET price=6000 WHERE order_id='ord-1'").run();
+ db.prepare("INSERT INTO order_items(order_id,category_id,quantity,price,supplier_cost_ngn,fulfillment_status) VALUES('ord-1','category_two',1,4000,1000,'Completed')").run();
+ recordCommissionsForCompletedOrder(db,"ord-1");
+ db.prepare("UPDATE orders SET monnify_fee_ngn=200 WHERE order_id='ord-1'").run();
+ const result=recalculatePendingCommissionsForOrder(db,"ord-1");
+ assert.equal(result.updated,2);
+ const all=db.prepare("SELECT net_profit_ngn FROM team_commissions WHERE staff_user_id=1 AND order_id='ord-1'").get();
+ const scoped=db.prepare("SELECT net_profit_ngn,commission_amount_ngn FROM team_commissions WHERE staff_user_id=2 AND order_id='ord-1'").get();
+ assert.equal(all.net_profit_ngn,1400);assert.equal(scoped.net_profit_ngn,2760);assert.equal(scoped.commission_amount_ngn,276);
  db.close();
 });
 test("commission releases only after hold and fee confirmation",()=>{
