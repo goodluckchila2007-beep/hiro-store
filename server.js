@@ -2554,7 +2554,7 @@ async function checkNexusLowBalance() {
             response?.data?.availableBalance
         ];
         const balance = candidates.map(value => {
-            if (value && typeof value === "object") value = value.amount ?? value.value ?? value.balance;
+            if (value && typeof value === "object") value = value.amount ?? value.value ?? value.balance ?? value.availableBalance;
             return value === null || value === undefined || value === "" ? NaN : Number(value);
         }).find(value => Number.isFinite(value) && value >= 0);
         if (balance === undefined) {
