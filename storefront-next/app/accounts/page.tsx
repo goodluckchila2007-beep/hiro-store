@@ -47,7 +47,7 @@ export default function GameAccountsPage() {
     <section className="hiro-market-cards">
       {loading ? <p>Loading approved listings…</p> : listings.length ? listings.map(listing => <article key={listing.id}>
         <span>{listing.game} · {listing.accountRegion}</span>{listing.photos?.length>0&&<div className="hiro-account-photos">{listing.photos.slice(0,5).map((photo,index)=><img key={photo+index} src={photo} alt={listing.title+' account photo '+(index+1)} loading="lazy"/>)}</div>}<h2>{listing.title}</h2><p>{listing.description}</p><p><b>{listing.skinCount} skins</b> · Highest rank: <b>{listing.highestRank}</b> · Region: <b>{listing.accountRegion}</b></p><strong>{money(listing.askingPriceNgn)}</strong><small>{listing.publicRef}</small>
-        <button type="button" className="hiro-market-primary" disabled={busy === listing.id} onClick={() => pay(listing)}>{busy === listing.id ? 'Starting secure transaction…' : 'Pay via HIRO STORE'}</button>
+        <button type="button" className="hiro-market-primary" disabled={busy === listing.id} onClick={() => pay(listing)}>{busy === listing.id ? 'Starting secure transaction…' : 'Pay Now'}</button>
         <small>Bank details are shown after sign-in. A receipt screenshot alone does not confirm payment.</small>
       </article>) : <div className="hiro-market-empty">No approved game-account listings are available yet.</div>}
     </section>
