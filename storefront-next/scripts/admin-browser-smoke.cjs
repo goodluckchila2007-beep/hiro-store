@@ -41,6 +41,7 @@ function mockResponse(pathname) {
     }] };
   }
   if (pathname === '/api/admin/nexus/balance') return { success: true, balance: 500 };
+  if (pathname === '/api/admin/capital-management') return { success: true, balances: { monnify: { balanceNgn: 100000, status: 'manual', updatedAt: new Date().toISOString() }, nexus: { balanceNgn: 500000, status: 'live', checkedAt: new Date().toISOString() }, otherProviders: [] }, planner: { refundReserveNgn: 25000, bufferDays: 2, projectedDailySalesNgn: 200000, effectiveDailySalesNgn: 200000, supplierCostRatio: 0.8, avgDailySupplierCostNgn: 50000, projectedDailySupplierFundingNgn: 160000, operatingFloatTargetNgn: 320000, historicalOrders: 30 }, totals: { totalKnownFloatNgn: 600000, netDeployableCapitalNgn: 255000, coverage: { monnifyConnected: false, monnifySnapshotPresent: true, nexusLive: true, otherProviderSnapshots: 0 } }, alerts: [] };
   if (pathname === '/api/admin/overview-queue') return { success: true, counts: { stuckTopups: 1, newEnquiries: 2, payoutHolds: 0 } };
   if (pathname === '/api/admin/overview-preferences') return { success: true, defaultCurrency: 'NGN', usdNgnRate: 1500 };
   if (pathname.startsWith('/api/admin/overview-revenue')) {
@@ -82,7 +83,8 @@ async function main() {
       { name: 'Buyer enquiries', heading: 'Buyer enquiries', content: 'Enquiry queue' },
       { name: 'Account transactions & payouts', heading: 'Account transactions & payouts', content: 'Escrow-locked funds' },
       { name: 'Customers', heading: 'Customers', content: 'Customer directory' },
-      { name: 'Promotions & rewards', heading: 'Promotions & Rewards', content: 'Create promo code' }
+      { name: 'Promotions & rewards', heading: 'Promotions & Rewards', content: 'Create promo code' },
+      { name: 'Capital management', heading: 'Capital management', content: 'Float & liquidity' }
     ];
     for (const width of [1440, 768, 390]) {
       await page.setViewportSize({ width, height: 1000 });
@@ -125,7 +127,7 @@ async function main() {
           throw new Error('Horizontal page overflow in ' + section.name + ' at ' + width + 'px: document ' + metrics.document + 'px.');
         }
         if (!metrics.font.toLowerCase().includes('inter')) throw new Error('Inter typography not applied in ' + section.name + ' at ' + width + 'px.');
-        if (metrics.navCount !== 11) throw new Error('Expected eleven admin sections including Support & Inbox and Reports; found ' + metrics.navCount + ' items.');
+        if (metrics.navCount !== 12) throw new Error('Expected twelve admin sections including Support, Reports and Capital Management; found ' + metrics.navCount + ' items.');
         if (section.name === 'Overview' && metrics.statText !== 'rgb(23, 43, 77)') {
           throw new Error('Overview KPI text lacks contrast at ' + width + 'px: ' + metrics.statText);
         }
