@@ -10,6 +10,7 @@ const { expireAwaitingTransferTransactions } = require("./lib/game-account-expir
 const { encryptField, decryptField, resolveKey, migrateSellerBankDetails } = require("./lib/field-encryption");
 const { expireOldPendingOrders: runSafePendingOrderExpiry } = require("./lib/pending-order-expiry");
 const { NexusClient, verifyNexusWebhook } = require("./lib/nexus-client");
+const { createNexusProductionPlayerCheckClient } = require("./lib/nexus-production-player-check");
 const { ensureSupportSchema } = require("./lib/support-store");
 const { createAuthToken, hashAuthToken, consumeAuthToken } = require("./lib/auth-token-utils");
 const { normalizeEvidenceReference, evaluateListingApproval } = require("./lib/game-account-review");
@@ -293,6 +294,14 @@ const apiLimiter = rateLimit({
         success: false,
         message: "Too many requests. Please slow down."
     }
+});
+
+const playerCheckLimiter = rateLimit({
+    windowMs: 5 * 60 * 1000,
+    max: 15,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { success: false, message: "Too many player checks. Wait a few minutes and try again." }
 });
 
 const supportMessageLimiter = rateLimit({
@@ -3803,6 +3812,46 @@ app.get("/api/store/public-settings", (req, res) => {
     }
 });
 
+
+/* Production-only MLBB player verification. Never accepts a client-supplied supplier host or product ID. */
+app.post("/api/player/verify", playerCheckLimiter, async (req, res) => {
+    try {
+        const categoryId = String(req.body?.categoryId || "").trim();
+        const offerId = String(req.body?.offerId || "").trim();
+        const playerId = String(req.body?.playerFields?.player_id || "").trim();
+        const serverId = String(req.body?.playerFields?.server_id || req.body?.playerFields?.server || "").trim();
+        if (!PUBLIC_MLBB_CATEGORIES.has(categoryId) || !offerId || !/^[0-9]{4,20}$/.test(playerId) || !/^[0-9]{1,8}$/.test(serverId)) {
+            return res.status(400).json({ success: false, verified: false, message: "Enter a valid Player ID and Zone ID." });
+        }
+        const product = db.prepare(`
+            SELECT nexus_product_id AS nexusProductId, nexus_delivery_data_json AS deliveryDataJson,
+                   available, nexus_supplier_availability_confirmed AS supplierAvailabilityConfirmed,
+                   nexus_release_confirmed AS releaseConfirmed, nexus_region_confirmed AS regionConfirmed,
+                   nexus_fulfilment_confirmed AS fulfilmentConfirmed
+            FROM products WHERE category_id=? AND offer_id=? LIMIT 1
+        `).get(categoryId, offerId);
+        if (!product || Number(product.available) !== 1 || !product.nexusProductId) {
+            return res.status(409).json({ success: false, verified: false, message: "Player verification is not available for this pack yet." });
+        }
+        const deliveryTemplate = (() => { try { return product.deliveryDataJson ? JSON.parse(product.deliveryDataJson) : {}; } catch { return {}; } })();
+        if (!deliveryTemplate || typeof deliveryTemplate !== "object" || Array.isArray(deliveryTemplate)) {
+            return res.status(409).json({ success: false, verified: false, message: "This pack's player verification format is not configured." });
+        }
+        const deliveryData = { ...deliveryTemplate, player_id: playerId, server: serverId };
+        delete deliveryData.server_id;
+        const client = createNexusProductionPlayerCheckClient();
+        const result = await client.checkPlayer(String(product.nexusProductId), deliveryData);
+        const status = String(result?.status || "").toLowerCase();
+        const nickname = String(result?.username || result?.nickname || result?.playerName || "").trim();
+        if (status !== "verified" || !nickname) {
+            return res.status(422).json({ success: false, verified: false, status: status || "unverified", message: "We couldn't confirm this player. Check the Player ID and Zone ID, then try again." });
+        }
+        return res.json({ success: true, verified: true, nickname, status: "verified" });
+    } catch (error) {
+        logger.error("Production Nexus player verification failed:", error.message);
+        return res.status(502).json({ success: false, verified: false, message: "Player verification is temporarily unavailable. Please try again." });
+    }
+});
 
 /* Public MLBB catalogue: allowlisted region destinations. Only active, priced DB offers are returned. */
 const PUBLIC_MLBB_CATEGORIES = new Set(["mobile_legends_global","mobile_legends_philippines","mobile_legends_indonesia","mobile_legends_singapore_malaysia","mobile_legends_malaysia","mobile_legends_sgmy","mobile_legends_singapore","mobile_legends_brazil","mobile_legends_russia","mobile_legends_turkey","mobile_legends_united_states","mobile_legends_vietnam","mobile_legends_code_products","mobile_legends_unassigned"]);
