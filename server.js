@@ -23,7 +23,7 @@ const { ensureNexusCatalogueSchema, importNexusSnapshot, updateNexusProduct, syn
 const { NexusProductionReadOnlyClient } = require("./lib/nexus-production-readonly");
 const { ensureCustomerIdentitySchema, recordIdentityConsent, getIdentityStatus, CONSENT_VERSION, CONSENT_SCOPE } = require("./lib/customer-identity");
 const { ensureWalletSchema, getWalletSummary, listWalletTransactions } = require("./lib/wallet-ledger");
-const { ensureCustomerSecuritySchema, recordLoginSession, touchLoginSession, listLoginSessions, getSessionForRevocation, markLoginSessionRevoked, sessionFingerprint } = require("./lib/customer-security");
+const { ensureCustomerSecuritySchema, recordLoginSession, touchLoginSession, listLoginSessions, getSessionForRevocation, markLoginSessionRevoked, sessionFingerprint, createTwoFactorChallenge, verifyTwoFactorChallenge } = require("./lib/customer-security");
 const nexusProductionMapping = require("./mlbb-products-mapping.json");
 
 require("dotenv").config({
@@ -1478,108 +1478,133 @@ async function sendFulfillmentFailureAlert(orderItem, errorMessage, failureStatu
    CUSTOMER LOGIN
 ========================================================= */
 
+async function completeCustomerLogin(req, res, user) {
+    await new Promise((resolve, reject) => req.session.regenerate(error => error ? reject(error) : resolve()));
+    req.session.userId = user.id;
+    req.session.userRole = user.role;
+    let loginAlertId = null;
+    try {
+        const fingerprint = recordLoginSession(db, {
+            userId: user.id, sessionId: req.sessionID,
+            userAgent: String(req.get("user-agent") || "Unknown browser"),
+            ip: String(req.ip || ""), secret: process.env.SESSION_SECRET
+        });
+        const alert = db.prepare("INSERT INTO customer_login_alerts (user_id,session_fingerprint,recipient_masked,delivery_status,created_at) VALUES (?,?,?,'queued',?)")
+            .run(user.id, fingerprint, maskNotificationRecipient(user.email), new Date().toISOString());
+        loginAlertId = Number(alert.lastInsertRowid);
+    } catch (trackingError) { logger.error("Customer login session tracking failed:", trackingError.message); }
+    await new Promise((resolve, reject) => req.session.save(error => error ? reject(error) : resolve()));
+    if (loginAlertId) {
+        sendTrackedEmail({
+            to: user.email,
+            subject: "New sign-in to your HIRO STORE account",
+            notificationType: "login_alert",
+            text: `A sign-in to your HIRO STORE account was detected.\n\nTime: ${new Date().toISOString()}\nBrowser: ${String(req.get("user-agent") || "Unknown browser").slice(0, 250)}\n\nIf this was not you, change your password and sign out of other sessions from your account security settings.`
+        }).then(() => db.prepare("UPDATE customer_login_alerts SET delivery_status='accepted' WHERE id=?").run(loginAlertId))
+          .catch(() => db.prepare("UPDATE customer_login_alerts SET delivery_status='failed' WHERE id=?").run(loginAlertId));
+    }
+    return res.json({
+        success: true,
+        message: "Login successful.",
+        user: { id: user.id, name: user.name, email: user.email, phone: user.phone, role: user.role, createdAt: user.created_at }
+    });
+}
+
 app.post("/login", authLimiter, async (req, res) => {
     try {
-        const { email, password } = req.body;
-        const cleanEmail = String(email || "").trim().toLowerCase();
-        const cleanPassword = String(password || "");
-
+        const cleanEmail = String(req.body?.email || "").trim().toLowerCase();
+        const cleanPassword = String(req.body?.password || "");
         if (!cleanEmail || !cleanPassword) return res.status(400).json({ success: false, message: "Email and password are required." });
-
         const user = db.prepare(`
-            SELECT id, name, email, phone, password_hash, role, created_at, email_verified, banned FROM users WHERE email = ?
+            SELECT id, name, email, phone, password_hash, role, created_at, email_verified, banned, customer_2fa_enabled
+            FROM users WHERE email = ?
         `).get(cleanEmail);
-
         if (!user) return res.status(401).json({ success: false, message: "Invalid email or password." });
+        if (!await bcrypt.compare(cleanPassword, user.password_hash)) return res.status(401).json({ success: false, message: "Invalid email or password." });
+        if (user.role === "admin") return res.status(403).json({ success: false, message: "Administrators must use the secure admin sign-in and email verification flow." });
+        if (user.role === "customer" && Number(user.banned) === 1) return res.status(403).json({ success: false, message: "This account is currently restricted. Contact HIRO STORE support." });
+        if (!user.email_verified) return res.status(403).json({ success: false, message: "Please verify your email before logging in. Check your inbox for the verification link.", requiresVerification: true });
 
-        const passwordCorrect = await bcrypt.compare(cleanPassword, user.password_hash);
-        if (!passwordCorrect) return res.status(401).json({ success: false, message: "Invalid email or password." });
-
-        if (user.role === "admin") {
-        return res.status(403).json({
-            success: false,
-            message: "Administrators must use the secure admin sign-in and email verification flow."
-        });
-    }
-
-    if (user.role === "customer" && Number(user.banned) === 1) {
-            return res.status(403).json({ success: false, message: "This account is currently restricted. Contact HIRO STORE support." });
-        }
-
-        if (!user.email_verified) {
-            return res.status(403).json({
-                success: false,
-                message: "Please verify your email before logging in. Check your inbox for the verification link.",
-                requiresVerification: true
+        if (Number(user.customer_2fa_enabled) === 1) {
+            const challengeToken = crypto.randomBytes(32).toString("hex");
+            const code = String(crypto.randomInt(100000, 1000000));
+            const now = new Date().toISOString();
+            createTwoFactorChallenge(db, { userId: user.id, purpose: "login", challengeToken, code, now, expiresAt: new Date(Date.now() + 10 * 60 * 1000).toISOString(), secret: process.env.SESSION_SECRET });
+            await sendTrackedEmail({
+                to: user.email,
+                subject: "Your HIRO STORE sign-in code",
+                notificationType: "customer_2fa_login",
+                text: `Your HIRO STORE sign-in code is ${code}. It expires in 10 minutes and can be used once. If you did not try to sign in, ignore this message and change your password.`
             });
+            return res.json({ success: true, requiresTwoFactor: true, challengeToken, message: "Enter the six-digit code sent to your email to finish signing in." });
         }
-
-        // Regenerate the session ID on login to defeat session fixation:
-        // any ID an attacker planted before login becomes worthless.
-        await new Promise((resolve, reject) => {
-            req.session.regenerate((regenerateError) =>
-                regenerateError ? reject(regenerateError) : resolve()
-            );
-        });
-
-        req.session.userId = user.id;
-        req.session.userRole = user.role;
-        let loginSessionFingerprint = null;
-        let loginAlertId = null;
-        if (user.role === "customer") {
-            try {
-                loginSessionFingerprint = recordLoginSession(db, {
-                    userId: user.id, sessionId: req.sessionID,
-                    userAgent: String(req.get("user-agent") || "Unknown browser"),
-                    ip: String(req.ip || ""), secret: process.env.SESSION_SECRET
-                });
-                const alert = db.prepare("INSERT INTO customer_login_alerts (user_id,session_fingerprint,recipient_masked,delivery_status,created_at) VALUES (?,?,?,'queued',?)")
-                    .run(user.id, loginSessionFingerprint, maskNotificationRecipient(user.email), new Date().toISOString());
-                loginAlertId = Number(alert.lastInsertRowid);
-            } catch (trackingError) { logger.error("Customer login session tracking failed:", trackingError.message); }
-        }
-        if (user.role === "admin") {
-            try {
-                db.prepare("INSERT INTO admin_activity_log(admin_id, admin_email, action, method, path, created_at) VALUES (?, ?, ?, ?, ?, ?)")
-                    .run(user.id, user.email, "Admin login", "POST", "/login", new Date().toISOString());
-            } catch (auditError) { console.error("Admin login audit write failed:", auditError.message); }
-        }
-
-        console.log("LOGIN OK:", { userId: user.id, role: user.role });
-
-        req.session.save((sessionError) => {
-            if (sessionError) {
-                console.error("Could not save login session:", sessionError);
-                return res.status(500).json({ success: false, message: "Unable to create login session." });
-            }
-
-            console.log(`Customer logged in: ${user.email}`);
-            if (user.role === "customer" && loginAlertId) {
-                sendTrackedEmail({
-                    to: user.email,
-                    subject: "New sign-in to your HIRO STORE account",
-                    notificationType: "login_alert",
-                    text: `A sign-in to your HIRO STORE account was detected.\n\nTime: ${new Date().toISOString()}\nBrowser: ${String(req.get("user-agent") || "Unknown browser").slice(0, 250)}\n\nIf this was not you, change your password and sign out of other sessions from your account security settings.`
-                }).then(() => db.prepare("UPDATE customer_login_alerts SET delivery_status='accepted' WHERE id=?").run(loginAlertId))
-                  .catch(error => db.prepare("UPDATE customer_login_alerts SET delivery_status='failed' WHERE id=?").run(loginAlertId));
-            }
-
-            return res.json({
-                success: true,
-                message: "Login successful.",
-                user: {
-                    id: user.id,
-                    name: user.name,
-                    email: user.email,
-                    phone: user.phone,
-                    role: user.role,
-                    createdAt: user.created_at
-                }
-            });
-        });
+        return await completeCustomerLogin(req, res, user);
     } catch (error) {
-        console.error("Login error:", error);
-        return res.status(500).json({ success: false, message: "Unable to log in." });
+        logger.error("Customer login error:", error.message);
+        return res.status(500).json({ success: false, message: "Unable to log in. Please try again." });
+    }
+});
+
+app.post("/api/security/2fa/verify-login", authLimiter, async (req, res) => {
+    try {
+        const result = verifyTwoFactorChallenge(db, { purpose: "login", challengeToken: req.body?.challengeToken, code: req.body?.code, secret: process.env.SESSION_SECRET });
+        if (!result.ok) return res.status(400).json({ success: false, message: result.reason });
+        const user = db.prepare("SELECT id,name,email,phone,role,created_at,email_verified,banned,customer_2fa_enabled FROM users WHERE id=?").get(result.userId);
+        if (!user || user.role !== "customer" || Number(user.banned) === 1 || Number(user.email_verified) !== 1 || Number(user.customer_2fa_enabled) !== 1) {
+            return res.status(403).json({ success: false, message: "This account cannot complete two-factor sign-in." });
+        }
+        return await completeCustomerLogin(req, res, user);
+    } catch (error) {
+        logger.error("Customer two-factor sign-in failed:", error.message);
+        return res.status(500).json({ success: false, message: "Unable to verify the sign-in code." });
+    }
+});
+
+app.get("/api/security/status", requireLogin, (req, res) => {
+    const row = db.prepare("SELECT customer_2fa_enabled FROM users WHERE id=?").get(req.session.userId);
+    return res.json({ success: true, twoFactorEnabled: Number(row?.customer_2fa_enabled) === 1 });
+});
+
+app.post("/api/security/2fa/setup", requireLogin, authLimiter, async (req, res) => {
+    try {
+        const user = db.prepare("SELECT id,email,customer_2fa_enabled FROM users WHERE id=?").get(req.session.userId);
+        if (!user) return res.status(404).json({ success: false, message: "Account not found." });
+        if (Number(user.customer_2fa_enabled) === 1) return res.status(409).json({ success: false, message: "Email two-factor authentication is already enabled." });
+        const challengeToken = crypto.randomBytes(32).toString("hex");
+        const code = String(crypto.randomInt(100000, 1000000));
+        const now = new Date().toISOString();
+        createTwoFactorChallenge(db, { userId: user.id, purpose: "enable", challengeToken, code, now, expiresAt: new Date(Date.now() + 10 * 60 * 1000).toISOString(), secret: process.env.SESSION_SECRET });
+        await sendTrackedEmail({ to: user.email, subject: "Confirm HIRO STORE two-factor setup", notificationType: "customer_2fa_setup", text: `Your HIRO STORE security setup code is ${code}. It expires in 10 minutes. Enter it in your signed-in account to enable email two-factor authentication.` });
+        return res.json({ success: true, challengeToken, message: "A confirmation code has been sent to your verified email." });
+    } catch (error) {
+        logger.error("Customer two-factor setup failed:", error.message);
+        return res.status(503).json({ success: false, message: "Unable to send a security code. Please try again later." });
+    }
+});
+
+app.post("/api/security/2fa/enable", requireLogin, authLimiter, (req, res) => {
+    try {
+        const result = verifyTwoFactorChallenge(db, { userId: req.session.userId, purpose: "enable", challengeToken: req.body?.challengeToken, code: req.body?.code, secret: process.env.SESSION_SECRET });
+        if (!result.ok) return res.status(400).json({ success: false, message: result.reason });
+        db.prepare("UPDATE users SET customer_2fa_enabled=1 WHERE id=?").run(req.session.userId);
+        return res.json({ success: true, twoFactorEnabled: true, message: "Email two-factor authentication is now enabled." });
+    } catch (error) {
+        logger.error("Customer two-factor enable failed:", error.message);
+        return res.status(500).json({ success: false, message: "Unable to enable two-factor authentication." });
+    }
+});
+
+app.post("/api/security/2fa/disable", requireLogin, authLimiter, async (req, res) => {
+    try {
+        const user = db.prepare("SELECT password_hash FROM users WHERE id=?").get(req.session.userId);
+        if (!user || !await bcrypt.compare(String(req.body?.password || ""), user.password_hash)) {
+            return res.status(403).json({ success: false, message: "Enter your current password to disable two-factor authentication." });
+        }
+        db.prepare("UPDATE users SET customer_2fa_enabled=0 WHERE id=?").run(req.session.userId);
+        return res.json({ success: true, twoFactorEnabled: false, message: "Email two-factor authentication has been disabled." });
+    } catch (error) {
+        logger.error("Customer two-factor disable failed:", error.message);
+        return res.status(500).json({ success: false, message: "Unable to disable two-factor authentication." });
     }
 });
 
