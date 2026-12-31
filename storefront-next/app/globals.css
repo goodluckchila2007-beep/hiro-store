@@ -778,3 +778,9 @@ body { background: #070a12; color: var(--white); }
 .locker-dispute label { display: grid; gap: 7px; font-size: 13px; font-weight: 600; color: #475467; }
 .locker-dispute textarea { width: 100%; padding: 10px; border: 1px solid #d0d5dd; border-radius: 7px; resize: vertical; }
 .locker-dispute button { justify-self: start; padding: 9px 14px; border: 1px solid #fda29b; border-radius: 7px; background: #fff; color: #b42318; font-weight: 600; }
+
+
+.customer-two-factor-panel { margin-top: 18px; }
+.two-factor-disable, .two-factor-setup { display: grid; gap: 12px; max-width: 420px; }
+.two-factor-disable button { justify-self: start; padding: 10px 14px; border: 1px solid #fda29b; border-radius: 7px; background: #fff; color: #b42318; font-weight: 600; }
+.two-factor-setup input, .two-factor-disable input { width: 100%; }
