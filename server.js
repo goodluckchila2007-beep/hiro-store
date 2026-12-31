@@ -22,6 +22,7 @@ const { ensureAdminManualOrderSchema, createManualOrderIntent, updateManualOrder
 const { ensureNexusCatalogueSchema, importNexusSnapshot, updateNexusProduct, syncNexusMetadata } = require("./lib/nexus-admin-catalogue");
 const { NexusProductionReadOnlyClient } = require("./lib/nexus-production-readonly");
 const { ensureCustomerIdentitySchema, recordIdentityConsent, getIdentityStatus, CONSENT_VERSION, CONSENT_SCOPE } = require("./lib/customer-identity");
+const { ensureWalletSchema, getWalletSummary, listWalletTransactions } = require("./lib/wallet-ledger");
 const nexusProductionMapping = require("./mlbb-products-mapping.json");
 
 require("dotenv").config({
@@ -625,6 +626,7 @@ console.log("Users table ready.");
 
 // Privacy-preserving identity registry and immutable KYC consent receipts.
 ensureCustomerIdentitySchema(db);
+ensureWalletSchema(db);
 
 
 try {
@@ -2165,6 +2167,25 @@ app.post("/api/admin/logout", requireAdmin, (req, res) => {
     });
 });
 
+
+// Read-only NGN wallet summary and filterable ledger history.
+app.get("/api/wallet/summary", requireLogin, (req, res) => {
+    return res.json({ success: true, wallet: getWalletSummary(db, req.session.userId), fundingEnabled: false, dedicatedAccount: null });
+});
+
+app.get("/api/wallet/transactions", requireLogin, (req, res) => {
+    try {
+        const eventType = String(req.query?.type || "");
+        const from = String(req.query?.from || "");
+        const to = String(req.query?.to || "");
+        const limit = Number.parseInt(req.query?.limit, 10) || 50;
+        const transactions = listWalletTransactions(db, req.session.userId, { eventType, from, to, limit });
+        return res.json({ success: true, transactions });
+    } catch (error) {
+        logger.error("Wallet history request failed:", error.message);
+        return res.status(400).json({ success: false, message: "Unable to load wallet history." });
+    }
+});
 
 // Customer identity status and explicit Monnify KYC consent.
 app.get("/api/identity/status", requireLogin, (req, res) => {
