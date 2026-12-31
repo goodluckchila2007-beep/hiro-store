@@ -3869,6 +3869,7 @@ app.get("/api/products", (req, res) => {
             SELECT id, category_id AS sourceCategoryId, offer_id AS offerId, title,
                    supplier_note AS supplierNote, region_restriction AS regionRestriction,
                    retail_price_ngn AS retailPriceNgn, available,
+                   nexus_product_id AS nexusProductId,
                    nexus_amount_type_json AS amountTypeJson,
                    nexus_country_policy_json AS countryPolicyJson,
                    nexus_region_confirmed AS regionConfirmed,
