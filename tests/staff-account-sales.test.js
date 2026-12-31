@@ -50,7 +50,7 @@ test("refund request freezes previously available account-sale shares until the 
  db.close();
 });
 test("combined role rates cannot exceed the platform fee",()=>{
- const db=fixture();db.prepare("UPDATE staff_profiles SET account_gain_rate_bps=6000 WHERE user_id=2").run();
+ const db=fixture();db.prepare("UPDATE staff_profiles SET account_gain_rate_bps=9600 WHERE user_id=2").run();
  assert.throws(()=>recordStaffAccountSaleCommissions(db,10),/exceed 100%/);
  db.close();
 });
