@@ -97,7 +97,15 @@ async function main() {
         await page.goto(baseUrl + '/admin', { waitUntil: 'domcontentloaded' });
         await page.locator('.hiro-admin-shell').waitFor({ state: 'visible' });
         await page.locator('.hiro-admin-sidebar nav button').filter({ hasText: section.name }).click();
-        await page.getByRole('heading', { name: section.heading, exact: true }).waitFor({ state: 'visible' });
+        try {
+          await page.getByRole('heading', { name: section.heading, exact: true }).waitFor({ state: 'visible' });
+        } catch (error) {
+          const diagnostic = await page.locator('body').innerText().catch(() => '[body text unavailable]');
+          const activeNav = await page.locator('.hiro-admin-sidebar nav button.active').allInnerTexts().catch(() => []);
+          await page.screenshot({ path: path.join(artifacts, 'admin-navigation-failure-' + section.name.toLowerCase().replace(/[^a-z0-9]+/g, '-') + '-' + width + '.png'), fullPage: true }).catch(() => {});
+          console.error(JSON.stringify({ failedSection: section.name, viewport: width, activeNav, pageErrors, bodyText: diagnostic.slice(0, 6000) }, null, 2));
+          throw error;
+        }
         await page.getByText(section.content, { exact: false }).first().waitFor({ state: 'visible' });
 
         if (section.name === 'Payments & reconciliation') {
