@@ -87,8 +87,8 @@ async function main() {
       { name: 'Customers', heading: 'Customers', content: 'Customer directory' },
       { name: 'Promotions & rewards', heading: 'Promotions & Rewards', content: 'Create promo code' },
       { name: 'Support & Inbox', heading: 'Support & Inbox', content: 'Unified queue' },
-      { name: 'Reports', heading: 'Reports', content: 'Profit & loss' },
-      { name: 'Capital management', heading: 'Capital management', content: 'Float & liquidity' },
+      { name: 'Reports', heading: 'Reports', content: 'SKU / provider performance' },
+      { name: 'Capital management', heading: 'Capital management', content: 'Provider balances' },
       { name: 'Store settings', heading: 'Store settings', content: 'API connections & webhooks' }
     ];
     for (const width of [1440, 768, 390]) {
