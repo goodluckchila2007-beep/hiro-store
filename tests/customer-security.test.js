@@ -2,7 +2,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const Database = require("better-sqlite3");
-const { ensureCustomerSecuritySchema, recordLoginSession, listLoginSessions, getSessionForRevocation, markLoginSessionRevoked, decryptSessionId } = require("../lib/customer-security");
+const { ensureCustomerSecuritySchema, recordLoginSession, listLoginSessions, getSessionForRevocation, markLoginSessionRevoked, decryptSessionId, createTwoFactorChallenge, verifyTwoFactorChallenge } = require("../lib/customer-security");
 
 const secret = "a-long-session-secret-for-customer-security-tests";
 
@@ -39,5 +39,31 @@ test("customers can revoke another session but cannot revoke the current session
   assert.equal(current.ok, false);
   markLoginSessionRevoked(db, target.rowId);
   assert.equal(listLoginSessions(db, 1, "current-session", secret).length, 1);
+  db.close();
+});
+
+test("two-factor challenges are hashed, expire, limit attempts and are single-use", () => {
+  const db = setup();
+  const token = "a".repeat(64);
+  createTwoFactorChallenge(db, { userId: 1, purpose: "login", challengeToken: token, code: "123456", now: "2026-12-31T00:00:00.000Z", expiresAt: "2026-12-31T00:10:00.000Z", secret });
+  const stored = db.prepare("SELECT challenge_token_hash,code_hash FROM customer_2fa_challenges").get();
+  assert.notEqual(stored.code_hash, "123456");
+  assert.notEqual(stored.challenge_token_hash, token);
+  assert.equal(verifyTwoFactorChallenge(db, { userId: 1, purpose: "login", challengeToken: token, code: "000000", now: "2026-12-31T00:01:00.000Z", secret }).ok, false);
+  const verified = verifyTwoFactorChallenge(db, { userId: 1, purpose: "login", challengeToken: token, code: "123456", now: "2026-12-31T00:02:00.000Z", secret });
+  assert.equal(verified.ok, true);
+  assert.equal(verifyTwoFactorChallenge(db, { userId: 1, purpose: "login", challengeToken: token, code: "123456", now: "2026-12-31T00:03:00.000Z", secret }).ok, false);
+  db.close();
+});
+
+test("two-factor challenges expire and lock after five attempts", () => {
+  const db = setup();
+  const expired = "b".repeat(64);
+  createTwoFactorChallenge(db, { userId: 1, purpose: "enable", challengeToken: expired, code: "654321", now: "2026-12-31T00:00:00.000Z", expiresAt: "2026-12-31T00:01:00.000Z", secret });
+  assert.match(verifyTwoFactorChallenge(db, { userId: 1, purpose: "enable", challengeToken: expired, code: "654321", now: "2026-12-31T00:02:00.000Z", secret }).reason, /expired/);
+  const locked = "c".repeat(64);
+  createTwoFactorChallenge(db, { userId: 1, purpose: "enable", challengeToken: locked, code: "654321", now: "2026-12-31T00:00:00.000Z", expiresAt: "2026-12-31T00:10:00.000Z", secret });
+  for (let i = 0; i < 5; i++) verifyTwoFactorChallenge(db, { userId: 1, purpose: "enable", challengeToken: locked, code: "000000", now: "2026-12-31T00:01:00.000Z", secret });
+  assert.match(verifyTwoFactorChallenge(db, { userId: 1, purpose: "enable", challengeToken: locked, code: "654321", now: "2026-12-31T00:02:00.000Z", secret }).reason, /Too many/);
   db.close();
 });
