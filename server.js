@@ -4935,12 +4935,36 @@ app.get("/api/admin/settings", requireAdmin, (req, res) => {
         refundWindowHours: Number(getSetting("refund_window_hours", "24")),
         refundPolicy: "manual_review",
         storeDefaultCurrency: String(getSetting("store_default_currency", "NGN")).toUpperCase() === "USD" ? "USD" : "NGN",
-        storeLocale: ["en-NG", "en-US"].includes(getSetting("store_locale", "en-NG")) ? getSetting("store_locale", "en-NG") : "en-NG"
+        storeLocale: ["en-NG", "en-US"].includes(getSetting("store_locale", "en-NG")) ? getSetting("store_locale", "en-NG") : "en-NG",
+        accountSaleCompanyName: getSetting("account_sale_company_name", "HIRO OFFICIAL STORE"),
+        accountSaleCompanyBankName: getSetting("account_sale_company_bank_name", ""),
+        accountSaleCompanyAccountName: getSetting("account_sale_company_account_name", ""),
+        accountSaleCompanyAccountNumber: getSetting("account_sale_company_account_number", ""),
+        accountSaleCompanyBankConfirmed: getSetting("account_sale_company_bank_confirmed", "false") === "true"
     });
 
 });
 
 app.patch("/api/admin/settings", requireAdmin, (req, res) => {
+        if (req.body?.accountSaleCompanyName !== undefined ||
+            req.body?.accountSaleCompanyBankName !== undefined ||
+            req.body?.accountSaleCompanyAccountName !== undefined ||
+            req.body?.accountSaleCompanyAccountNumber !== undefined ||
+            req.body?.accountSaleCompanyBankConfirmed !== undefined) {
+            const companyName = String(req.body?.accountSaleCompanyName ?? getSetting("account_sale_company_name", "HIRO OFFICIAL STORE")).trim().slice(0, 100);
+            const bankName = String(req.body?.accountSaleCompanyBankName ?? getSetting("account_sale_company_bank_name", "")).trim().slice(0, 100);
+            const accountName = String(req.body?.accountSaleCompanyAccountName ?? getSetting("account_sale_company_account_name", "")).trim().slice(0, 120);
+            const accountNumber = String(req.body?.accountSaleCompanyAccountNumber ?? getSetting("account_sale_company_account_number", "")).replace(/\\s+/g, "").slice(0, 30);
+            const confirmed = req.body?.accountSaleCompanyBankConfirmed === true;
+            if (!companyName || !bankName || !accountName || !/^\\d{10,30}$/.test(accountNumber)) {
+                if (confirmed) return res.status(400).json({ success: false, message: "Enter the company name, bank, account name and a valid 10–30 digit account number before enabling account-sale payments." });
+            }
+            setSetting("account_sale_company_name", companyName || "HIRO OFFICIAL STORE");
+            setSetting("account_sale_company_bank_name", bankName);
+            setSetting("account_sale_company_account_name", accountName);
+            setSetting("account_sale_company_account_number", accountNumber);
+            setSetting("account_sale_company_bank_confirmed", confirmed && bankName && accountName && /^\\d{10,30}$/.test(accountNumber) ? "true" : "false");
+        }
         if (typeof req.body?.storeAnnouncementEnabled === "boolean") {
             setSetting("store_announcement_enabled", req.body.storeAnnouncementEnabled ? "1" : "0");
         }
