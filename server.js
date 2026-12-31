@@ -2189,7 +2189,7 @@ app.get("/api/wallet/transactions", requireLogin, (req, res) => {
 
 // Customer identity status and explicit Monnify KYC consent.
 app.get("/api/identity/status", requireLogin, (req, res) => {
-    return res.json({ success: true, identity: getIdentityStatus(db, req.session.userId), kycEnabled: String(process.env.MONNIFY_MODE || "").toLowerCase() === "live" && Boolean(process.env.IDENTITY_FINGERPRINT_SECRET) });
+    return res.json({ success: true, identity: getIdentityStatus(db, req.session.userId), kycEnabled: false });
 });
 
 app.post("/api/identity/consent", requireLogin, (req, res) => {
