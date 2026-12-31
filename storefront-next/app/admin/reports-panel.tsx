@@ -13,15 +13,15 @@ export default function ReportsPanel(){
  const [range,setRange]=useState('30d'),[data,setData]=useState<ReportData|null>(null),[loading,setLoading]=useState(true),[error,setError]=useState('');
  const refresh=useCallback(async()=>{setLoading(true);setError('');try{const r=await apiFetch('/api/admin/reports?range='+range,{credentials:'include',headers:{Accept:'application/json'}});const d=await r.json();if(!r.ok||!d.success)throw new Error(d.message||'Reports could not be loaded.');setData(d);}catch(e){setError(e instanceof Error?e.message:'Reports unavailable.');}finally{setLoading(false);}},[range]);
  useEffect(()=>{refresh();},[refresh]);
- const skuRows=useMemo(()=>data?.profitLoss?.skuRows||[],[data]);
+ const skuRows:any[]=useMemo(()=>data?.profitLoss?.skuRows||[],[data]);
  const operationalRows=useMemo(()=>[
   {metric:'Fulfilment success rate',value:pct(data?.operations?.successRate),sample:data?.operations?.total??0},
   {metric:'Median delivery time (minutes)',value:data?.operations?.medianDeliveryMinutes==null?'':Number(data.operations.medianDeliveryMinutes).toFixed(1),sample:data?.operations?.deliverySamples??0},
   {metric:'Failed fulfilment items',value:data?.operations?.failed??0,sample:data?.operations?.total??0},
   {metric:'Pending / processing items',value:data?.operations?.pending??0,sample:data?.operations?.total??0},
  ],[data]);
- const disputeRows=(data?.disputeBySellerGame||[]).map(x=>({seller:x.sellerName||('Seller #'+x.seller_user_id),game:x.game,transactions:x.transactions,disputed:x.disputed,dispute_rate:pct(x.disputeRate)}));
- const taxRows=skuRows.map(x=>({period:range,sku:x.sku,category:x.categoryId,provider:x.provider,units:x.units,gross_sales_ngn:x.grossNgn,supplier_cost_ngn:x.supplierCostNgn,gross_margin_ngn:x.grossMarginNgn,taxable_base_ngn:'',tax_rate:'',tax_due_ngn:'',tax_note:'Tax fields not captured in current order ledger'}));
+ const disputeRows=(data?.disputeBySellerGame||[]).map((x:any)=>({seller:x.sellerName||('Seller #'+x.seller_user_id),game:x.game,transactions:x.transactions,disputed:x.disputed,dispute_rate:pct(x.disputeRate)}));
+ const taxRows=skuRows.map((x:any)=>({period:range,sku:x.sku,category:x.categoryId,provider:x.provider,units:x.units,gross_sales_ngn:x.grossNgn,supplier_cost_ngn:x.supplierCostNgn,gross_margin_ngn:x.grossMarginNgn,taxable_base_ngn:'',tax_rate:'',tax_due_ngn:'',tax_note:'Tax fields not captured in current order ledger'}));
  return <div className="hiro-admin-content hiro-reports">
   <div className="hiro-admin-heading"><div><p className="hiro-admin-kicker">BUSINESS INTELLIGENCE</p><h1>Reports</h1><p>Profitability, payment costs and fulfilment performance from recorded HIRO STORE transactions.</p></div><div className="hiro-reports-toolbar"><select value={range} onChange={e=>setRange(e.target.value)}><option value="today">Today</option><option value="7d">Last 7 days</option><option value="30d">Last 30 days</option><option value="90d">Last 90 days</option><option value="all">All time</option></select><button onClick={refresh} disabled={loading}>↻ Refresh</button></div></div>
   {error&&<div className="hiro-reports-error">{error}</div>}{loading&&!data?<p className="hiro-admin-muted">Loading reports…</p>:null}
